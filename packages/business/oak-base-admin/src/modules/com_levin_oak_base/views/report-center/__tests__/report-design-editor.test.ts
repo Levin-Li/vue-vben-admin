@@ -723,6 +723,25 @@ describe('报表可视化设计器', () => {
     wrapper.unmount();
   });
 
+  it('新图表切换三个设置页，重新打开回到基本样式并隐藏历史分析入口', async () => {
+    const design = reactive(newReportDesign('部门分析'));
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    const editor = wrapper.vm as unknown as { beginAddChart: () => void; closeChart: (save: boolean) => void };
+    const tab = (label: string) => wrapper.findAll('button').find(button => button.text() === label)!;
+    try {
+      editor.beginAddChart(); await flushPromises();
+      expect(tab('基本样式').attributes('aria-pressed')).toBe('true');
+      for (const label of ['展示设置', '交互设置']) {
+        await tab(label).trigger('click');
+        expect(tab(label).attributes('aria-pressed')).toBe('true');
+        expect(wrapper.text()).not.toMatch(/组合报表数据|对查询结果继续分析|图表筛选/);
+      }
+      editor.closeChart(false); await flushPromises();
+      editor.beginAddChart(); await flushPromises();
+      expect(tab('基本样式').attributes('aria-pressed')).toBe('true');
+    } finally { wrapper.unmount(); }
+  });
+
   it('空报表可以先设置图表样式，完成和取消都不会隐式创建数据集', async () => {
     const design = reactive(newReportDesign('业务图表'));
     const wrapper = mount(ReportDesignEditor, { props: { legacyDatasetEditor: true, modelValue: design, catalog }, global: { stubs } });

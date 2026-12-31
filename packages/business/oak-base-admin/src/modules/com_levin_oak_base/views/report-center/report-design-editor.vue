@@ -268,6 +268,10 @@ const {
   setComponentDataset,
 } = useReportEditorSession(design, props, catalogFor, externalEnabled, externalPickerDataset, loadExternalMetadata);
 provide(reportQueryDatasetScopeKey,editingDataset);
+// 每次打开样式从基础设置开始，不把页签写入报表。
+const styleTab = ref('基本样式');
+watch(editingChart,()=>{styleTab.value='基本样式'});
+
 // 样式与数据引用使用独立会话；创建数据集复用报表级编辑器。
 const moreDatasetSettings=ref<Record<string,boolean>>({});
 const creationOpen=ref(false);
@@ -1326,6 +1330,11 @@ function copyDataset(index: number) {
     <div>
       <Modal v-for="(component, index) in design.components" :key="component.id" :open="editingChart === component.id && !editingDataset" :title="chartIsNew ? '添加图表 · 样式设置' : '设置图表样式'" :width="designModalWidth('56.25rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeChart(true)" @cancel="closeChart(false)">
       <div :data-report-component-editor="component.id" class="space-y-3 p-1" @keydown.capture="rememberOpenSelectEscape" @keydown="keepEditorOnOpenSelect">
+        <nav v-if="component.type!=='DECORATION'" class="chart-style-tabs" aria-label="图表设置">
+          <button v-for="label in ['基本样式','展示设置','交互设置']" :key="label" type="button"
+            :aria-pressed="styleTab===label" @click="styleTab=label">{{label}}</button>
+        </nav>
+        <section class="space-y-3" v-show="styleTab==='基本样式'||component.type==='DECORATION'">
         <div class="flex flex-wrap items-center gap-2">
           <Tag>报表 {{ index + 1 }}</Tag
           ><Input
@@ -1393,22 +1402,7 @@ function copyDataset(index: number) {
               :options="[{ label: '从左到右', value: 'HORIZONTAL' }, { label: '从上到下', value: 'VERTICAL' }, { label: '斜向', value: 'DIAGONAL' }]" />
           </template>
         </div>
-        <label
-          v-if="['BAR', 'LINE', 'PIE'].includes(component.type)"
-          class="flex items-center gap-2"
-        >
-          <Switch
-            v-model:checked="component.showTable"
-            :disabled="disabled"
-            size="small"
-          />图表下方显示数据表
-        </label>
         <ReportDecorationEditor v-if="component.type === 'DECORATION' && component.decoration" :value="component.decoration" :disabled="disabled" @image-pending="(value) => emit('image-pending', value)" />
-        <ReportProjectionEditor v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
-        <ReportCombinationEditor :catalog-for="c=>catalogFor(design.datasets.find(d=>d.id===c.dataset))" :can-preview="false" @preview="emit('preview-step',component.dataset,false,component.id,$event)" v-if="!quickChart && !datasetOnly" :design="design" :component="component" :disabled="disabled" />
-        <ReportFormatEditor v-if="!quickChart && !datasetOnly && component.type!=='DECORATION'" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item=>item.id===component.dataset))" :disabled="disabled" />
-        <ReportInteractionEditor v-if="!quickChart && !datasetOnly && ['TABLE','LINE','BAR','PIE'].includes(component.type)" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))" :disabled="disabled" />
-        <ReportChartFilterEditor v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
         <label v-if="design.layout==='GRID' && ['PIE','BAR','LINE'].includes(component.type) && (!component.heightMode||component.heightMode==='AUTO')" class="flex flex-wrap items-center gap-2">
           绘图区宽高比
           <select aria-label="绘图区宽高比" :disabled="disabled" :value="component.aspectRatio==null?'auto':[1,16/9,4/3].includes(component.aspectRatio)?String(component.aspectRatio):'custom'" @change="setAspect(component, ($event.target as HTMLSelectElement).value)">
@@ -1445,6 +1439,36 @@ function copyDataset(index: number) {
           <label>饼图样式 <Select v-bind="selectViewport.select" :value="component.pieStyle?.type??'DONUT'" class="w-28" aria-label="饼图样式" :disabled="disabled" :options="[{label:'普通饼图',value:'PIE'},{label:'环形图',value:'DONUT'}]" @change="v=>component.pieStyle={type:v==='PIE'?'PIE':'DONUT'}"/></label>
           <label v-if="component.pieStyle?.type!=='PIE'">空心比例 (%) <InputNumber :value="component.pieStyle?.holePercent??60" aria-label="空心比例" :min="0" :max="90" :disabled="disabled" @change="v=>component.pieStyle={type:'DONUT',holePercent:typeof v==='number'?v:60}"/></label>
         </div>
+        </section>
+        <section class="space-y-3" v-show="styleTab==='展示设置'">
+          <label v-if="chartIsNew && design.datasets.length" class="flex items-center gap-2">报表数据集
+            <Select v-bind="selectViewport.select" aria-label="选择报表数据集" class="w-64" :disabled="disabled" :value="component.dataset"
+              :options="design.datasets.map(item=>({value:item.id,label:datasetName(item.id)}))" @change="value=>setComponentDataset(component,String(value))"/>
+          </label>
+          <p v-if="!component.dataset" class="text-muted-foreground">完成样式后，可从图表卡片关联数据集。</p>
+        <label
+          v-if="['BAR', 'LINE', 'PIE'].includes(component.type)"
+          class="flex items-center gap-2"
+        >
+          <Switch
+            v-model:checked="component.showTable"
+            :disabled="disabled"
+            size="small"
+          />图表下方显示数据表
+        </label>
+        <ReportProjectionEditor mode="display" v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
+        <ReportFormatEditor v-if="!quickChart && !datasetOnly && component.type!=='DECORATION'" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item=>item.id===component.dataset))" :disabled="disabled" />
+        </section>
+        <section class="space-y-3" v-show="styleTab==='交互设置'">
+        <ReportProjectionEditor mode="interaction" v-if="['BAR','LINE','PIE'].includes(component.type) && !quickChart" :design="design" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
+        <ReportInteractionEditor v-if="!quickChart && !datasetOnly && ['TABLE','LINE','BAR','PIE'].includes(component.type)" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))" :disabled="disabled" />
+          <p v-if="component.type==='METRIC'||quickChart" class="text-muted-foreground">当前图表暂无可设置的交互。</p>
+        </section>
+        <!-- 旧版组合、二次分析和私有筛选保留原数据，正常图表设置不展示。 -->
+        <template v-if="legacyDatasetEditor">
+        <ReportCombinationEditor :catalog-for="c=>catalogFor(design.datasets.find(d=>d.id===c.dataset))" :can-preview="false" @preview="emit('preview-step',component.dataset,false,component.id,$event)" v-if="!quickChart && !datasetOnly" :design="design" :component="component" :disabled="disabled" />
+        <ReportChartFilterEditor v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
+        </template>
         <details class="style-live-preview" open><summary>样式实时预览 · 示例数据</summary><ReportDesignPreviewCard :component="component" :dataset="design.datasets.find(item => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))" :spacing-defaults="design.styleDefaults?.chart" /></details>
       </div>
       </Modal>
@@ -1520,6 +1544,10 @@ function copyDataset(index: number) {
 </template>
 
 <style scoped>
+.chart-style-tabs{display:flex;gap:1.5rem;border-bottom:1px solid hsl(var(--border))}
+.chart-style-tabs button{padding:.6rem 0;border:0;border-bottom:.125rem solid transparent;background:transparent;cursor:pointer}
+.chart-style-tabs button[aria-pressed=true]{color:hsl(var(--primary));border-color:currentColor;font-weight:600}
+
 /* 数据源独立靠右，预留关闭按钮宽度。 */
 .dataset-title-line{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;padding-inline-end:2rem;overflow-wrap:anywhere}
 .dataset-source-badge{margin-inline-start:auto;display:inline-flex;align-items:center;gap:.375rem;background:hsl(var(--primary)/.1);color:hsl(var(--primary));border:1px solid hsl(var(--primary)/.25);border-radius:.4rem;font-size:.875rem;padding:.25rem .625rem}

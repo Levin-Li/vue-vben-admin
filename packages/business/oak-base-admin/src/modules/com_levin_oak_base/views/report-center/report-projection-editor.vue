@@ -8,7 +8,7 @@ import { defaultProjection, ensureFieldIds, filterCatalogOption, projectionOptio
 import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
 
 const selectViewport = useSelectViewport();
-const props = defineProps<{ design: ReportPageDesign; component: ReportComponent; dataset?: ReportDataset; catalog: ReportSourceCatalog; disabled?: boolean }>();
+const props = defineProps<{ mode?:'display'|'interaction'; design: ReportPageDesign; component: ReportComponent; dataset?: ReportDataset; catalog: ReportSourceCatalog; disabled?: boolean }>();
 const options = computed(() => props.dataset ? projectionOptions(props.dataset, props.catalog) : []);
 const selected = computed(() => props.component.selectedFields || (props.dataset ? defaultProjection(props.component, props.dataset, props.catalog) : []));
 const search = ref('');
@@ -111,16 +111,16 @@ defineExpose({ ensure: () => { if (props.dataset) ensureFieldIds(props.design, p
     <ReportSheetEditor v-if="!component.treeFields&&component.type==='TABLE'&&!component.pivot" :component="component" :fields="options.filter(f=>selected.includes(f.id))" :disabled="disabled" @prepare="ensureFieldIds(design,dataset)" />
     <ReportPivotEditor v-if="!component.treeFields&&component.type === 'TABLE'&&!component.sheet" v-bind="props" :dataset="dataset" :options="options" />
     <template v-if="!component.pivot">
-    <div class="projection-options">
+    <div v-if="mode!=='interaction'" class="projection-options">
       <strong>{{ component.type === 'TABLE' ? '表格显示列' : component.type === 'METRIC' ? '卡片指标' : '图表分组与指标' }}</strong>
       <Button v-if="component.type === 'TABLE'" size="small" aria-label="全选展示字段" :disabled="disabled || !options.length" @click="component.selectedFields = options.map((item) => item.id)">全选</Button>
       <Button size="small" aria-label="清空已选字段" :disabled="disabled" @click="clearFields">{{ component.type === 'TABLE' ? '取消全选' : '清空' }}</Button>
     </div>
-    <Input v-if="component.type !== 'METRIC' && !selection && (options.length > 8 || !!search)" v-model:value="search" allow-clear aria-label="搜索图表字段" :placeholder="component.type === 'TABLE' ? '查找列名或拼音' : '查找字段名称或拼音'"  />
+    <Input v-if="mode!=='interaction' && component.type !== 'METRIC' && !selection && (options.length > 8 || !!search)" v-model:value="search" allow-clear aria-label="搜索图表字段" :placeholder="component.type === 'TABLE' ? '查找列名或拼音' : '查找字段名称或拼音'"  />
     <p v-if="invalid" class="projection-warning">报表字段已变化，请重新选择。</p>
     <template v-if="component.type === 'LINE' || component.type === 'BAR' || component.type === 'PIE'">
-      <Checkbox :checked="!!selection" :disabled="disabled" @change="(event) => setInteractive(event.target.checked)">允许查看者切换分组字段和指标</Checkbox>
-      <template v-if="selection">
+      <Checkbox v-if="mode!=='display'" :checked="!!selection" :disabled="disabled" @change="(event) => setInteractive(event.target.checked)">允许查看者切换分组字段和指标</Checkbox>
+      <template v-if="selection && mode!=='display'">
         <span v-if="dataset.limit && dataset.fields.some((field) => field.sort)" class="projection-note">排行排序字段必须包含在默认选择中，查看时不能移除。</span>
         <Checkbox v-if="component.type !== 'PIE'" :checked="selection.multiDimension" :disabled="disabled" @change="(event) => { if (selection) { selection.multiDimension = event.target.checked; if (!selection.multiDimension) setDimensions(selection.defaultDimensions.slice(0, 1)); } }">允许叠加分组字段</Checkbox>
         <label>可选分组字段 <Select v-bind="selectViewport.select" show-search :filter-option="filterCatalogOption" mode="multiple" :value="selection.dimensionCandidates.filter((id) => dimensionOptions.some((item) => item.value === id))" :options="dimensionOptions" :disabled="disabled" class="projection-select" aria-label="可选分组字段" @change="(value) => setCandidates('dimension', value as string[])" /></label>
@@ -128,7 +128,8 @@ defineExpose({ ensure: () => { if (props.dataset) ensureFieldIds(props.design, p
         <label>可选指标 <Select v-bind="selectViewport.select" show-search :filter-option="filterCatalogOption" mode="multiple" :value="selection.metricCandidates.filter((id) => metricOptions.some((item) => item.value === id))" :options="metricOptions" :disabled="disabled" class="projection-select" aria-label="可选指标" @change="(value) => setCandidates('metric', value as string[])" /></label>
         <label>默认指标 <Select v-bind="selectViewport.select" show-search :filter-option="filterCatalogOption" :mode="component.type === 'PIE' ? undefined : 'multiple'" :value="component.type === 'PIE' ? shownMetrics[0] : shownMetrics" :options="metricOptions.filter((item) => selection!.metricCandidates.includes(item.value) && !selection!.defaultDimensions.includes(item.value))" :disabled="disabled" class="projection-select" aria-label="默认指标" @change="(value) => setMetrics(Array.isArray(value) ? value.map(String) : [String(value)])" /></label>
       </template>
-      <template v-else>
+      <p v-else-if="selection" class="projection-note">查看者可切换分组和指标，默认显示字段请在交互设置中调整。</p>
+      <template v-else-if="mode!=='interaction'">
       <label>分组字段 <Select v-bind="selectViewport.select" show-search :filter-option="filterCatalogOption" :value="options.some((item) => item.id === dimension && item.dimension) ? dimension : undefined" :disabled="disabled" aria-label="分组字段" class="projection-select" placeholder="选择分组字段" :options="options.filter((item) => item.dimension).map((item) => ({ label: item.label, value: item.id }))" @change="(value) => updateDimension(String(value))" /></label>
       <div>启用指标</div>
       <div class="projection-options"><Checkbox v-for="field in visibleOptions.filter((item) => item.numeric && item.id !== dimension)" :key="field.id" :checked="selected.slice(1).includes(field.id)" :disabled="disabled" @change="(event) => toggle(field.id, event.target.checked)">{{ field.label }}</Checkbox></div>

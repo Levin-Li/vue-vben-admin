@@ -12,6 +12,14 @@ const Tag=defineComponent({props:['closable'],emits:['close'],setup(props,{slots
 const catalog:ReportSourceCatalog={sources:[{id:'users',title:'用户',entityName:'User',fields:[{id:'name',title:'姓名',type:'STRING'},{id:'orgId',title:'组织',type:'ORGANIZATION'}]},{id:'organizations',title:'组织',entityName:'Organization',fields:[{id:'id',title:'组织标识',type:'ORGANIZATION'}]}],relations:[{id:'userOrg',leftSource:'users',leftField:'orgId',rightSource:'organizations',rightField:'id',multipliesLeft:false}]};
 function fixture(){const dataset:ReportDataset=reactive({id:'data',root:'users',permissionModel:'DATASET',relations:[],fields:[{fieldId:'name',source:'users',name:'name',aggregation:'NONE'}],filters:[],limit:20} as ReportDataset);const design={version:1,title:'测试',layout:'GRID',background:{},datasets:[dataset],parameters:[],components:[]} as ReportPageDesign;return{dataset,wrapper:mount(QueryDataset,{attachTo:document.body,props:{dataset,design,catalog},global:{stubs:{AModal:Modal,AButton:Button,AInput:Input,AInputNumber:NumberInput,ASelect:Select,ATag:Tag,ATooltip:{template:'<span><slot/></span>'},ReportHavingEditor:defineComponent({props:['dataset','design','catalog','disabled','sortOnly'],setup(){return()=>h('div');}})}}})};}
 describe('独立数据集编辑的回滚与无限制',()=>{
+  it('关联表排在目录第一位时新增分支仍属于业务对象',async()=>{
+    const {dataset,wrapper}=fixture();
+    dataset.relations.push('userOrg');
+    await wrapper.setProps({catalog:{...catalog,sources:[...catalog.sources].reverse()}});
+    await wrapper.findAll('button').find(button=>button.text()==='＋ 分支字段')!.trigger('click');
+    expect(dataset.fields.at(-1)).toMatchObject({source:'users',name:'name'});
+    wrapper.unmount();
+  });
   it('输出选择按显示名称及公共拼音匹配，不依赖内部字段标识',()=>{
     const {wrapper}=fixture();
     const picker=wrapper.findAllComponents(Select).find(component=>component.attributes('aria-label')==='选择输出字段')!;

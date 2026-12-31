@@ -119,7 +119,7 @@ function editField(field?:ReportDatasetField){
   if(field&&(field.branches||field.coalesce||field.otherwise||field.reduce)){message.info('已保留旧版计算配置，当前仅供查看');return;}
   fieldCreating.value=!field;
   if(!field&&props.dataset.fields.length>=64){message.warning('最多添加 64 个输出字段');return;}
-  if(!field){const anchor=selectableFields.value[0];if(!anchor)return;field={source:anchor.source,name:anchor.id,aggregation:'NONE',title:'分支字段'};props.dataset.fields.push(field);ensureFieldIds(props.design,props.dataset);fieldExpression.value={op:'CASE',name:'分支字段',args:[{op:'IS_NULL',args:[{op:'FIELD',name:anchor.source+':'+anchor.id}]},{op:'NUMBER',value:'0'},{op:'NULL'}]};}
+  if(!field){const anchor=selectableFields.value.find(candidate=>candidate.source===props.dataset.root);if(!anchor)return;field={source:anchor.source,name:anchor.id,aggregation:'NONE',title:'分支字段'};props.dataset.fields.push(field);ensureFieldIds(props.design,props.dataset);fieldExpression.value={op:'CASE',name:'分支字段',args:[{op:'IS_NULL',args:[{op:'FIELD',name:anchor.source+':'+anchor.id}]},{op:'NUMBER',value:'0'},{op:'NULL'}]};}
   else fieldExpression.value=JSON.parse(JSON.stringify(field.formula??{op:'FIELD',name:(field.via&&(field.source===props.dataset.root||edges.value.filter(edge=>edge.rightSource===field!.source).length>1)?'via:'+field.via:field.source)+':'+field.name}));
   fieldExpression.value=normalizeFieldExpression(fieldExpression.value,field!);
   inlineCase.value=fieldExpression.value.op==='CASE';
