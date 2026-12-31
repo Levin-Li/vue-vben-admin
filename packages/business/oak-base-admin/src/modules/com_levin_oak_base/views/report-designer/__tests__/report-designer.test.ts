@@ -83,6 +83,20 @@ describe('独立报表设计页面', () => {
       expect(state.acquireEditLease).toHaveBeenCalledTimes(2);
     } finally { wrapper.unmount(); }
   });
+  it('刷新只保护未保存设计，撤销和卸载后解除',async()=>{
+    const wrapper=mount(Designer,{global:{stubs}});
+    const leave=()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true}));
+    try{
+      await flushPromises();
+      expect(leave()).toBe(true);
+      await wrapper.get('[data-editor]').trigger('click');
+      await flushPromises();
+      expect(leave()).toBe(false);
+      await wrapper.findAll('button').find(b=>b.text()==='撤销')!.trigger('click');
+      expect(leave()).toBe(true);
+    }finally{wrapper.unmount()}
+    expect(leave()).toBe(true);
+  });
   it('撤销重做保持本地，预览前必须保存并回读版本', async () => {
     state.capabilities.mockResolvedValue({writeEnabled:true,savedPreviewEnabled:true});
     state.workingPage.mockResolvedValue({ title:'未保存的预览',components:[] });

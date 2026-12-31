@@ -134,3 +134,17 @@ export function simulationPlan(d:ReportDataset,catalog:ReportSourceCatalog,varia
   const inputs=[...tables.values()].map((cols,i)=>'sample'+i+' AS (SELECT '+([...cols.values()].map((s,j)=>s+' AS c'+j).join(', ')||'1')+' FROM generate_series(1,5) i)');
   return {sql:['WITH '+inputs.join(',\n'),'SELECT '+select.join(',\n       '),...lines].join('\n'),args};
 }
+
+// 只投影虚构数据的本地试算阶段。永远不修改设计或放宽真实查询约束。
+export function simulationStages(dataset: ReportDataset) {
+  const stages: { title: string; dataset: ReportDataset }[] = [];
+  const hasRows = dataset.filters.length || dataset.whereExpression?.args?.length;
+  const hasGroups = dataset.having?.length || dataset.havingExpression?.args?.length;
+  const beforeLimit = { ...dataset, limit: undefined };
+  const beforeHaving = { ...beforeLimit, having: [], havingExpression: undefined };
+  if (hasRows) stages.push({title:'行筛选前的统计',dataset:{...beforeHaving,filters:[],whereExpression:undefined}});
+  if (hasGroups) stages.push({title:'汇总后过滤前',dataset:beforeHaving});
+  if (dataset.limit) stages.push({title:'限榜前',dataset:beforeLimit});
+  stages.push({title:'最终结果',dataset});
+  return stages;
+}
