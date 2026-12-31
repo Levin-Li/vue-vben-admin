@@ -12,7 +12,7 @@ let syncing = false;
 let creating = false;
 watch(() => [props.rows, props.rows.length] as const, () => { if (!syncing && !creating) tree.value = readConditionTree(props.rows, props.any); }, {flush:'sync'});
 function validate() {
-  try { writeConditionTree(tree.value); error.value='';return undefined; }
+  try { writeConditionTree(tree.value, false); error.value='';return undefined; }
   catch (issue) { error.value=(issue as Error).message;return error.value; }
 }
 function changed() {

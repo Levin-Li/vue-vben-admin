@@ -41,3 +41,12 @@ describe('自动首字母别名', () => {
       .toEqual({root:'so',c1:'c',c2:'c_1'});
   });
 });
+
+it('校验时保留滚动时间条件原始结构，实际修改时才写入组路径', () => {
+  const rows = [{ name: 'createTime', groupPath: undefined as string | undefined }];
+  const root = readConditionTree(rows);
+  writeConditionTree(root, false);
+  expect(rows[0]?.groupPath).toBeUndefined();
+  writeConditionTree(root);
+  expect(rows[0]?.groupPath).toBe('A1');
+});

@@ -54,8 +54,15 @@ const available=computed<RelationCandidate[]>(()=>{
 const creationOptions=ref<RelationCandidate[]>([]);const creatingRelation=ref(false);let creationSnapshot:ReportDataset|undefined;
 const logWindow = computed(() => !props.external && props.dataset.root === 'accessLogs'
   ? props.dataset.filters.find(item => item.source === 'accessLogs' && item.name === 'createTime'
-    && item.period === 'RECENT' && item.operator === 'EQ' && !item.groupPath)
+    && item.period === 'RECENT' && item.operator === 'EQ'
+    && (!item.groupPath || (item.groupPath === 'A1' && props.dataset.filters.length === 1 && props.dataset.filterMatch !== 'ANY')))
   : undefined);
+function setLogDays(days: number | string | null) {
+  const window = logWindow.value;
+  if (readonly.value || !window || !Number.isInteger(Number(days)) || Number(days)<1 || Number(days)>90) return;
+  window.days = Number(days);
+  delete window.groupPath;
+}
 const rawFields=computed(()=>datasetFields(props.dataset,props.catalog));
 const fields=computed<ExpressionField[]>(()=>datasetConditionFields(props.dataset,props.catalog).flatMap(field=>{
   const paths=edges.value.filter(edge=>edge.rightSource===field.source);
@@ -182,7 +189,7 @@ const queryPreview=computed(()=>{const name=(id:string)=>source(id)?.entityName?
     <section class="query-source-region" aria-label="对象关系">
     <div class="query-objects"><label>业务对象 <Select v-bind="selectViewport.select" :get-popup-container="queryPopupContainer" :value="dataset.root" :disabled="readonly" aria-label="业务对象" :options="catalog.sources.map(item=>({value:item.id,label:reportSourceLabel(item)}))" show-search :filter-option="(input,option)=>filterCatalogOption(input,option)" @change="value=>emit('change-root',String(value))"/><code aria-label="业务对象别名">{{alias['root:'+dataset.root]}}</code></label><Button v-if="allowExternal" :disabled="readonly" @click="emit('select-source')">切换数据源</Button><Button :disabled="readonly||!available.length||dataset.relations.length>=7" @click="startRelation">＋ 添加关联对象</Button></div>
     <label v-if="logWindow" class="inline-flex items-center gap-2">创建时间 · 最近
-      <InputNumber v-model:value="logWindow.days" :disabled="readonly" :min="1" :max="90" :precision="0" aria-label="访问日志天数" /> 天（含今天）
+      <InputNumber :value="logWindow.days" @update:value="setLogDays" :disabled="readonly" :min="1" :max="90" :precision="0" aria-label="访问日志天数" /> 天（含今天）
     </label>
     <div class="related-objects"><article v-for="edge in edges" :key="edge.id"><span>{{dataset.leftRelations?.includes(edge.id)?'左连接':'内连接'}}</span><strong>{{reportSourceLabel(source(edge.rightSource))}}</strong><code>{{alias[edge.id]}}</code><Button size="small" :disabled="readonly" @click="beginRelation(edge.id)">编辑连接条件</Button><Button size="small" danger :disabled="readonly" @click="emit('remove-relation',edge.id)">移除</Button></article></div>
     </section>
@@ -201,7 +208,7 @@ const queryPreview=computed(()=>{const name=(id:string)=>source(id)?.entityName?
     <section v-show="tab==='筛选条件'">
       <div v-if="dataset.scopeConditions?.length" class="query-fixed" aria-label="固定过滤条件"><strong>固定过滤条件</strong><Tag v-for="condition in activeScopes" :key="condition.source+condition.kind" :closable="!readonly&&canDisableScope(condition.kind,catalog)" @close="event=>removeScope(condition,event)">{{readonly||!canDisableScope(condition.kind,catalog)?'🔒 ':''}}<ReportComparison v-bind="scopeComparison(source(condition.source)?.title||condition.source,condition.kind)"/></Tag><details v-if="removedScopes.length" class="query-removed-scopes"><summary>恢复条件（{{removedScopes.length}}）</summary><div class="flex flex-wrap gap-2 pt-2"><Button v-for="condition in removedScopes" :key="condition.source+condition.kind" size="small" :disabled="readonly" @click="restoreScope(condition)">恢复 <ReportComparison v-bind="scopeComparison(source(condition.source)?.title||condition.source,condition.kind)"/></Button></div></details></div>
       <ReportQueryBoolean v-if="dataset.whereExpression" v-model="dataset.whereExpression" :fields="conditionFields" :variables="variables" :disabled="readonly" :scope="dataset.id"/>
-      <div v-if="dataset.filters.length" class="grid gap-2"><div class="flex items-center justify-between"><strong class="text-sm">已有筛选条件</strong><Tag>旧版条件 · 只读</Tag></div><ReportLogicEditor :rows="dataset.filters" :any="dataset.filterMatch==='ANY'" :labels="dataset.filters.map(row=>(source(row.source)?.title??row.source)+' / '+(source(row.source)?.fields.find(field=>field.id===row.name)?.title??row.name))" disabled/><Tag v-for="(row,index) in dataset.filters.filter(row=>row.context&&!row.groupPath)" :key="index">{{row.name}} · {{variables.find(variable=>variable.id===row.context)?.title??row.context}}</Tag></div><slot name="legacy-filters" />
+      <div v-if="dataset.filters.length && !(logWindow && dataset.filters.length===1)" class="grid gap-2"><div class="flex items-center justify-between"><strong class="text-sm">已有筛选条件</strong><Tag>旧版条件 · 只读</Tag></div><ReportLogicEditor :rows="dataset.filters" :any="dataset.filterMatch==='ANY'" :labels="dataset.filters.map(row=>(source(row.source)?.title??row.source)+' / '+(source(row.source)?.fields.find(field=>field.id===row.name)?.title??row.name))" disabled/><Tag v-for="(row,index) in dataset.filters.filter(row=>row.context&&!row.groupPath)" :key="index">{{row.name}} · {{variables.find(variable=>variable.id===row.context)?.title??row.context}}</Tag></div><slot name="legacy-filters" />
     </section>
     <section v-show="tab==='汇总后过滤条件'"><ReportQueryBoolean v-if="dataset.havingExpression" v-model="dataset.havingExpression" :fields="outputFields" :variables="variables" :disabled="readonly" :scope="dataset.id"/><div v-if="dataset.having?.length" class="grid gap-2"><div class="flex items-center justify-between"><strong class="text-sm">已有汇总后过滤条件</strong><Tag>旧版条件 · 只读</Tag></div><ReportLogicEditor :rows="dataset.having" :any="dataset.havingMatch==='ANY'" :labels="dataset.having.map(row=>outputFields.find(field=>field.key===row.fieldId)?.title??row.fieldId)" disabled/></div><slot name="legacy-having" /></section>
     <section v-show="tab==='排序'"><ReportHavingEditor :dataset="dataset" :design="design" :catalog="catalog" :disabled="readonly" sort-only/></section>

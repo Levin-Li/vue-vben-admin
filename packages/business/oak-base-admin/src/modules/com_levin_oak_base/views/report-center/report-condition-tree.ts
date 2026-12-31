@@ -49,7 +49,7 @@ export function readConditionTree<T extends ConditionRow>(rows: T[], any = false
   return root;
 }
 
-export function writeConditionTree<T extends ConditionRow>(root: ConditionGroup<T>): T[] {
+export function writeConditionTree<T extends ConditionRow>(root: ConditionGroup<T>, applyPaths = true): T[] {
   const rows: T[] = [];
   const paths: Array<[T,string]> = [];
   let ordinal = 0;
@@ -68,6 +68,7 @@ export function writeConditionTree<T extends ConditionRow>(root: ConditionGroup<
     node.children.forEach(child => visit(child, next, depth + 1));
   }
   visit(root, [], 0);
+  if (!applyPaths) return rows;
   for(const [row,path] of paths){if(path)row.groupPath=path;else delete row.groupPath;}
   return rows;
 }
