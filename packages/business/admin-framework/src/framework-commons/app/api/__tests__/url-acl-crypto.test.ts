@@ -23,6 +23,14 @@ describe('uRL ACL 前端加密协议', () => {
   const minute = 2_982_350;
   const encoder = new TextEncoder();
 
+  it('客户端应用仅保护声明的动作，兼容路径大小写和查询参数', () => {
+    const base = '/com.levin.oak.base/V1/api/ClientApp';
+    expect(isClientCryptoPath(`${base}/retrieve?id=x`)).toBe(true);
+    expect(isClientCryptoPath(`${base}/batchUpdate`)).toBe(true);
+    expect(isClientCryptoPath(`${base}/download`)).toBe(false);
+    expect(isClientCryptoPath('/other?next=' + base + '/list')).toBe(false);
+  });
+
   it('rbac JSON API 都进入主动加密分支，非 RBAC API 不受影响', () => {
     expect(isClientCryptoPath('/com.levin.oak.base/V1/api/Rbac/login')).toBe(
       true,

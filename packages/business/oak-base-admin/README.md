@@ -1,5 +1,7 @@
 # @levin/oak-base-admin
 
+[客户端应用与对接参数复制](docs/modules/client-app-user.md) · [页面帮助](src/modules/com_levin_oak_base/help-content/guide-client-app-user.md)
+
 [AI 决策入口](src/modules/com_levin_oak_base/help-content/permission-framework-ai-guide.md)和[权限框架使用手册](src/modules/com_levin_oak_base/help-content/permission-framework-manual.md)说明对象关系、资源与数据权限、角色及用户配置、转授失败和 AI 阅读方法。
 
 [组织机构与成员管理使用指南](docs/组织机构与成员管理使用指南.md)

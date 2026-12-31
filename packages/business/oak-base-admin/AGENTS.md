@@ -1,5 +1,7 @@
 # Published Package AGENTS.md
 
+[客户端应用与对接参数复制](docs/modules/client-app-user.md) · [页面帮助](src/modules/com_levin_oak_base/help-content/guide-client-app-user.md)
+
 [组织机构操作](src/modules/com_levin_oak_base/help-content/guide-org-structure-user.md)和[开发说明](src/modules/com_levin_oak_base/help-content/guide-org-structure-dev.md)覆盖简版表单、组织归属和成员导航。
 
 报表前端必须遵守[统计计算边界](docs/report-center-development.md#统计计算边界强制)。
