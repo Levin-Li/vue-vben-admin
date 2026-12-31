@@ -102,12 +102,14 @@ describe('页面筛选与数据集参数绑定', () => {
     } finally { wrapper.unmount(); }
   });
 
-  it('权限失效后的迟到显示设置事件不能修改设计', async () => {
+  it('权限失效后不能从字段新增筛选，旧版标题设置不再显示', async () => {
     const design = reactive(newReportDesign('只读筛选'));
     const wrapper = mount(ReportFilterManager, { props: { design, catalog } });
-    const manager = wrapper.vm as unknown as { setFilterLayout: (key: 'label', value: string) => void };
+    const manager = wrapper.vm as unknown as { addFieldFilter: () => void };
     await wrapper.setProps({ disabled: true });
-    manager.setFilterLayout('label', 'PLACEHOLDER');
+    manager.addFieldFilter();
+    expect(design.parameters).toEqual([]);
+    expect(wrapper.text()).not.toContain('标题显示');
     expect(design.filterLayout).toBeUndefined();
     wrapper.unmount();
   });

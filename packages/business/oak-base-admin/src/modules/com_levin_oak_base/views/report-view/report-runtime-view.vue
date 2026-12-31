@@ -56,6 +56,7 @@ const props = defineProps<{
   printUser?:string;
   printOrg?:string;
   printOrgId?:string;
+  headingTarget?: HTMLElement;
   allowSimulation?: boolean;
   simulationSource?:string;
   simulationOwner?:string;
@@ -99,10 +100,13 @@ function measureAvailable(){
   }
   available.value=Math.max(1,(bottom-Math.max(0,rect.top))/zoom)+'px';
 }
-const expandedFilters=ref(false);
+const hoveredFilter=ref<string>();
+const focusedFilter=ref<string>();
+function filterHint(parameter: {title?:string;key:string;required?:boolean}){
+  return (parameter.title || parameter.key)+(parameter.required?' *':'');
+}
 const {container:runtimeElement,remWidth}=useReportWidth();
 function bindRuntime(el:unknown){runtimeElement.value=el as HTMLElement}
-const filterCapacity=computed(()=>Math.max(1,Math.floor((remWidth.value||60)/16)));
 const reportParameterMinWidth = computed(
   () => `${reportParametersMinimumWidthRem(props.page.parameters)}rem`,
 );
@@ -455,10 +459,10 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
     class="report-runtime" :data-theme="page.dashboard?.theme"
     :style="{ height:fitScreen && !screenTarget ? available : undefined, ...reportBackground(page.background), padding: toDesignRem(pagePadding(page.background.padding)) }"
   >
-    <div class="screen-tools" role="group" aria-label="报表操作">
+    <Teleport :to="headingTarget || 'body'" :disabled="!headingTarget">
+    <div class="screen-tools" :class="{'in-heading':!!headingTarget}" role="group" aria-label="报表操作">
       <button v-if="allowSimulation && !screenTarget" type="button" @click="simulation=true">真实数据模拟</button>
-      <button v-if="page.parameters.length>filterCapacity && page.filterLayout?.flow!=='SCROLL'" :aria-expanded="expandedFilters" @click="expandedFilters=!expandedFilters">{{expandedFilters?'收起筛选':'展开筛选'}}</button>
-      <slot name="actions"></slot>
+      <slot name="heading-actions"></slot>
       <Tooltip :title="fitScreen?'退出一屏':'一屏展示'" :trigger="['hover','focus']"><button type="button" class="report-tool" :aria-label="fitScreen?'退出一屏':'一屏展示'"
          :aria-pressed="fitScreen" @click="fitScreen=!fitScreen">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="fitScreen?'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6':'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6'"/></svg>
@@ -471,19 +475,16 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
         </button></Tooltip>
       </template>
-    <ReportPresets :active-periods="shortcuts" :pending="dirty" v-if="favoriteKey && hasFilters" :key="favoriteKey + presetGeneration" :code="favoriteKey" :page="page" :state="state" :apply="applyPreset" />
     </div>
+    </Teleport>
     <ReportDashboardToolbar v-if="page.dashboard" :key="presetGeneration" :board="page.dashboard" :busy="dashboardBusy" :index="tabIndex" :allow-links="!!presetCode && !targetTenantId" @tab="tabIndex=$event" @refresh="refreshDashboard" />
-    <template v-if="!loadingPreset">
-    <div v-if="page.parameters.length" :key="String(!!screenTarget)" class="report-parameters" :class="{ 'is-scroll': page.filterLayout?.flow === 'SCROLL' }" :style="{ '--report-parameter-min-width': reportParameterMinWidth }">
-      <label v-for="(parameter,index) in page.parameters" v-show="expandedFilters || parameter.required || index<filterCapacity || page.filterLayout?.flow==='SCROLL' " :key="parameter.key" :class="{ 'is-horizontal': page.filterLayout?.direction === 'HORIZONTAL' && page.filterLayout?.label !== 'PLACEHOLDER', 'is-range': parameter.type === 'DATE_RANGE' || parameter.type === 'DATETIME_RANGE' }">
-        <span
-          v-if="page.filterLayout?.label !== 'PLACEHOLDER' || parameter.type === 'TIME_GRAIN'"
-          v-text="
-            (parameter.title || parameter.key) +
-            (parameter.required ? ' *' : '')
-          "
-        ></span>
+    <div v-if="page.parameters.length || $slots.actions || favoriteKey" class="report-filter-strip" :class="{'has-fields':page.parameters.length}">
+      <div v-if="page.parameters.length" :key="String(!!screenTarget)" class="report-parameters" :style="{ '--report-parameter-min-width': reportParameterMinWidth }">
+        <Tooltip v-for="parameter in page.parameters" :key="parameter.key" :title="filterHint(parameter)"
+          :open="!!(sharedValues[parameter.key] || parameter.type==='TIME_GRAIN') && (hoveredFilter===parameter.key || focusedFilter===parameter.key)">
+        <label :class="{ 'is-range':parameter.type.endsWith('_RANGE'), 'is-time':parameter.type==='DATETIME' }"
+          @mouseenter="hoveredFilter=parameter.key" @mouseleave="hoveredFilter=undefined"
+          @focusin="focusedFilter=parameter.key" @focusout="focusedFilter=undefined">
         <UserOrgSelector
           v-if="parameter.type === 'ORGANIZATION'"
           :org-load-api="orgLoadApi"
@@ -491,8 +492,8 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
           :model-value="sharedValues[parameter.key] || undefined"
           :selectable-types="['org']"
           :max-select-count="1"
-          :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : undefined"
-          :aria-label="parameter.title || parameter.key"
+          :placeholder="filterHint(parameter)"
+          :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required"
           value-mode="id"
           @update:model-value="setOrg(parameter.key, $event)"
         />
@@ -500,7 +501,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
           v-else-if="parameter.type === 'TIME_GRAIN'"
           :value="sharedValues[parameter.key] || 'DAY'"
           :options="parameter.choices || []"
-          :aria-label="parameter.title || parameter.key"
+          :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required"
           option-type="button"
           button-style="solid"
           @change="(event) => change(parameter.key, String(event.target.value))"
@@ -508,18 +509,18 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
         <Select
           v-bind="selectViewport.select"
           v-else-if="parameter.type === 'ENUM'"
-          :value="sharedValues[parameter.key] || (page.filterLayout?.label === 'PLACEHOLDER' ? undefined : '')"
-          :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : undefined"
+          :value="sharedValues[parameter.key] || undefined"
+          :placeholder="filterHint(parameter)"
           :options="[{ label: '全部', value: '' }, ...visibleChoices(parameter,page.filterLayout?.cascades,sharedValues)]"
-          :aria-label="parameter.title || parameter.key"
+          :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required"
           @change="(value) => change(parameter.key, String(value))"
         />
         <Select
           v-bind="selectViewport.select"
           v-else-if="parameter.type === 'BOOLEAN'"
-          :value="sharedValues[parameter.key] || (page.filterLayout?.label === 'PLACEHOLDER' ? undefined : '')"
-          :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : undefined"
-          :aria-label="parameter.title || parameter.key"
+          :value="sharedValues[parameter.key] || undefined"
+          :placeholder="filterHint(parameter)"
+          :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required"
           :options="[
             { label: '全部', value: '' },
             { label: '是', value: 'true' },
@@ -533,8 +534,8 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
           :show-time="parameter.type === 'DATETIME_RANGE'"
           :value-format="parameter.type === 'DATE_RANGE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'"
           :style="{ minWidth: `${reportParameterMinimumWidthRem(parameter.type)}rem` }"
-          :aria-label="parameter.title || parameter.key"
-          :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? [`${parameter.title || parameter.key}开始`, `${parameter.title || parameter.key}结束`] : undefined"
+          :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required"
+          :placeholder="[filterHint(parameter)+'开始',filterHint(parameter)+'结束']"
           @change="(value,period) => setRange(parameter.key, value,period)"
         />
         <DatePicker
@@ -545,9 +546,9 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
             parameter.type === 'DATE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'
           "
           :placeholder="
-            page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : parameter.type === 'DATE' ? '请选择日期' : '请选择日期时间'
+            filterHint(parameter)
           "
-          :aria-label="parameter.title || parameter.key"
+          :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required"
           :style="{ minWidth: `${reportParameterMinimumWidthRem(parameter.type)}rem` }"
           @change="
             (value) =>
@@ -559,18 +560,27 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
           :type="parameter.type === 'NUMBER' ? 'number' : 'text'"
           :value="sharedValues[parameter.key] || ''"
           :maxlength="256"
-          :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? (parameter.title || parameter.key) : undefined"
-          :aria-label="parameter.title || parameter.key"
+          :placeholder="filterHint(parameter)"
+          :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required"
           @change="
             change(parameter.key, ($event.target as HTMLInputElement).value)
           "
         />
-      </label>
-      <div class="flex items-center gap-2">
-        <Button class="report-refresh" @click="dirty?applyFilters():refresh(state.parameters)">查询</Button>
-        <Button @click="applyPreset()">重置</Button>
+        </label>
+        </Tooltip>
+      </div>
+      <div class="screen-tools filter-actions">
+        <slot name="actions">
+          <Tooltip v-if="page.parameters.length" title="刷新报表" :trigger="['hover','focus']">
+            <button type="button" aria-label="刷新报表" class="report-tool" @click="dirty?applyFilters():refresh(state.parameters)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>
+            </button>
+          </Tooltip>
+        </slot>
+        <ReportPresets :active-periods="shortcuts" :pending="dirty" v-if="favoriteKey && hasFilters" :key="favoriteKey + presetGeneration" :code="favoriteKey" :page="page" :state="state" :apply="applyPreset" />
       </div>
     </div>
+    <template v-if="!loadingPreset">
     <Alert
       v-if="state.missingRequired"
       type="info"
@@ -645,31 +655,14 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
   background-size: cover;
   background-position: center;
 }
-.report-parameters {
-  --report-parameter-min-width: 14rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: end;
-  margin-bottom: 1.25rem;
-  padding: 1rem;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius);
-  background: hsl(var(--card));
-}
-.report-parameters.is-scroll { flex-wrap: nowrap; overflow-x: auto; }
-.report-parameters.is-scroll > * { flex-shrink: 0; }
-.report-parameters.is-scroll label.is-range { min-width: var(--report-parameter-min-width); }
-.report-parameters label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3125rem;
-  min-width: 10rem;
-}
-.report-parameters label.is-horizontal { flex-direction: row; align-items: center; }
-.report-refresh {
-  margin-left: auto;
-}
+.report-filter-strip {display:flex;align-items:center;gap:.625rem;flex-wrap:wrap;margin-bottom:.75rem}
+.report-filter-strip.has-fields {padding:.625rem .75rem;background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius)}
+.report-parameters {display:flex;align-items:center;gap:.5rem;flex:1 1 16rem;flex-wrap:wrap;min-width:0}
+.report-parameters label {display:flex;flex:1 1 8rem;min-width:0;max-width:100%}
+.report-parameters label.is-range {flex:2 1 min(100%,var(--report-parameter-min-width))}
+.report-parameters label.is-time {flex-basis:13rem}
+.report-parameters label :deep(> *) {width:100%;max-width:100%;min-width:0!important}
+.screen-tools.filter-actions,.screen-tools.in-heading {margin:0 0 0 auto}
 .report-export-field { display: flex; justify-content: space-between; align-items: center; padding: 0.25rem 0; }
 @media (max-width: 43.75rem) {
   .report-runtime { padding: 1rem; }
@@ -681,12 +674,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
 }
 .screen-tools :deep(.report-tool svg) {width:1rem;height:1rem;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .screen-tools :deep(.report-tool:is(:hover,:focus-visible,[aria-pressed=true],[aria-expanded=true])) {color:hsl(var(--primary));border-color:currentColor}
-.report-parameters :deep(button){max-width:100%;white-space:normal;overflow-wrap:anywhere;height:auto}
-.report-parameters:not(.is-scroll){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--report-parameter-min-width)),1fr))}
-.report-parameters:not(.is-scroll) label{min-width:0;max-width:100%;flex-wrap:wrap;overflow-wrap:anywhere}
-.report-parameters:not(.is-scroll) label :deep(> *){max-width:100%;min-width:0}
 .report-runtime.report-screen-fit{display:flex;flex-direction:column;min-height:0;height:100%;max-height:var(--admin-interface-viewport-height,100dvh);overflow:auto;gap:.4rem}
 .report-runtime.report-screen-fit.inside-simulator{height:var(--admin-interface-viewport-height,100dvh)}
 .report-screen-fit > *{flex-shrink:0}
-.report-screen-fit .report-parameters{max-height:30%;overflow:auto;margin-bottom:0}
 </style>

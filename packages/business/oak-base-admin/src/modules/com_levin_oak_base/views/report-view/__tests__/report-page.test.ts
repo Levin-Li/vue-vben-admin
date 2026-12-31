@@ -47,7 +47,7 @@ const stubs = {
   Alert: { props: ['message'], template: '<div>{{ message }}</div>' },
   ReportRuntimeView: {
     props: ['page', 'query', 'exportComponent'],
-    template: '<div data-report><span data-title>{{ page.title }}</span><slot name="actions" /></div>',
+    template: '<div data-report><span data-title>{{ page.title }}</span><slot name="heading-actions" /><slot name="actions" /></div>',
   },
   Button: { template: '<button @click="$emit(\'click\')"><slot /></button>' },
   AModal: { props: ['open', 'okButtonProps'], template: '<div v-if="open"><slot /><button data-submit :disabled="okButtonProps?.disabled" @click="$emit(\'ok\')">创建草稿</button><button data-cancel @click="$emit(\'cancel\')">取消</button></div>' },

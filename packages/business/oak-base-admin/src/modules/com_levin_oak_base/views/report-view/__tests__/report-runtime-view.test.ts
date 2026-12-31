@@ -117,12 +117,12 @@ describe('报表运行页面', () => {
     expect(query).toHaveBeenCalledWith('two', {});
     wrapper.unmount();
   });
-  it('占位提示模式为没有占位能力的时间粒度保留可见标题', () => {
+  it('时间粒度以选项表达当前值并保留无障碍名称', () => {
     const configured: ReportRuntimePage = { ...page, parameters: [{ key: 'grain', title: '统计周期', type: 'TIME_GRAIN',
       required: true, requiredForAll: true, choices: [{ value: 'DAY', label: '按日' }] }],
     filterLayout: { label: 'PLACEHOLDER', direction: 'HORIZONTAL' } };
     const wrapper = mount(ReportRuntimeView, { props: { page: configured, query: async () => ({ rows: [], hasMore: false }), contextKey: 'user' }, global: { stubs } });
-    expect(wrapper.get('.report-parameters label').text()).toContain('统计周期 *');
+    expect(wrapper.get('.report-parameters label').text()).not.toContain('统计周期 *');
     expect(wrapper.find('[aria-label="统计周期"]').exists()).toBe(true);
     wrapper.unmount();
   });
@@ -165,11 +165,11 @@ describe('报表运行页面', () => {
     expect((wrapper.get('select[aria-label="选择指标"]').element as HTMLSelectElement).value).toBe('income');
     wrapper.unmount(); warning.mockRestore();
   });
-  it('页面筛选条件切换滚动与换行，旧配置默认换行', async () => {
+  it('旧版滚动和换行配置均展示全部公共筛选', async () => {
     const wrapper = mount(ReportRuntimeView, { props: { page, query: async () => ({ rows: [], hasMore: false }), contextKey: 'user' }, global: { stubs } });
     expect(wrapper.get('.report-parameters').classes()).not.toContain('is-scroll');
     await wrapper.setProps({ page: { ...page, filterLayout: { label: 'TITLE', direction: 'VERTICAL', flow: 'SCROLL' } } });
-    expect(wrapper.get('.report-parameters').classes()).toContain('is-scroll');
+    expect(wrapper.get('.report-parameters').classes()).not.toContain('is-scroll');
     await wrapper.setProps({ page: { ...page, filterLayout: { label: 'TITLE', direction: 'VERTICAL', flow: 'WRAP' } } });
     expect(wrapper.get('.report-parameters').classes()).not.toContain('is-scroll');
     wrapper.unmount();
@@ -668,7 +668,7 @@ describe('报表运行页面', () => {
     await flushPromises();
     await wrapper.findAll('button').find((button) => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
-    await wrapper.findAll('button').find((button) => button.text() === '查询')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label') === '刷新报表')!.trigger('click');
     finish({ title: '报表', columns: ['名称'], formats: [{ kind: 'PLAIN' }], rows: [['旧数据']] });
     await flushPromises();
     expect(excel.download).not.toHaveBeenCalled();
@@ -1063,4 +1063,18 @@ it('单图失败隔离内部异常，重试只重查当前图表',async()=>{
   expect(query.mock.calls).toEqual([['one',{}]]);
   expect(wrapper.find('.report-query-mask').exists()).toBe(false);
   wrapper.unmount();
+});
+
+it('工具栏进入标题区域，所有公共条件使用占位符，筛选行没有查询和重置',async()=>{
+  const heading=document.createElement('div');
+  document.body.appendChild(heading);
+  const params=Array.from({length:7},(_,i)=>({key:'field'+i,title:'字段'+i,type:'TEXT' as const,required:false,requiredForAll:false}));
+  const wrapper=mount(ReportRuntimeView,{props:{page:{...page,parameters:params},headingTarget:heading,query:async()=>({rows:[],hasMore:false}),contextKey:'test'},global:{stubs}});
+  try {
+    await flushPromises();
+    expect(heading.querySelector('[aria-label="一屏展示"]')).not.toBeNull();
+    expect(wrapper.findAll('.report-parameters input[placeholder]')).toHaveLength(7);
+    expect(wrapper.findAll('.report-parameters label').every(e=>e.isVisible())).toBe(true);
+    expect(wrapper.get('.report-filter-strip').text()).not.toMatch(/展开筛选|收起筛选|查询|重置/);
+  } finally {wrapper.unmount();heading.remove()}
 });

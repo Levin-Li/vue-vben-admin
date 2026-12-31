@@ -17,14 +17,6 @@ import { useSelectViewport } from '@levin/admin-framework/framework-commons/shar
 const selectViewport = useSelectViewport();
 
 const props = defineProps<{ design: ReportPageDesign; catalog: ReportSourceCatalog; catalogForDataset?: (dataset: ReportPageDesign['datasets'][number]) => ReportSourceCatalog; disabled?: boolean }>();
-function setFilterLayout(key: 'label' | 'direction' | 'flow', value: string) {
-  if (props.disabled) return;
-  const layout: NonNullable<ReportPageDesign['filterLayout']> = props.design.filterLayout || { label: 'TITLE', direction: 'VERTICAL' };
-  if (key === 'label' && (value === 'TITLE' || value === 'PLACEHOLDER')) layout.label = value;
-  if (key === 'direction' && (value === 'VERTICAL' || value === 'HORIZONTAL')) layout.direction = value;
-  if (key === 'flow' && (value === 'WRAP' || value === 'SCROLL')) layout.flow = value;
-  props.design.filterLayout = layout;
-}
 const fieldKeys = ref<string[]>([]);
 // 明确选择可筛选的业务字段；绝不把固定身份条件转换为页面参数。
 const availableFields = computed(()=>props.design.datasets.flatMap(dataset=>{
@@ -183,11 +175,6 @@ function remove(parameter: ReportParameter) {
 </script>
 <template>
   <div class="filter-manager">
-    <div class="filter-display-settings">
-      <span>标题显示</span><Select :get-popup-container="queryPopupContainer" v-bind="selectViewport.select" :value="design.filterLayout?.label || 'TITLE'" :disabled="disabled" aria-label="筛选条件标题显示" style="width: 8.75rem" :options="[{ label: '显示标题', value: 'TITLE' }, { label: '输入框提示', value: 'PLACEHOLDER' }]" @change="(value) => setFilterLayout('label', String(value))" />
-      <span>标题布局</span><Select :get-popup-container="queryPopupContainer" v-bind="selectViewport.select" :value="design.filterLayout?.direction || 'VERTICAL'" :disabled="disabled || design.filterLayout?.label === 'PLACEHOLDER'" aria-label="筛选条件标题布局" style="width: 7.5rem" :options="[{ label: '上下排列', value: 'VERTICAL' }, { label: '左右排列', value: 'HORIZONTAL' }]" @change="(value) => setFilterLayout('direction', String(value))" />
-      <span>条件排列</span><Select :get-popup-container="queryPopupContainer" v-bind="selectViewport.select" :value="design.filterLayout?.flow || 'WRAP'" :disabled="disabled" aria-label="筛选条件排列方式" style="width: 7.5rem" :options="[{ label: '自动换行', value: 'WRAP' }, { label: '横向滚动', value: 'SCROLL' }]" @change="(value) => setFilterLayout('flow', String(value))" />
-    </div>
     <div v-if="availableFields.length" class="flex items-center gap-2">
       <Select v-model:value="fieldKeys" mode="multiple" show-search :virtual="false"
         :disabled="disabled||atLimit" class="min-w-0 flex-1" aria-label="公共筛选字段" placeholder="选择数据集字段"
@@ -225,8 +212,6 @@ function remove(parameter: ReportParameter) {
 </template>
 <style scoped>
 .filter-manager { display: flex; flex-direction: column; gap: 0.625rem; }
-.filter-display-settings { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem; border-radius: 0.5rem; background: hsl(var(--muted) / 0.45); }
-.filter-display-settings > span { color: hsl(var(--muted-foreground)); font-size: 0.75rem; }
 .filter-item { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.625rem; border: 1px solid hsl(var(--border)); border-radius: 0.5rem; }
 .filter-item > :first-child { flex: 1 1 6.875rem; }
 .filter-item > :nth-child(5) { min-width: 7.375rem; }

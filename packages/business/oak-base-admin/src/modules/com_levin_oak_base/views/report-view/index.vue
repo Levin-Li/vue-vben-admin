@@ -3,7 +3,7 @@ import { Tooltip } from 'ant-design-vue';
 import type { ReportRuntimePage } from './report-runtime';
 import type { UserOrgSelectorModelValue } from '@levin/admin-framework';
 
-import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
+import { computed, inject, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
@@ -45,6 +45,7 @@ const sessionEpoch = ref(0);
 const userEpoch = ref(0);
 watch(() => access.accessToken, () => { resetReportTenantView(); sessionEpoch.value += 1; }, { flush: 'sync' });
 watch(() => user.userInfo, () => { resetReportTenantView(); userEpoch.value += 1; }, { deep: true, flush: 'sync' });
+const pageActions = inject('levin:page-actions', ref<HTMLElement>());
 const context = computed(() =>
   JSON.stringify({ userEpoch: userEpoch.value, permissions: access.accessCodes,
     orgRevision: globalOrgContextRevision.value, sessionEpoch: sessionEpoch.value, reportTenantViewRevision: reportTenantViewRevision.value }),
@@ -255,7 +256,7 @@ onBeforeUnmount(() => {
         v-else-if="page"
         simulation-source="已发布报表 · 真实数据"
         :simulation-owner="String(user.userInfo?.id || user.userInfo?.userId || '')"
-        :page="page"
+        :page="page" :heading-target="pageActions"
         :query="query" :reader="reader"
         :export-component="exportComponent"
         :favorite-key="!reportTenantView && reportId && (user.userInfo?.userId || user.userInfo?.id) ? 'report.favorites.v1.' + copyKey : undefined"
@@ -264,8 +265,10 @@ onBeforeUnmount(() => {
          :print-org="String(user.userInfo?.orgName||user.userInfo?.organizationName||'')" :print-org-id="String(user.userInfo?.orgId||'')"
         :context-key="context"
       >
-        <template #actions>
+        <template #heading-actions>
           <Button v-if="canCopy" @click="openCopy">复制为租户报表</Button>
+        </template>
+        <template #actions>
           <Tooltip title="按最新权限和发布版本重新加载，恢复上次点选的收藏或初始条件" :trigger="['hover','focus']"><button type="button" class="report-tool" :disabled="copying" aria-label="重新加载报表"
              @click="reopenReport">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>
