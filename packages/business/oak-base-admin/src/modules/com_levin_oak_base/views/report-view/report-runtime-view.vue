@@ -19,7 +19,6 @@ import { buildExcelXlsx, downloadExcelXlsx } from '@levin/admin-framework/framew
 import {
   Alert,
   Button,
-  Checkbox,
   ConfigProvider,
   DatePicker,
   Input,
@@ -30,7 +29,8 @@ import {
 } from 'ant-design-vue';
 
 import {reportHint} from './report-errors';
-import { useReportExportJob } from './use-report-export-job';
+import CrudColumnList from '@levin/admin-framework/framework-commons/shared/crud-column-list.vue';
+import type { ReportColumnItem } from './report-column-settings';
 import { reportBackground } from './report-background';
 import type { PivotAxes } from '../../api/report-definition-management-service';
 import { evaluateFormats } from '../report-center/report-formats';
@@ -139,7 +139,7 @@ function applyFilters(){
   void runtime.value.applyFilters(changes);
 }
 function stage(key:string,value:string,type?:string){
-  job.stop();cancelExport();printJob.value=undefined;
+  cancelExport();printJob.value=undefined;
   draft.value[key]=value;
   clearTimeout(delay);
   if(type==='TEXT'||type==='NUMBER')delay=setTimeout(applyFilters,500);
@@ -167,30 +167,22 @@ watch(()=>[props.page,props.contextKey,props.reader,state.value.parameters,state
 const componentById = computed(() => Object.fromEntries(props.page.components.filter(c=>!c.queryOnly).map((component) => [component.id, component])));
 defineExpose({ getParameters: () => ({ ...state.value.parameters }) });
 const exportTarget = ref<ReportRuntimePage['components'][number]>();
-const exportFields = ref<Array<{ index: number; title: string; selected: boolean }>>([]);
+const exportFields = ref<ReportColumnItem[]>([]);
 const exporting = ref(false);
 let exportGeneration = 0;
 let initialized = false;
-const job=useReportExportJob();
-const jobLabels={running:'正在读取',packing:'正在生成工作簿',ready:'可下载（保留 5 分钟）',checking:'正在核验下载权限',cancelled:'已取消',failed:'导出失败，请检查范围、权限或缩小数据量',expired:'文件已过期'};
-function backgroundExport(){
-  const component=exportTarget.value;
-  const columns=exportFields.value.filter(c=>c.selected).map(c=>({...c}));
-  if(!props.reader||!props.page.snapshotId||!component||!runtime.value.canQuery(component.id)||!columns.length)return;
-  const input={componentId:component.id,parameters:runtime.value.componentParameters(component),selection:runtime.value.requestSelection(component.id)};
-  void job.start({reader:props.reader,component:JSON.parse(JSON.stringify(component)),columns,input,version:props.page.snapshotId});
-  exportTarget.value=undefined;
-}
-
-
-function openExport(component: ReportRuntimePage['components'][number], axes?:PivotAxes) {
+function openExport(component: ReportRuntimePage['components'][number], axes?:PivotAxes, items?:ReportColumnItem[]) {
   if (!runtime.value.canQuery(component.id) || dirty.value || !props.exportComponent || component.outputRestricted || state.value.missingRequired || state.value.components[component.id]?.missingRequired) return;
   const selection = state.value.selections[component.id];
   const candidates = component.chartSelection ? [...component.chartSelection.dimensions, ...component.chartSelection.metrics] : [];
   const fields = selection ? [...selection.dimensions, ...selection.metrics].map((id) => candidates.find((field) => field.id === id)!) : undefined;
   exportTarget.value = fields ? { ...component, columns: fields.map((field) => field.title), formats: fields.map((field) => field.format),
     outputFieldIds: component.outputFieldIds == null ? null : [...selection!.dimensions, ...selection!.metrics] } : component;
-  exportFields.value = exportTarget.value.columns.map((title, index) => ({ index, title, selected: true }));
+  const labels=exportTarget.value.columns;
+  // 只复制授权投影的下标及选择状态，弹窗调整不写回表格偏好。
+  exportFields.value = items
+    ? items.map(({index,checked})=>({index,checked,key:String(index),label:labels[index]!}))
+    : labels.map((label,index)=>({index,label,key:String(index),checked:true}));
   if (axes) {
     exportTarget.value=undefined;
     void exportReport(component,axes);
@@ -201,12 +193,18 @@ function cancelExport() {
   exporting.value = false;
   exportTarget.value = undefined;
 }
-function moveExportField(index: number, step: number) {
-  const target = index + step;
-  if (target < 0 || target >= exportFields.value.length) return;
-  const fields = [...exportFields.value];
-  [fields[index], fields[target]] = [fields[target]!, fields[index]!];
-  exportFields.value = fields;
+function toggleExportField(key: string, checked: boolean) {
+  const field=exportFields.value.find(item=>item.key===key);
+  if (field && !exporting.value) field.checked=checked;
+}
+function moveExportField(from: number, to: number) {
+  const fields=exportFields.value;
+  if (exporting.value || from===to || !fields[from] || !fields[to]) return;
+  fields.splice(to,0,fields.splice(from,1)[0]!);
+}
+function dragExportField(from: string, to: string) {
+  const index=(key:string)=>exportFields.value.findIndex(item=>item.key===key);
+  moveExportField(index(from),index(to));
 }
 
 // Excel 无法无损表示时拒绝下载，避免长文本或非法 Unicode 被静默修改。
@@ -225,7 +223,7 @@ function checkedExportText(value: string) {
 
 async function exportReport(pivotComponent?:ReportRuntimePage['components'][number],axes?:PivotAxes) {
   const component = axes ? pivotComponent : exportTarget.value;
-  const selected = exportFields.value.filter((field) => field.selected);
+  const selected = exportFields.value.filter((field) => field.checked);
   if (!component || !runtime.value.canQuery(component.id) || !props.exportComponent || exporting.value) return;
   if (!selected.length) return void message.warning('请选择至少一个导出字段');
   const parameters = runtime.value.componentParameters(component);
@@ -246,8 +244,9 @@ async function exportReport(pivotComponent?:ReportRuntimePage['components'][numb
       throw new Error('报表已更新，请重新打开报表后再导出');
     }
     // 以文本写入已有工作簿构造器，不把单元格文本当作 Excel 公式。
+    if (result.hasMore || result.rows.length > 5000)
+      throw new ReportExportTextError('导出结果超过 5000 条，请缩小筛选范围');
     if(component.sheet){
-      if(result.hasMore)throw new ReportExportTextError('自由格式表格需要完整结果，请改用后台导出');
       let bytes;
       try {
         bytes=buildExcelXlsx(sheetWorkbook(component.sheet,result.outputFieldIds??[],selected.map(f=>f.index),
@@ -271,7 +270,7 @@ async function exportReport(pivotComponent?:ReportRuntimePage['components'][numb
       message.success('已导出全部交叉表分组');
       return;
     }
-    const fields = selected.map((field) => ({ key: `c${field.index}`, label: field.title, type: 'text' as const }));
+    const fields = selected.map((field) => ({ key: `c${field.index}`, label: field.label, type: 'text' as const }));
     const records = result.rows.map((row) => Object.fromEntries(row.map((value, index) => [`c${index}`, value])));
     const cellStyles=component.formatRules?.length?result.rows.map(row=>{
       const paint=evaluateFormats(component.formatRules,result.outputFieldIds,row);
@@ -310,7 +309,7 @@ function applyPreset(snapshot?:Snapshot) {
   const value=snapshot?resolvePreset(props.page,snapshot):undefined;
   discard();
   shortcuts.value={...snapshot?.dynamic};
-  job.stop();cancelExport();showDetail.value=false;loadingPreset.value=false;
+  cancelExport();showDetail.value=false;loadingPreset.value=false;
   if (value && !initialLoad && !state.value.linked && Object.keys(state.value.components).length) {
     const changes: Record<string,string> = {};
     for (const p of props.page.parameters) {
@@ -335,12 +334,12 @@ const surface=computed(()=>{
   const visible=components.filter(c=>!c.outputRestricted && !state.value.components[c.id]?.restricted);
   return datasetPreviewPage(selected,visible.map(c=>({id:c.id,bindings:{}})));
 });
-const dashboardBusy=computed(()=>!!(dirty.value || loadingPreset.value || showDetail.value || state.value.linked || state.value.missingRequired || exportTarget.value || printJob.value || job.phase.value || Object.values(state.value.components).some(c=>c.loading||c.versionMismatch)));
+const dashboardBusy=computed(()=>!!(dirty.value || loadingPreset.value || showDetail.value || state.value.linked || state.value.missingRequired || exportTarget.value || printJob.value || Object.values(state.value.components).some(c=>c.loading||c.versionMismatch)));
 function refreshDashboard(){
   if(!dashboardBusy.value)void runtime.value.refreshVisible(new Set(surface.value.components.map(c=>c.id)));
 }
 function previousLevel(){
-  job.stop(); cancelExport();
+   cancelExport();
   void runtime.value.previousLevel();
   showDetail.value=!!state.value.linked?.detail;
 }
@@ -351,12 +350,12 @@ function interact(id:string,row:unknown[]) {
     message.warning('当前分组值为空、字段已切换或目标不可用，请重新选择');
     return;
   }
-  job.stop();
+
   cancelExport();
   showDetail.value=!!state.value.linked?.detail;
 }
 function clearLinks() {
-  job.stop();
+
   cancelExport();
   showDetail.value=false;
   void runtime.value.clearLinks();
@@ -387,13 +386,13 @@ function turnPage(...args:Parameters<typeof runtime.value.turn>){
 }
 function changeSort(id: string, sorting?: ReportSort) {
   if (dirty.value) return void message.warning('筛选更新中，请稍后再试');
-  job.stop();
+
   exportGeneration += 1; exporting.value = false; exportTarget.value = undefined;
   void runtime.value.changeSort(id, sorting);
 }
 function changeSelection(id: string, selection: ReportFieldSelection) {
   if(dirty.value)return void message.warning('筛选更新中，请稍后再试');
-  job.stop();
+
   exportGeneration += 1; exporting.value = false; exportTarget.value = undefined;
   void runtime.value.changeSelection(id, selection);
 }
@@ -418,7 +417,7 @@ watch(
     exportGeneration += 1;
     exporting.value = false;
     exportTarget.value = undefined;
-    job.stop();
+
     showDetail.value=false;
     tabIndex.value=0;
     runtime.value.dispose();
@@ -523,7 +522,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
         />
         <ReportDateRange
           v-else-if="parameter.type === 'DATE_RANGE' || parameter.type === 'DATETIME_RANGE'"
-          :value="rangeValue(parameter.key)" :period="shortcuts[parameter.key]"
+          :value="rangeValue(parameter.key)"
           :show-time="parameter.type === 'DATETIME_RANGE'"
           :value-format="parameter.type === 'DATE_RANGE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'"
           :style="{ minWidth: `${reportParameterMinimumWidthRem(parameter.type)}rem` }"
@@ -573,16 +572,6 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
       :message="'请选择必填条件后查看报表 · '+page.parameters.filter(p=>p.required&&!state.parameters[p.key]).map(p=>p.title||p.key).join('、')"
       show-icon
     />
-    <div v-if="job.phase.value" role="status" class="bg-muted mb-3 flex flex-wrap items-center gap-3 rounded p-3">
-      <strong>{{job.title.value}}</strong><span>{{job.phase.value==='failed' && job.hint.value || jobLabels[job.phase.value]}}</span>
-      <template v-if="job.phase.value==='running' || job.phase.value==='packing'">
-        <progress :value="job.progress.value" :max="job.total.value || 1" /> {{job.progress.value}} / {{job.total.value}} 条
-        <Button @click="job.stop(false)">取消导出</Button>
-      </template>
-      <Button v-if="job.phase.value==='ready'" type="primary" @click="job.download()">下载工作簿</Button>
-      <Button v-if="['failed','cancelled'].includes(job.phase.value)" @click="job.retry()">重新执行</Button>
-      <Button v-if="!['running','packing'].includes(job.phase.value)" @click="job.stop()">清除</Button>
-    </div>
     <div v-if="state.linked" class="bg-muted mb-2 flex flex-wrap items-center gap-3 rounded p-2" role="status">
       <strong>当前联动</strong><span>{{ componentById[state.linked.source]?.title }} · {{ state.linked.label }}</span>
       <Button v-if="detail" size="small" @click="showDetail=true">查看明细</Button>
@@ -594,31 +583,21 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
         <span v-for="(step,i) in state.history" :key="i">{{step.label}} ›</span>
         <span>{{state.linked?.label}}</span>
       </div>
-      <ReportRuntimeCard :key="detail.id" @interact="interact" :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :component="{...detail, localParameters:[],heightMode:'AUTO'}"
+      <ReportRuntimeCard :column-scope="favoriteKey" :key="detail.id" @interact="interact" :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :component="{...detail, localParameters:[],heightMode:'AUTO'}"
         :component-state="state.components[detail.id]" :local-values="localValues(detail.id)"
         layout="GRID" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty"
         :paged="!!reader" @refresh="refreshComponent" @turn="turnPage" @cancel-query="runtime.cancel" @export="openExport"/>
     </Modal>
     <ReportSurface :components="surface.components" :layout="page.layout" :layout-rows="surface.layoutRows" :layout-defaults="page.styleDefaults?.layout">
       <template #default="{ componentId, position, bounded }">
-          <ReportRuntimeCard :sorting="state.sorting[componentId]" @sort-change="changeSort" :simulated="!!screenTarget" :bounded="bounded" :style="position" :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[componentId]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="localValues(componentId)" :active-periods="shortcuts" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty && runtime.canQuery(componentId)" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="turnPage" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value, period) => changeLocal(componentId, key, value, period)" @selection-change="(value) => changeSelection(componentId, value)" />
+          <ReportRuntimeCard :sorting="state.sorting[componentId]" @sort-change="changeSort" :simulated="!!screenTarget" :bounded="bounded" :style="position" :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[componentId]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="localValues(componentId)" :column-scope="favoriteKey" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty && runtime.canQuery(componentId)" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="turnPage" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value, period) => changeLocal(componentId, key, value, period)" @selection-change="(value) => changeSelection(componentId, value)" />
       </template>
     </ReportSurface>
     <PrintPanel v-if="printJob && reader" v-bind="printJob" :page="page" :reader="reader" :user="printUser||''" :org="printOrg||''" :org-id="printOrgId" :code="presetCode?.replace('report.filters.v1.','report.print.v1.')" @close="printJob=undefined"/>
     <Modal width="32.5rem" :open="Boolean(exportTarget)" title="选择导出字段" ok-text="导出"
       :confirm-loading="exporting" @ok="exportReport()" @cancel="cancelExport">
-      <p>按当前筛选条件导出，最多 5000 条。</p>
-      <div v-if="reader && page.snapshotId" class="mb-3 flex items-center gap-2">
-        <Button v-if="!exportTarget || runtime.canQuery(exportTarget.id)" :disabled="exporting || !exportFields.some(c=>c.selected) || ['running','packing','checking'].includes(job.phase.value)" @click="backgroundExport">后台导出</Button>
-        <small>每批 500 条，最多 10 万行或 60 万个单元格。请保持本页打开，修改筛选会清除任务。</small>
-      </div>
-      <div v-for="(field, index) in exportFields" :key="field.index" class="report-export-field">
-        <Checkbox v-model:checked="field.selected">{{ field.title }}</Checkbox>
-        <span>
-          <Tooltip :title="`上移${field.title}`" :trigger="['hover','focus']"><Button size="small" :disabled="index === 0" :aria-label="`上移${field.title}`" @click="moveExportField(index, -1)">↑</Button></Tooltip>
-          <Tooltip :title="`下移${field.title}`" :trigger="['hover','focus']"><Button size="small" :disabled="index === exportFields.length - 1" :aria-label="`下移${field.title}`" @click="moveExportField(index, 1)">↓</Button></Tooltip>
-        </span>
-      </div>
+      <CrudColumnList :items="exportFields" :disabled="exporting" :active="!!exportTarget"
+        @toggle="toggleExportField" @move="dragExportField" @shift="(index,step)=>moveExportField(index,index+step)" />
     </Modal>
     </template>
   </section>
@@ -644,12 +623,12 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
 .report-filter-strip {display:flex;align-items:center;gap:.625rem;flex-wrap:wrap;margin-bottom:.75rem}
 .report-filter-strip {padding:0;border:0;background:transparent}
 .report-parameters {display:flex;align-items:center;gap:.5rem;flex:1 1 16rem;flex-wrap:wrap;min-width:0}
-.report-parameters label {display:flex;flex:1 1 8rem;min-width:0;max-width:100%}
-.report-parameters label.is-range {flex:2 1 min(100%,calc(var(--report-parameter-min-width) + 6.75rem))}
+.report-parameters label {display:flex;flex:0 1 9rem;min-width:0;max-width:100%}
+.report-parameters label.is-range {flex:0 1 min(100%,var(--report-parameter-min-width))}
+@media (max-width:64rem) { .report-parameters label {flex-basis:7.5rem} }
 .report-parameters label.is-time {flex-basis:13rem}
 .report-parameters label :deep(> *) {width:100%;max-width:100%;min-width:0!important}
 .screen-tools.filter-actions,.screen-tools.in-heading {margin:0 0 0 auto}
-.report-export-field { display: flex; justify-content: space-between; align-items: center; padding: 0.25rem 0; }
 @media (max-width: 43.75rem) {
   .report-runtime { padding: 1rem; }
 }

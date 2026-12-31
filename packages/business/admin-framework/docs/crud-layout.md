@@ -182,3 +182,7 @@ const dates = ref<string[]>();
 开启 `show-time` 并将 `value-format` 设为 `YYYY-MM-DDTHH:mm:ss` 可自动填写首日零点至末日 23:59:59。纯日期返回起止日期，未传值格式时使用 Dayjs。最近 N 天含今天，本周从周一开始，本季度按自然季度计算。近半年、近一年按日历月回推，起点不重复计入。快捷选择触发一次值更新及 change 事件，第三个参数为相对时间规则，手选不带规则。组件不负责存储和查询。
 
 任一端不可编辑或设置自定义日期时间限制时，不展示批量快捷填值。日历、页面默认查询方式和服务端权限约束继续生效。可选“本季度”验证起止月份，清空后应恢复占位提示。
+
+## 列选择与排序
+
+从 `@levin/admin-framework/framework-commons/shared/crud-column-list.vue` 导入 CrudColumnList。传入 `items`，每个字段提供稳定的字符串 key、显示名称 label、勾选状态 checked。父级响应 toggle、move、shift 事件分别设置勾选、移动到目标列位置和上下移动一位。关闭弹层时将 active 设为 false 以终止拖动，保存中设置 disabled。组件不自行获取字段或保存数据，父级只传入已获授权列。验证时拖动首列到第二列，再点上移，应恢复原顺序且不改变勾选。

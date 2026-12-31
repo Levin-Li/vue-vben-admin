@@ -1078,3 +1078,35 @@ it('工具栏进入标题区域，所有公共条件使用占位符，筛选行�
     expect(wrapper.get('.report-filter-strip').text()).not.toMatch(/展开筛选|收起筛选|查询|重置/);
   } finally {wrapper.unmount();heading.remove()}
 });
+
+it('个人列设置决定导出预选，弹窗修改不改表格，不再提供后台导出',async()=>{
+  excel.build.mockClear();excel.download.mockClear();
+  const def:ReportRuntimePage={...page,parameters:[],components:[{...page.components[0]!,columns:['名称','金额','数量']}]};
+  const exportComponent=vi.fn(async()=>({title:'报表',columns:['名称','金额','数量'],formats:[],rows:[['A','300','5']]}));
+  const wrapper=mount(ReportRuntimeView,{props:{page:def,contextKey:'columns',exportComponent,query:async()=>({rows:[['A','300','5']],hasMore:false})},global:{stubs}});
+  try {
+    await flushPromises();
+    const card=wrapper.getComponent({name:'ReportRuntimeCard'});
+    card.vm.$emit('export',def.components[0],undefined,[{index:2,checked:true},{index:0,checked:true},{index:1,checked:false}]);
+    await flushPromises();
+    expect(wrapper.text()).not.toMatch(/后台导出|重要列|5000 条/);
+    await wrapper.get('[aria-label="上移名称"]').trigger('click');
+    await wrapper.get('[data-export-confirm]').trigger('click'); await flushPromises();
+    expect((excel.build.mock.calls[0]![0] as any).fields.map((f:any)=>f.label)).toEqual(['名称','数量']);
+  } finally { wrapper.unmount(); }
+});
+
+it('超限响应不下载截断文件',async()=>{
+  excel.download.mockClear();
+  const error=vi.spyOn(message,'error').mockImplementation(()=>undefined as any);
+  const def:ReportRuntimePage={...page,parameters:[],components:[{...page.components[0]!,columns:['名称']}]};
+  const wrapper=mount(ReportRuntimeView,{props:{page:def,contextKey:'max-rows',query:async()=>({rows:[['A']],hasMore:false}),
+    exportComponent:async()=>({title:'报表',columns:['名称'],formats:[],rows:[['A']],hasMore:true})},global:{stubs}});
+  try {
+    await flushPromises();
+    await wrapper.get('button.report-icon-button[aria-label^="导出"]').trigger('click');
+    await wrapper.get('[data-export-confirm]').trigger('click'); await flushPromises();
+    expect(error).toHaveBeenCalledWith('导出结果超过 5000 条，请缩小筛选范围');
+    expect(excel.download).not.toHaveBeenCalled();
+  } finally {wrapper.unmount();error.mockRestore();}
+});

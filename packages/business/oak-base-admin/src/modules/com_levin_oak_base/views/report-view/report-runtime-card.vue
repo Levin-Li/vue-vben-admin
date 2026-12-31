@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import ReportDateRange from './report-date-range.vue';
-import type { Dynamic, Period } from './report-presets';
+import type { Period } from './report-presets';
 import ReportTree from './report-tree.vue';
 import ReportSheetView from '../report-view/report-sheet-view.vue';
-import {useReportWidth} from '../report-center/report-container';
+import CrudColumnList from '@levin/admin-framework/framework-commons/shared/crud-column-list.vue';
+import { useReportColumns, type ReportColumnItem } from './report-column-settings';
 import { cardSize } from '../report-center/report-size';
 import './report-card-size.css';
 import { reportFontSize } from '../report-center/report-font';
@@ -13,7 +14,7 @@ import { computed, h, ref, watch } from 'vue';
 import { Card, CardContent, CardHeader, CardTitle } from '@vben-core/ui/shadcn';
 import { effectiveSpacing, reportSpacing } from '../report-center/report-spacing';
 import { UserOrgSelector } from '@levin/admin-framework';
-import { DatePicker, Input, Select, Spin, Table, Tooltip, message } from 'ant-design-vue';
+import { Button, DatePicker, Input, Popover, Select, Spin, Table, Tooltip, message } from 'ant-design-vue';
 import { reportBackground } from './report-background';
 import type { PivotAxes } from '../../api/report-definition-management-service';
 import ReportPivotTable from './report-pivot-table.vue';
@@ -28,8 +29,8 @@ import { useSelectViewport } from '@levin/admin-framework/framework-commons/shar
 const selectViewport = useSelectViewport();
 
 type Component = ReportRuntimePage['components'][number];
-const props = defineProps<{ activePeriods?: Dynamic; sorting?: ReportSort; simulated?:boolean; bounded?: boolean; printing?:boolean; restoredPivot?:PivotAxes; paged?:boolean; diagnostics?:boolean; orgLoadApi?: UserOrgSelectorLoadOrgTree; component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
-const emit = defineEmits<{ sortChange:[string, ReportSort | undefined]; print:[string]; pieChange:[string,number]; printPage:[string,{start:number;size:number;closed:string[]}]; layoutChange:[string,PivotAxes]; interact:[string,unknown[]]; cancelQuery:[string]; turn:[string,number,number,boolean?]; refresh: [string]; export: [Component,PivotAxes?]; localChange: [string, string, Period?]; selectionChange: [ReportFieldSelection] }>();
+const props = defineProps<{ columnScope?: string; sorting?: ReportSort; simulated?:boolean; bounded?: boolean; printing?:boolean; restoredPivot?:PivotAxes; paged?:boolean; diagnostics?:boolean; orgLoadApi?: UserOrgSelectorLoadOrgTree; component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
+const emit = defineEmits<{ sortChange:[string, ReportSort | undefined]; print:[string]; pieChange:[string,number]; printPage:[string,{start:number;size:number;closed:string[]}]; layoutChange:[string,PivotAxes]; interact:[string,unknown[]]; cancelQuery:[string]; turn:[string,number,number,boolean?]; refresh: [string]; export: [Component,PivotAxes?,ReportColumnItem[]?]; localChange: [string, string, Period?]; selectionChange: [ReportFieldSelection] }>();
 const pivotAxes=ref<PivotAxes>();
 const openData = ref<boolean>();
 const selectionRevision = ref(0);
@@ -106,16 +107,16 @@ const columns = computed(() => titles.value.map((title, index) => ({
     return display.hint ? h(Tooltip, { title: display.hint }, content) : content();
   },
 })));
-const {container:tableBox,remWidth:tableWidth}=useReportWidth();
-function bindTable(el:unknown){tableBox.value=el as HTMLElement}
-const allColumns=ref(false);
-const preferred=ref<number[]>([]);
-const tableColumns=computed(()=>{
- const capacity=tableWidth.value?Math.max(1,Math.floor(tableWidth.value/9)):columns.value.length;
- if(allColumns.value || capacity>=columns.value.length)return columns.value;
- const priority=[...new Set([...preferred.value,...columns.value.map((_,i)=>i)])].filter(i=>i<columns.value.length);
- return columns.value.filter((_,i)=>priority.slice(0,capacity).includes(i));
-});
+const plainTable = computed(() => props.component.type==='TABLE' && !props.component.sheet &&
+  !props.component.treeFields && !result.value?.pivot && !restricted.value);
+const {items,visible,open:columnsOpen,all,changed,move,shift,toggle,reset,showAll} = useReportColumns(() => ({
+  scope: props.columnScope,
+  id: props.component.id,
+  labels: plainTable.value ? titles.value : [],
+  ids: props.selection && props.component.chartSelection
+    ? [...props.selection.dimensions, ...props.selection.metrics] : props.component.outputFieldIds,
+}));
+const tableColumns=computed(()=>visible.value.map(item=>columns.value[item.index]!));
 const rows = computed(() => (result.value?.rows || []).map((row, index) => ({
   key: index, ...Object.fromEntries(row.map((value, column) => [`c${column}`, value ?? '—'])),
 })));
@@ -168,7 +169,7 @@ function changeMetrics(value: string | string[]) {
             @focusin="focusedFilter=parameter.key" @focusout="focusedFilter=undefined">
           <UserOrgSelector v-if="parameter.type === 'ORGANIZATION'" :org-load-api="orgLoadApi" :load-on-initial-value="true" :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required" :placeholder="filterHint(parameter)" :model-value="localValues[parameter.key] || undefined" :selectable-types="['org']" :max-select-count="1" value-mode="id" @update:model-value="(value: unknown) => emit('localChange', parameter.key, typeof value === 'string' ? value : '')" />
           <Select v-bind="selectViewport.select" v-else-if="parameter.type === 'ENUM' || parameter.type === 'TIME_GRAIN' || parameter.type === 'BOOLEAN'" :value="localValues[parameter.key] || (parameter.type === 'TIME_GRAIN' ? 'DAY' : undefined)" :options="parameter.type === 'BOOLEAN' ? [{ label: '全部', value: '' }, { label: '是', value: 'true' }, { label: '否', value: 'false' }] : parameter.type === 'ENUM' ? [{ label: '全部', value: '' }, ...(parameter.choices || [])] : parameter.choices || []" :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required" :placeholder="filterHint(parameter)" @change="(value) => emit('localChange', parameter.key, String(value ?? ''))" />
-          <ReportDateRange v-else-if="parameter.type === 'DATE_RANGE' || parameter.type === 'DATETIME_RANGE'" :value="rangeValue(parameter.key)" :period="activePeriods?.[parameter.key]" :show-time="parameter.type === 'DATETIME_RANGE'" :value-format="parameter.type === 'DATE_RANGE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'" :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required" :placeholder="[filterHint(parameter) + '开始', filterHint(parameter) + '结束']" :style="{ minWidth: `${reportParameterMinimumWidthRem(parameter.type)}rem` }" @change="(value,period) => emit('localChange', parameter.key, Array.isArray(value) && value.length === 2 && value.every((item) => typeof item === 'string' && item) ? `${value[0]}/${value[1]}` : '',period)" />
+          <ReportDateRange v-else-if="parameter.type === 'DATE_RANGE' || parameter.type === 'DATETIME_RANGE'" :value="rangeValue(parameter.key)" :show-time="parameter.type === 'DATETIME_RANGE'" :value-format="parameter.type === 'DATE_RANGE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'" :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required" :placeholder="[filterHint(parameter) + '开始', filterHint(parameter) + '结束']" :style="{ minWidth: `${reportParameterMinimumWidthRem(parameter.type)}rem` }" @change="(value,period) => emit('localChange', parameter.key, Array.isArray(value) && value.length === 2 && value.every((item) => typeof item === 'string' && item) ? `${value[0]}/${value[1]}` : '',period)" />
           <DatePicker v-else-if="parameter.type === 'DATE' || parameter.type === 'DATETIME'" :value="localValues[parameter.key] || undefined" :show-time="parameter.type === 'DATETIME'" :value-format="parameter.type === 'DATE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'" :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required" :placeholder="filterHint(parameter)" :style="{ minWidth: `${reportParameterMinimumWidthRem(parameter.type)}rem` }" @change="(value) => emit('localChange', parameter.key, typeof value === 'string' ? value : '')" />
           <Input v-else :type="parameter.type === 'NUMBER' ? 'number' : 'text'" :value="localValues[parameter.key] || ''" :maxlength="256" :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required" :placeholder="filterHint(parameter)" @change="emit('localChange', parameter.key, ($event.target as HTMLInputElement).value)" />
           </label>
@@ -177,8 +178,24 @@ function changeMetrics(value: string | string[]) {
     <div v-if="!restricted" class="report-card-actions">
       <Tooltip v-if="!repeatedGroups && component.type !== 'TABLE' && component.type !== 'METRIC'" :title="isDataOpen ? '收起数据' : '查看数据'" :trigger="['hover','focus']"><button  type="button" class="report-icon-button"  :aria-label="`${isDataOpen ? '收起' : '查看'}${component.title}数据`" :aria-expanded="isDataOpen" :disabled="!result" @click="openData = !isDataOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9" /></svg></button></Tooltip>
       <Tooltip title="刷新" :trigger="['hover','focus']"><button type="button" class="report-icon-button"  :aria-label="`刷新${component.title}`" :disabled="missingRequired || componentState?.loading" @click="emit('refresh', component.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5A7 7 0 0 0 18.4 15" /></svg></button></Tooltip>
+      <Popover v-if="plainTable && items.length" v-model:open="columnsOpen" placement="bottomRight" trigger="click">
+        <template #content>
+          <section class="report-column-settings" aria-label="列设置">
+            <header><strong>列设置</strong>
+              <Button size="small" type="link" :disabled="all" @click="showAll">全部显示</Button>
+              <Button size="small" type="link" :disabled="!changed" @click="reset">恢复默认</Button>
+            </header>
+            <CrudColumnList :active="columnsOpen" :items="items" @toggle="toggle" @move="move" @shift="shift" />
+          </section>
+        </template>
+        <Tooltip :title="columnsOpen ? undefined : '列设置'" :trigger="['hover','focus']">
+          <button type="button" class="report-icon-button" :aria-label="component.title+'列设置'" :aria-expanded="columnsOpen" @keydown.esc="columnsOpen=false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h2m4 0h12"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg>
+          </button>
+        </Tooltip>
+      </Popover>
       <Tooltip v-if="printing && exportEnabled" title="打印 / PDF" :trigger="['hover','focus']"><button  type="button" class="report-icon-button" :aria-label="'打印'+component.title"  :disabled="!result||componentState?.loading" @click="emit('print',component.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h1"/></svg></button></Tooltip>
-      <Tooltip v-if="exportEnabled" title="导出" :trigger="['hover','focus']"><button  type="button" class="report-icon-button"  :aria-label="`导出${component.title}`" :disabled="missingRequired || componentState?.missingRequired || (result?.pivot && componentState?.loading)" @click="result?.pivot ? emit('export', component,pivotAxes) : emit('export',component)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3" /></svg></button></Tooltip>
+      <Tooltip v-if="exportEnabled" title="导出" :trigger="['hover','focus']"><button  type="button" class="report-icon-button"  :aria-label="`导出${component.title}`" :disabled="missingRequired || componentState?.missingRequired || (result?.pivot && componentState?.loading)" @click="result?.pivot ? emit('export', component,pivotAxes) : emit('export',component,undefined,plainTable ? items : undefined)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3" /></svg></button></Tooltip>
       <Tooltip v-if="result?.stats" :trigger="['hover','focus']">
         <template #title>{{ result.stats.elapsedMs }} ms · {{ result.pivot ? (result.pivot.levels[0]?.values.length ?? 0) + ' 个分组' : result.rows.length + ' 行' }}{{ result.stats.reused ? ' · 已复用' : '' }}</template>
         <button type="button" class="report-icon-button" :aria-label="component.title+'查询详情'">
@@ -220,13 +237,8 @@ function changeMetrics(value: string | string[]) {
           <div v-if="repeatedGroups" role="status" class="report-hint">当前维度组合有重复，已按原分组显示数据。</div>
           <ReportChart :cells="result.cells" :partial="result.hasMore || !!result.stats && (result.stats.pageIndex!==1||result.stats.total>result.rows.length)" :reference-line="component.referenceLine" :plot-mode="component.plotMode" :pie-style="component.pieStyle" v-else-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" @pie-change="emit('pieChange',component.id,$event)" :paints="styles" @pick="pick" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :aspect-ratio="!size.height && (!component.heightMode || component.heightMode==='AUTO') ? component.aspectRatio : undefined" :height="size.plot" />
           <div v-if="component.type !== 'TABLE' && (repeatedGroups || isDataOpen)" class="report-data-details"><Table @change="sortTable" :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" /></div>
-          <div v-if="component.type==='TABLE'" :ref="bindTable" class="report-responsive-table">
-            <details v-if="tableColumns.length<columns.length || allColumns" class="column-priority">
-              <summary>显示 {{tableColumns.length}} / {{columns.length}} 列 · 重要列</summary>
-              <label><input type="checkbox" v-model="allColumns"> 展开全部</label>
-              <label v-for="(title,i) in titles" :key="i"><input type="checkbox" v-model="preferred" :value="i"> {{title}}</label>
-            </details>
-            <div class="table-scroll"><Table @change="sortTable" :columns="tableColumns" :data-source="rows" :pagination="false" size="small" /></div>
+          <div v-if="component.type==='TABLE'" class="report-responsive-table">
+            <div class="table-scroll"><div :style="{minWidth:tableColumns.length*8+'rem'}"><Table @change="sortTable" :columns="tableColumns" :data-source="rows" :pagination="false" size="small" /></div></div>
           </div>
         </template>
         <div v-if="!result.pivot && result.stats && component.type==='TABLE'" class="flex flex-wrap items-center justify-end gap-3 pt-2 text-sm">
@@ -272,8 +284,9 @@ function changeMetrics(value: string | string[]) {
 .report-data-details, .report-hint { margin-top: 0.5rem; }
 .report-hint { color: hsl(var(--muted-foreground)); font-size: 0.75rem; }
 .report-responsive-table{min-width:0;min-height:0;display:flex;flex:1;flex-direction:column}
-.column-priority{flex:none;margin-block:.25rem;cursor:pointer;max-height:8rem;overflow:auto}
-.column-priority label{display:inline-flex;align-items:center;gap:.3rem;margin-inline-end:.75rem}
+.report-column-settings{width:min(20rem,76vw)}
+.report-column-settings header{display:flex;align-items:center;gap:.25rem;padding-bottom:.5rem;margin-bottom:.25rem;border-bottom:1px solid hsl(var(--border))}
+.report-column-settings strong{margin-right:auto}
 .table-scroll{min-height:0;flex:1 1 auto;overflow:auto;max-height:60vh}
 .table-scroll :deep(th){position:sticky!important;top:0;z-index:1;min-width:8rem;overflow-wrap:anywhere}
 .table-scroll :deep(table){width:100%}
