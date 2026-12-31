@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
@@ -45,9 +46,15 @@ const (
 	modelListID
 	refreshModels
 	copyModel
+	settingsFolder
+	settingsPathID
 )
 
-func initWindow(lan string) {
+func initWindow(n networkSettings, l limits) {
+	lan := n.Address
+	if lan == "" {
+		lan = suggestion()
+	}
 	beginWindow(670, 696)
 	widget(heading, stateID, 22, 13, 497, 29, "等待网页连接")
 	widget(button, quit, 535, 10, 112, 32, "退出助手")
@@ -60,11 +67,12 @@ func initWindow(lan string) {
 	widget(label, addressID, 142, 124, 386, 24, "")
 	widget(button, copyAddress, 530, 117, 118, 33, "复制地址")
 	widget(muted, 0, 22, 162, 625, 23, "每个网页都要单独确认。请核对网站、设备和六位数字，拒绝陌生请求。")
-	widget(toggle, lanID, 22, 193, 600, 27, "允许局域网连接（默认仅本机）")
+	widget(toggle, lanID, 22, 193, 600, 27, "允许局域网连接（应用后自动保存，重启时恢复）")
 	widget(label, 0, 22, 234, 102, 23, "加密地址")
 	widget(field, tlsID, 127, 229, 515, 29, lan)
 	widget(label, 0, 22, 268, 102, 23, "IP 白名单")
-	widget(field, ipsID, 127, 263, 515, 29, "")
+	widget(field, ipsID, 127, 263, 515, 29, n.IPs)
+	setChecked(lanID, n.Enabled)
 	widget(muted, 0, 22, 299, 625, 23, "多个 IP 用逗号分隔。开启局域网后，留空表示所有局域网设备都可申请连接。")
 	widget(button, save, 21, 324, 115, 32, "应用设置")
 	widget(button, folder, 140, 324, 139, 32, "打开证书目录")
@@ -73,11 +81,11 @@ func initWindow(lan string) {
 	widget(heading, 0, 22, 371, 148, 26, "使用限制")
 	widget(muted, countsID, 153, 375, 491, 24, "")
 	widget(label, 0, 22, 410, 120, 26, "最多在线客户端")
-	widget(field, clientsID, 143, 406, 53, 28, "10")
+	widget(field, clientsID, 143, 406, 53, 28, strconv.Itoa(l.clients))
 	widget(label, 0, 213, 410, 79, 26, "同时处理")
-	widget(field, parallelID, 292, 406, 51, 28, "2")
+	widget(field, parallelID, 292, 406, 51, 28, strconv.Itoa(l.parallel))
 	widget(label, 0, 364, 410, 78, 26, "排队上限")
-	widget(field, queueID, 446, 406, 52, 28, "8")
+	widget(field, queueID, 446, 406, 52, 28, strconv.Itoa(l.queue))
 	widget(button, applyLimits, 530, 403, 118, 33, "应用限制")
 	widget(heading, 0, 22, 454, 300, 29, "OpenAI 兼容接口")
 	widget(button, copyAPI, 505, 451, 143, 33, "复制接口地址")
@@ -92,8 +100,14 @@ func initWindow(lan string) {
 	widget(combo, modelListID, 101, 576, 295, 32, "")
 	widget(button, refreshModels, 401, 574, 90, 33, "刷新")
 	widget(button, copyModel, 495, 574, 153, 33, "复制模型 ID")
-	widget(muted, 0, 22, 611, 625, 24, "网页无需 Key。独立 Key 退出后失效，所有客户端共用你的 ChatGPT 额度。")
-	widget(label, hintID, 22, 640, 624, 47, "")
+	widget(label, 0, 22, 617, 79, 24, "保存位置")
+	dir := "目录不可用"
+	if path := localStore().path; path != "" {
+		dir = filepath.Dir(path)
+	}
+	widget(readOnlyField, settingsPathID, 101, 613, 430, 27, dir)
+	widget(button, settingsFolder, 535, 610, 113, 33, "打开目录")
+	widget(label, hintID, 22, 647, 624, 44, "")
 	initCertificatePanel()
 	showWindow()
 }
@@ -145,12 +159,20 @@ func setChoices(id int, ids []string, labels map[string]string, prev []string, e
 	return ids
 }
 
-func (b *bridge) runWindow() {
-	initWindow(suggestion())
+func (b *bridge) runWindow(restoreErr error) {
+	initWindow(b.savedLAN, b.limit)
 	var picker modelPicker
 	picker.refresh(b)
 	var certUI certificatePanel
-	var previous, hint string
+	var previous string
+	hint := "独立 Key 自动加密保存。所有客户端共用你的 ChatGPT 额度，网页仍需配对。"
+	if restoreErr != nil {
+		hint = restoreErr.Error()
+		if restoreErr != errRestore {
+			hint = "局域网恢复失败，仅本机运行。" + hint
+		}
+		notify(hint)
+	}
 	var shownDecision chan bool
 	var pageIDs, keys []string
 	for b.root.Err() == nil {
@@ -240,17 +262,20 @@ func (b *bridge) runWindow() {
 			if on && strings.TrimSpace(ips) == "" && !ask("白名单为空，局域网内任何设备都能发起连接。网页仍须确认，兼容客户端仍须使用 API Key。继续吗？") {
 				continue
 			}
-			if len(keys)+len(pages) > 0 && !ask("应用设置将断开所有网页并停用全部访问码，继续吗？") {
+			if len(keys)+len(pages) > 0 && !ask("应用后将断开网页并取消当前请求。所有已保存的 Key 仍有效，适用于新的访问范围。继续吗？") {
 				continue
 			}
-			if err := b.configure(strings.TrimRight(strings.TrimSpace(lan), "/"), ips, on); err != nil {
-				hint = err.Error()
+			if err := b.applyNetwork(networkSettings{on, strings.TrimRight(strings.TrimSpace(lan), "/"), strings.TrimSpace(ips)}); err != nil {
+				hint = "当前仅本机运行，下次启动仍使用上次保存的设置。" + err.Error()
 			} else {
-				hint = "设置已应用，请重新连接。"
+				hint = "设置已保存，下次启动自动恢复。网页请重新配对。"
 			}
 		case applyLimits:
-			if b.setLimits(limits{number(clientsID), number(parallelID), number(queueID)}) {
-				hint = "使用限制已更新，已有连接与任务不受影响。"
+			l := limits{number(clientsID), number(parallelID), number(queueID)}
+			if b.setLimits(l) {
+				hint = "使用限制已保存，已有连接与任务不受影响。"
+			} else if validLimits(l) {
+				hint = errSave.Error()
 			} else {
 				hint = "最多在线客户端为 1 到 1000，同时处理 1 到 32，排队上限 0 到 1000。"
 			}
@@ -279,7 +304,7 @@ func (b *bridge) runWindow() {
 			if _, err := b.newKey(name, action == resetKey); err != nil {
 				hint = err.Error()
 			} else {
-				hint = "已为 " + name + " 生成 API Key，请点击复制。"
+				hint = "已为 " + name + " 加密保存 API Key，请点击复制。"
 				if action == createKey {
 					setText(keyNameID, "")
 					clients = append(clients, "api:"+name)
@@ -302,11 +327,18 @@ func (b *bridge) runWindow() {
 				id = selectedID(pageIDs, selection(pageListID))
 			}
 			if id != "" && ask("断开或停用 "+labels[id]+"？此客户端的任务也会停止。") {
-				b.mu.Lock()
-				b.remove(id)
-				b.mu.Unlock()
+				if err := b.disconnect(id); err != nil {
+					hint = err.Error()
+					continue
+				}
 				hint = labels[id] + " 已断开或停用。"
 			}
+		case settingsFolder:
+			if b.store.prepareDir() != nil {
+				hint = "无法打开保存目录，请检查目录权限。"
+				continue
+			}
+			openDirectory(filepath.Dir(b.store.path))
 		case folder:
 			openCertFolder()
 		}

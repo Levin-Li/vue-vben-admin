@@ -91,3 +91,4 @@ void showCertificateControls(int on){@autoreleasepool{
  for(NSControl *v in certs)v.hidden=!on;
  if(on)[win makeFirstResponder:fields[35]];
 }}
+void setCheckedWidget(int i,int on){[(NSButton*)fields[i] setState:on?NSControlStateValueOn:NSControlStateValueOff];}

@@ -70,7 +70,11 @@ func (b *bridge) remove(id string) {
 func (b *bridge) invalidate() {
 	b.initLocked()
 	b.generation++
-	clear(b.clients)
+	for id, c := range b.clients {
+		if c.secret == "" {
+			delete(b.clients, id)
+		}
+	}
 	for j := range b.running {
 		j.cancel()
 	}
@@ -78,13 +82,19 @@ func (b *bridge) invalidate() {
 		j.cancel()
 	}
 }
+func validLimits(l limits) bool {
+	return l.clients >= 1 && l.clients <= 1000 && l.parallel >= 1 && l.parallel <= 32 && l.queue >= 0 && l.queue <= 1000
+}
 func (b *bridge) setLimits(l limits) bool {
-	if l.clients < 1 || l.clients > 1000 || l.parallel < 1 || l.parallel > 32 || l.queue < 0 || l.queue > 1000 {
+	if !validLimits(l) {
 		return false
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.initLocked()
+	if b.saveLocked(b.savedLAN, l, "", "") != nil {
+		return false
+	}
 	b.limit = l
 	b.dispatch()
 	return true
@@ -134,9 +144,12 @@ func (b *bridge) finish(j *job) {
 	}
 	b.dispatch()
 }
+func validName(name string) bool {
+	return name != "" && name == strings.TrimSpace(name) && len([]rune(name)) <= 24 && !strings.ContainsAny(name, "\r\n\t\x00")
+}
 func (b *bridge) newKey(name string, replace bool) (string, error) {
 	name = strings.TrimSpace(name)
-	if name == "" || len([]rune(name)) > 24 || strings.ContainsAny(name, "\r\n\t") {
+	if !validName(name) {
 		return "", fmt.Errorf("请输入 1 到 24 个字的客户端名称")
 	}
 	b.mu.Lock()
@@ -150,12 +163,15 @@ func (b *bridge) newKey(name string, replace bool) (string, error) {
 	if !exists && b.full() {
 		return "", fmt.Errorf("已达客户端上限，请先停用不再使用的客户端")
 	}
-	if exists {
-		b.remove(id)
-	}
 	var data [32]byte
 	rand.Read(data[:])
 	key := "lv-" + base64.RawURLEncoding.EncodeToString(data[:])
+	if err := b.saveLocked(b.savedLAN, b.limit, name, key); err != nil {
+		return "", err
+	}
+	if exists {
+		b.remove(id)
+	}
 	b.clients[id] = session{label: name, secret: key}
 	return key, nil
 }

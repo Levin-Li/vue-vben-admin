@@ -60,7 +60,9 @@ type event map[string]any
 type bridge struct {
 	mu sync.Mutex
 	sessions
-	origin string
+	store    *settingsStore
+	savedLAN networkSettings
+	origin   string
 
 	code       string
 	peer       string
@@ -286,9 +288,10 @@ func main() {
 	root, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	handler := &bridge{run: runCodex, root: root}
+	restoreErr := handler.restore(localStore())
 	srv := &http.Server{Handler: handler, BaseContext: func(net.Listener) context.Context { return root }, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 125 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 8192}
 	go func() { _ = srv.Serve(listener); stop() }()
-	handler.runWindow()
+	handler.runWindow(restoreErr)
 	handler.disableLAN()
 	stop()
 	_ = srv.Close()

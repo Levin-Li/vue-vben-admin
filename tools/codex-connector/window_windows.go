@@ -91,7 +91,7 @@ func procedure(hwnd, msg, w, l uintptr) uintptr {
 	switch msg {
 	case 0x111:
 		id := int(w & 65535)
-		if (id > 0 && id <= backToSettings) || id == refreshModels || id == copyModel {
+		if (id > 0 && id <= backToSettings) || id == refreshModels || id == copyModel || id == settingsFolder {
 			pendingAction = id
 		}
 		return 0
@@ -246,4 +246,11 @@ func showCertificateControls(on bool) {
 	if on {
 		call("SetFocus", controls[certIPID])
 	}
+}
+func setChecked(id int, on bool) {
+	var state uintptr
+	if on {
+		state = 1
+	}
+	call("SendMessageW", controls[id], 0xf1, state, 0)
 }

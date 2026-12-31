@@ -17,6 +17,7 @@ void title(int,const char*);
 void enableWidget(int,int);
 char* readValue(int);
 int checkedWidget(int);
+void setCheckedWidget(int,int);
 void copyValue(const char*);
 int alert(const char*,int);
 */
@@ -71,4 +72,12 @@ func showCertificateControls(on bool) {
 	} else {
 		C.showCertificateControls(0)
 	}
+}
+
+func setChecked(id int, on bool) {
+	var state C.int
+	if on {
+		state = 1
+	}
+	C.setCheckedWidget(C.int(id), state)
 }

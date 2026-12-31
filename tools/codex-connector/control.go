@@ -92,10 +92,26 @@ func (b *bridge) disableLAN() {
 	}
 }
 func (b *bridge) configure(raw, ips string, enabled bool) error {
+	return b.startNetwork(networkSettings{enabled, raw, ips}, false)
+}
+func (b *bridge) startNetwork(n networkSettings, persist bool) error {
 	b.disableLAN()
-	if !enabled {
+	commit := func() error {
+		if !persist {
+			return nil
+		}
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		if err := b.saveLocked(n, b.limit, "", ""); err != nil {
+			return err
+		}
+		b.savedLAN = n
 		return nil
 	}
+	if !n.Enabled {
+		return commit()
+	}
+	raw, ips := n.Address, n.IPs
 	host, allow, e := parseLAN(raw, ips)
 	if e != nil {
 		return e
@@ -111,6 +127,10 @@ func (b *bridge) configure(raw, ips string, enabled bool) error {
 	ln, e := net.Listen("tcp4", host)
 	if e != nil {
 		return fmt.Errorf("无法监听此地址，请确认是本机 IP 且端口可用")
+	}
+	if err := commit(); err != nil {
+		ln.Close()
+		return err
 	}
 	srv := &http.Server{ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 125 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 8192, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { b.serve(w, r, host) }), TLSConfig: &tls.Config{Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12}}
 	b.mu.Lock()
