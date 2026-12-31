@@ -242,6 +242,10 @@ export const clientAppPageCrudConfig: CrudPageConfig = {
     },
     {
       key: 'appSignSecret',
+      detail: false,
+      export: false,
+      formEdit: false,
+      table: false,
       label: '签名密钥',
       layoutGroupTitle: '基础信息',
       disabledOnEdit: true,

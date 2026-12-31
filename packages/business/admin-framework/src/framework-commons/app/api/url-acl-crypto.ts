@@ -12,6 +12,8 @@ const OAK_EXPLICIT_CRYPTO_PATH_PATTERN =
   /(?:^|\/)com\.levin\.oak\.base\/v1\/api\/(.+)$/;
 
 const OAK_EXPLICIT_CRYPTO_PATHS = new Set([
+  ...['list', 'retrieve', 'create', 'update', 'delete', 'batchcreate', 'batchupdate', 'batchdelete', 'clearcache']
+    .map((action) => `clientapp/${action}`),
   ...['list', 'retrieve', 'create', 'update'].map((action) => `userpersonalsetting/${action}`),
   ...['role', 'legalsubject', 'memberuser', 'trafficcontrolrule', 'urlexacl', 'datamaskingsetting', 'dict', 'paychannel']
     .flatMap((name) => ['list', 'retrieve', 'update'].map((action) => `${name}/${action}`)),

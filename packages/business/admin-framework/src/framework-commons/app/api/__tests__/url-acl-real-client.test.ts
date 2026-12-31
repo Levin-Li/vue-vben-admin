@@ -13,7 +13,7 @@ vi.mock('../../../data-attr-policy', () => ({ assertDataAttrSessionReady: vi.fn(
 vi.mock('../dynamic-verify-code', () => ({ createDynamicVerifyCodeInterceptor: () => ({ fulfilled: (response: unknown) => response }) }));
 
 describe('主动加密请求客户端', () => {
-  it('资金、交易、合同与发票真实请求拦截器附带加密声明并加密写入正文', async () => {
+  it('客户端应用、资金、交易、合同与发票真实请求拦截器附带加密声明并加密写入正文', async () => {
     vi.stubGlobal('crypto', webcrypto);
     const seen: any[] = [];
     const originalAdapter = requestClient.instance.defaults.adapter;
@@ -21,7 +21,13 @@ describe('主动加密请求客户端', () => {
       seen.push(config);
       return { config, data: { code: 0, data: {} }, headers: {}, status: 200, statusText: 'OK' };
     };
-    const paths: Record<string, { get?: string[]; post?: string[]; put?: string[] }> = {
+    const paths: Record<string, { delete?: string[]; get?: string[]; post?: string[]; put?: string[] }> = {
+      ClientApp: {
+        get: ['list', 'retrieve', 'clearCache'],
+        post: ['create', 'batchCreate'],
+        put: ['update', 'batchUpdate'],
+        delete: ['delete', 'batchDelete'],
+      },
       FundAccount: { get: ['list', 'retrieve', 'exList', 'getMatchedFundExchangeRuleList', 'getMatchedPayChannelList'], post: ['create', 'gift', 'qrCodeRecharge', 'qrCodeRechargeExchange'] },
       FundAccountLog: { get: ['list', 'retrieve'] },
       PayOrder: { get: ['list', 'retrieve', 'payQuery', 'refundQuery'], post: ['create', 'pay', 'applyRefund', 'refund'] },
@@ -36,6 +42,7 @@ describe('主动加密请求客户端', () => {
           for (const action of actions) {
             const url = `/com.levin.oak.base/V1/api/${resource}/${action}`;
             if (method === 'get') await requestClient.get(url);
+            else if (method === 'delete') await requestClient.delete(url);
             else if (method === 'put') await requestClient.put(url, { marker: 'sensitive-test-value' });
             else await requestClient.post(url, { marker: 'sensitive-test-value' });
           }

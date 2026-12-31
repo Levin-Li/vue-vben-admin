@@ -38,6 +38,10 @@ describe('client app page config', () => {
     expect(fields.find((field) => field.key === 'appSignSecret')).toMatchObject(
       {
         disabledOnEdit: true,
+        detail: false,
+        export: false,
+        formEdit: false,
+        table: false,
         key: 'appSignSecret',
         type: 'password',
       },
