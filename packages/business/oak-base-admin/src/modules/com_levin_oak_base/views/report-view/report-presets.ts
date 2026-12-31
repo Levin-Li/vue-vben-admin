@@ -23,11 +23,19 @@ export const periods = {
   DAYS: '最近 N 天',
   MONTHS: '最近 N 个月',
   MTD: '本月初至今',
+  ROLLING_MONTHS: '近 N 个月',
 };
 export interface Period {
   kind: keyof typeof periods;
   n?: number;
 }
+export const rangeShortcuts: {label:string;period:Period}[] = [
+  {label:'今天',period:{kind:'TODAY'}},
+  ...[7,15,30,60].map(n=>({label:'最近 '+n+' 天',period:{kind:'DAYS' as const,n}})),
+  {label:'本月',period:{kind:'MONTH'}},
+  {label:'近半年',period:{kind:'ROLLING_MONTHS',n:6}},
+  {label:'近一年',period:{kind:'ROLLING_MONTHS',n:12}},
+];
 export type Dynamic = Record<string, Period>;
 export interface Snapshot {
   version: string;
@@ -77,7 +85,10 @@ export function resolvePeriod(period: Period, type: string, now = new Date()) {
   let start = at(m, day),
     end = at(m, day);
   const prev = kind.startsWith('PREV_') ? 1 : 0;
-  if (kind === 'YESTERDAY') start = end = at(m, day - 1);
+  if (kind === 'ROLLING_MONTHS') {
+    const last = at(m-n+1,0).getDate();
+    start = at(m-n, Math.min(day,last)+1);
+  } else if (kind === 'YESTERDAY') start = end = at(m, day - 1);
   else if (kind.endsWith('WEEK')) {
     const monday = day - ((now.getDay() + 6) % 7) - prev * 7;
     start = at(m, monday);

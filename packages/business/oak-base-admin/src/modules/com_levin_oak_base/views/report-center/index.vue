@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Tooltip } from 'ant-design-vue';
 import TemplateCreate from './template-create.vue';
 import { checkSavedReport } from './report-check';
 import { designModalWidth, useTableDesignPixels } from '@levin/admin-framework/framework-commons/shared/design-scale';
@@ -513,7 +514,7 @@ onActivated(() => {
           {{ record.baseline ? '历史基线' : record.rollbackFrom ? `回滚自 ${record.rollbackFrom}` : '发布' }}
         </template>
         <template v-if="column.key === 'recordedAt'">{{ formatHistoryTime(record.recordedAt) }}</template>
-        <template v-if="column.key === 'operator'"><span :title="record.operator || '未知'">{{ record.operator || '—' }}</span></template>
+        <template v-if="column.key === 'operator'"><Tooltip :title="record.operator || '未知'" :trigger="['hover','focus']"><span >{{ record.operator || '—' }}</span></Tooltip></template>
         <template v-if="column.key === 'action'">
           <Button v-if="targetAllows(historyTarget?.tenantId, 'restore') && writeEnabled && hasPermission(buildApiMethodPermissions(service, 'rollbackPublished'))"
             type="link" :loading="busy" @click="rollback(record.revision)">恢复此版本</Button>

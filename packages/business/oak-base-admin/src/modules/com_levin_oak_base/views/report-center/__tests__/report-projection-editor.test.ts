@@ -109,7 +109,7 @@ it('交叉表配置随行列移动同步展示顺序，可切回普通表格',as
   await wrapper.findAll('button').find(button=>button.text()==='转行')!.trigger('click');
   expect(component.pivot?.rowIds).toEqual(['group','amount']);
   expect(validProjection(component,dataset,catalog)).toBe(true);
-  await wrapper.find('[title=前移]').trigger('click');
+  await wrapper.find('[aria-label=前移]').trigger('click');
   expect(component.selectedFields).toEqual(['amount','group','total']);
   await wrapper.find('input[type=checkbox]').setValue(false);
   expect(component.pivot).toBeUndefined();

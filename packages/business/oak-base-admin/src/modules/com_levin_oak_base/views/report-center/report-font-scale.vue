@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Tooltip } from 'ant-design-vue';
 import { useId } from 'vue';
 
 import { validFontScale } from './report-font';
@@ -25,7 +26,7 @@ function update(event: Event) {
 <template>
   <label class="inline-flex items-center gap-2">
     {{ label }}
-    <input
+    <Tooltip title="相对当前根字号，范围 0.5 到 16 倍，清空恢复默认" :trigger="['hover','focus']"><input
       :aria-label="label"
       :value="scale ?? fallback"
       :disabled="disabled"
@@ -34,11 +35,11 @@ function update(event: Event) {
       step="any"
       min="0.5"
       max="16"
-      title="相对当前根字号，范围 0.5 到 16 倍，清空恢复默认"
+
       class="border-border bg-background h-8 w-28 rounded border px-2 tabular-nums"
       @input="update"
       @change="update"
-    />
+    /></Tooltip>
     倍
     <datalist :id="listId">
       <option v-for="value in presets" :key="value" :value="value">

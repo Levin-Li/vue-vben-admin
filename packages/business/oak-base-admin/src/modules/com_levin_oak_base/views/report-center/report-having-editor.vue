@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Tooltip } from 'ant-design-vue';
 import type { ReportDataset, ReportDatasetField, ReportHaving, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import { computed, ref } from 'vue';
 import ReportLogicEditor from './report-logic-editor.vue';
@@ -122,8 +123,8 @@ function move(from: number | undefined, to: number) {
       <select :aria-label="'空值位置 ' + (i+1)" :value="o.field.nulls ?? ''" @change="event => o.field.nulls = (event.target as HTMLSelectElement).value as 'FIRST' | 'LAST'">
         <option value="" disabled>沿用原规则</option><option value="FIRST">空值在前</option><option value="LAST">空值在后</option>
       </select>
-      <button type="button" :aria-label="'上移排序 ' + (i+1)" :disabled="!i" @click="move(i,i-1)">↑</button>
-      <button type="button" :aria-label="'下移排序 ' + (i+1)" :disabled="i+1 === sorted.length" @click="move(i,i+1)">↓</button>
+      <Tooltip :title="'上移排序 ' + (i+1)" :trigger="['hover','focus']"><button type="button" :aria-label="'上移排序 ' + (i+1)" :disabled="!i" @click="move(i,i-1)">↑</button></Tooltip>
+      <Tooltip :title="'下移排序 ' + (i+1)" :trigger="['hover','focus']"><button type="button" :aria-label="'下移排序 ' + (i+1)" :disabled="i+1 === sorted.length" @click="move(i,i+1)">↓</button></Tooltip>
       <button type="button" @click="removeSort(o.field)">移除排序</button>
     </div>
     <small v-for="error in errors" :key="error" role="alert" class="text-destructive">{{ error }}</small>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Tooltip } from 'ant-design-vue';
 import type { PivotAxes } from '../../api/report-definition-management-service';
 import { computed, ref } from 'vue';
 const props = defineProps<{
@@ -63,15 +64,15 @@ function move(id: string, axis?: Axis, index?: number) {
         @drop.stop.prevent="move(drag, key, i)"
       >
         {{ options.find((o) => o.id === id)?.label ?? '字段已失效' }}
-        <button
-          v-if="i"
+        <Tooltip v-if="i" title="前移" :trigger="['hover','focus']"><button
+
           type="button"
-          title="前移"
+          aria-label="前移"
           :disabled="disabled"
           @click="move(id, key, i - 1)"
         >
           ↑
-        </button>
+        </button></Tooltip>
         <button
           v-if="key !== 'metricIds'"
           type="button"
@@ -82,12 +83,12 @@ function move(id: string, axis?: Axis, index?: number) {
         >
           {{ key === 'rowIds' ? '转列' : '转行' }}
         </button>
-        <button
-          v-if="
+        <Tooltip v-if="
             viewer || key === 'metricIds' || !options.some((o) => o.id === id)
-          "
+          " title="移除" :trigger="['hover','focus']"><button
+
           type="button"
-          title="移除"
+          aria-label="移除"
           :disabled="
             disabled ||
             (viewer && key !== 'columnIds' && axes[key].length === 1)
@@ -95,7 +96,7 @@ function move(id: string, axis?: Axis, index?: number) {
           @click="move(id)"
         >
           ×
-        </button>
+        </button></Tooltip>
       </span>
     </div>
     <div v-if="available.length" class="zone">

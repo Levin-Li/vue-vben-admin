@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Tooltip } from 'ant-design-vue';
 import type { ReportRuntimePage } from './report-runtime';
 import type { UserOrgSelectorModelValue } from '@levin/admin-framework';
 
@@ -265,10 +266,10 @@ onBeforeUnmount(() => {
       >
         <template #actions>
           <Button v-if="canCopy" @click="openCopy">复制为租户报表</Button>
-          <button type="button" class="report-tool" :disabled="copying" aria-label="重新加载报表"
-            title="按最新权限和发布版本重新加载，恢复上次点选的收藏或初始条件" @click="reopenReport">
+          <Tooltip title="按最新权限和发布版本重新加载，恢复上次点选的收藏或初始条件" :trigger="['hover','focus']"><button type="button" class="report-tool" :disabled="copying" aria-label="重新加载报表"
+             @click="reopenReport">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>
-          </button>
+          </button></Tooltip>
         </template>
       </ReportRuntimeView>
     </Spin>

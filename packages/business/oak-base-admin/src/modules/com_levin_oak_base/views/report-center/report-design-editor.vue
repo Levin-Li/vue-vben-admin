@@ -859,11 +859,11 @@ function copyDataset(index: number) {
             <span v-if="sourceMenuLoading" class="text-muted-foreground">正在读取数据源…</span>
             <Button v-if="allowSharedDatasets" type="text" @click="sourceMenuOpen=false;emit('copy-shared-dataset')" class="inline-flex items-center justify-start gap-2"><IconifyIcon icon="lucide:copy" aria-hidden="true"/><span>引用或复制公共数据集</span></Button>
           </div></template>
-          <Button class="dataset-add-button" :disabled="disabled || (sources.length === 0 && !externalEnabled)" aria-label="添加数据集" v-local-editor="datasetCycle" @click="startNewDataset()"><IconifyIcon icon="lucide:plus" aria-hidden="true" /></Button>
+          <Tooltip title="添加数据集" :trigger="['hover','focus']"><Button class="dataset-add-button" :disabled="disabled || (sources.length === 0 && !externalEnabled)" aria-label="添加数据集" v-local-editor="datasetCycle" @click="startNewDataset()"><IconifyIcon icon="lucide:plus" aria-hidden="true" /></Button></Tooltip>
         </Popover>
-        <Button v-if="datasetOverflow" class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollLeft" aria-label="向左滚动数据集" @click="scrollDatasets(-1)"><IconifyIcon icon="lucide:chevron-left" aria-hidden="true" /></Button>
+        <Tooltip v-if="datasetOverflow" title="向左滚动数据集" :trigger="['hover','focus']"><Button  class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollLeft" aria-label="向左滚动数据集" @click="scrollDatasets(-1)"><IconifyIcon icon="lucide:chevron-left" aria-hidden="true" /></Button></Tooltip>
         <div ref="datasetScroll" class="dataset-scroll" tabindex="0" aria-label="数据集列表" @scroll="updateDatasetScroll">
-        <div v-for="(dataset, index) in design.datasets" :key="dataset.id" class="dataset-card" :title="`${dataset.title || `报表数据 ${index + 1}`}\n${dataset.remark || '暂无备注'}`">
+        <Tooltip v-for="(dataset, index) in design.datasets" :key="dataset.id" :title="`${dataset.title || `报表数据 ${index + 1}`}\n${dataset.remark || '暂无备注'}`" :trigger="['hover','focus']"><div   class="dataset-card" >
           <ReportDatabaseIcon :type="databaseTypeFor(dataset)"/>
           <div class="dataset-card-copy"><strong>{{ dataset.title || `报表数据 ${index + 1}` }}</strong><span>{{ dataset.sharedDatasetId ? `引用 · 版本 ${dataset.sharedDatasetVersion}` : (dataset.remark || '暂无备注') }}</span></div>
           <div class="dataset-card-actions">
@@ -871,8 +871,8 @@ function copyDataset(index: number) {
             <Tooltip v-if="dataset.sharedDatasetId" title="复制到本报表"><Button size="small" type="text" :disabled="disabled" :aria-label="`复制到本报表 ${index + 1}`" @click="makeDatasetLocal(dataset)"><IconifyIcon icon="lucide:copy" aria-hidden="true" /></Button></Tooltip>
             <Popconfirm v-if="!datasetOnly" title="删除报表数据及使用它的图表？" @confirm="removeDataset(index)"><Tooltip title="删除"><Button size="small" danger type="text" :disabled="disabled" :aria-label="`删除数据集 ${index + 1}`"><IconifyIcon icon="lucide:trash-2" aria-hidden="true" /></Button></Tooltip></Popconfirm>
           </div>
-        </div>
-        <Button v-if="datasetOverflow" class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollRight" aria-label="向右滚动数据集" @click="scrollDatasets(1)"><IconifyIcon icon="lucide:chevron-right" aria-hidden="true" /></Button>
+        </div></Tooltip>
+        <Tooltip v-if="datasetOverflow" title="向右滚动数据集" :trigger="['hover','focus']"><Button  class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollRight" aria-label="向右滚动数据集" @click="scrollDatasets(1)"><IconifyIcon icon="lucide:chevron-right" aria-hidden="true" /></Button></Tooltip>
         </div>
       </div>
       <Modal v-for="(dataset, index) in design.datasets" :key="dataset.id" :open="editingDataset === dataset.id" :width="designModalWidth('62.5rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="finishDataset(true)" @cancel="finishDataset(false)">
@@ -1141,17 +1141,17 @@ function copyDataset(index: number) {
               :maxlength="12"
               class="w-28"
               placeholder="单位（可选）"
-            /><Button
+            /><Tooltip :title="`上移字段 ${fieldIndex + 1}`" :trigger="['hover','focus']"><Button
               size="small"
               :disabled="disabled || fieldIndex === 0"
               :aria-label="`上移字段 ${fieldIndex + 1}`"
               @click="moveField(dataset, fieldIndex, -1)"
-            >↑</Button><Button
+            >↑</Button></Tooltip><Tooltip :title="`下移字段 ${fieldIndex + 1}`" :trigger="['hover','focus']"><Button
               size="small"
               :disabled="disabled || fieldIndex === dataset.fields.length - 1"
               :aria-label="`下移字段 ${fieldIndex + 1}`"
               @click="moveField(dataset, fieldIndex, 1)"
-            >↓</Button><Button
+            >↓</Button></Tooltip><Button
               danger
               type="link"
               :disabled="disabled || !!dataset.sharedDatasetId"

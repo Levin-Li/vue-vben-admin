@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Tooltip } from 'ant-design-vue';
 import type { ReportComponent, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import type { QuickChart } from './report-quick-chart';
 import ReportExpressionEditor from './report-expression-editor.vue';
@@ -138,7 +139,7 @@ function changeOperation(value: QuickChart['operation']) {
               展开后每条明细占一行。可按明细编号计数，或点“筛选”限定记录。
             </div>
             <div v-for="f in b.fields" :key="f.key" class="hover:bg-muted flex flex-wrap items-center gap-3 py-1">
-              <span class="mr-auto cursor-grab" :draggable="!disabled" :title="f.description || f.title" @dragstart.stop="dragging=f.key" @dragend="dragging=''">⠿ <span>{{ f.title }}</span> <small class="text-muted-foreground">{{ fieldTypes[f.type] }}</small></span>
+              <Tooltip :title="f.description || f.title" :trigger="['hover','focus']"><span class="mr-auto cursor-grab" :draggable="!disabled"  @dragstart.stop="dragging=f.key" @dragend="dragging=''">⠿ <span>{{ f.title }}</span> <small class="text-muted-foreground">{{ fieldTypes[f.type] }}</small></span></Tooltip>
               <button v-if="type === 'TABLE'" type="button" @click="useField(f.key, 'column')">{{ operation === 'NONE' && draft.columns.includes(f.key) ? '移除列' : '显示明细' }}</button>
               <button v-if="type !== 'METRIC'" type="button" @click="useField(f.key, 'group')">分组</button>
               <button v-if="['DECIMAL','INTEGER'].includes(f.type)" type="button" @click="useField(f.key, 'SUM')">求和</button>

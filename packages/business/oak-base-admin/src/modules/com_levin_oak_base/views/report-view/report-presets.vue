@@ -1,13 +1,15 @@
 <script setup lang="ts">
+import { Tooltip } from 'ant-design-vue';
 import type { ReportRuntimePage, createReportRuntime } from './report-runtime';
-import type { Dynamic, Period, Snapshot } from './report-presets';
+import type { Dynamic, Snapshot } from './report-presets';
 import { computed, onMounted, ref } from 'vue';
 import { Button, Input, Modal, Popover, message } from 'ant-design-vue';
-import { capturePreset, parameters, resolvePeriod, withDateDefaults } from './report-presets';
+import { capturePreset, parameters, rangeShortcuts, withDateDefaults } from './report-presets';
 
 const props = defineProps<{
   code: string;
   pending?: boolean;
+  activePeriods: Dynamic;
   page: ReportRuntimePage;
   state: ReturnType<typeof createReportRuntime>['state'];
   apply: (snapshot?: Snapshot) => void;
@@ -19,10 +21,10 @@ const records = ref<Saved>({items:[]});
 const menu = ref(false);
 const editing = ref(false);
 const name = ref('');
-const dynamic = ref<Dynamic>({});
+
 const fields = computed(() => parameters(props.page));
 const dates = computed(() => fields.value.filter(p => p.type.startsWith('DATE')));
-const days = [7, 15, 30];
+
 
 function read(): Saved {
   const raw = localStorage.getItem(props.code);
@@ -82,17 +84,13 @@ function remove(item: Favorite) {
 }
 function start() {
   name.value='';
-  dynamic.value={};
+
   editing.value=true;
   menu.value=false;
 }
-function period(key:string, value?:Period) {
-  if (value) dynamic.value[key]=value;
-  else delete dynamic.value[key];
-}
-function preview(key:string,type:string) {
-  try { return resolvePeriod(dynamic.value[key]!,type).replace('/',' 至 '); }
-  catch { return '请输入有效天数'; }
+function periodLabel(key:string){
+  const active=props.activePeriods[key];
+  return rangeShortcuts.find(item=>item.period.kind===active?.kind && item.period.n===active?.n)?.label ?? '不收藏具体日期';
 }
 function save() {
   const title=name.value.trim();
@@ -100,7 +98,7 @@ function save() {
   if(!title || title.length>64) return message.warning('请输入收藏名称');
   let snapshot:Snapshot;
   try {
-    snapshot=capturePreset(props.page,props.state,dynamic.value,false,true);
+    snapshot=capturePreset(props.page,props.state,props.activePeriods,false,true);
   } catch { return message.warning('请检查必填条件和日期范围'); }
   if (!Object.keys(snapshot.values).length && !Object.keys(snapshot.dynamic).length)
     return message.warning('请填写查询条件或选择相对日期');
@@ -132,26 +130,15 @@ function save() {
         </Button>
       </div>
     </template>
-    <button type="button" class="report-tool" aria-label="收藏查询条件" :aria-expanded="menu" @keydown.esc="menu=false">
+    <Tooltip title="收藏查询条件" :trigger="['hover','focus']"><button type="button" class="report-tool" aria-label="收藏查询条件" :aria-expanded="menu" @keydown.esc="menu=false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path :fill="records.selected?'currentColor':'none'" d="m12 2 3 6.3 7 1-5 4.9 1.2 7L12 18l-6.2 3.2 1.2-7-5-4.9 7-1z"/></svg>
-    </button>
+    </button></Tooltip>
   </Popover>
   <Modal :open="editing" title="另存当前查询条件" ok-text="保存" cancel-text="取消" @ok="save" @cancel="editing=false">
     <Input v-model:value="name" placeholder="收藏名称" aria-label="收藏名称" :maxlength="64" />
     <section v-for="d in dates" :key="d.key" class="period">
       <strong>{{ d.owner ? page.components.find(c=>c.id===d.owner)?.title + ' · ' : '' }}{{d.title||d.key}}</strong>
-      <div class="flex flex-wrap gap-2">
-        <button type="button" :aria-pressed="!dynamic[d.key]" @click="period(d.key)">不收藏日期</button>
-        <button type="button" :aria-pressed="dynamic[d.key]?.kind==='TODAY'" @click="period(d.key,{kind:'TODAY'})">今天</button>
-        <template v-if="d.type.endsWith('_RANGE')">
-          <button v-for="n in days" :key="n" type="button" :aria-pressed="dynamic[d.key]?.kind==='DAYS' && dynamic[d.key]?.n===n" @click="period(d.key,{kind:'DAYS',n})">最近 {{n}} 天</button>
-          <button type="button" :aria-pressed="dynamic[d.key]?.kind==='MONTH'" @click="period(d.key,{kind:'MONTH'})">本月</button>
-          <button type="button" @click="period(d.key,{kind:'DAYS',n:14})">自定义天数</button>
-          <label v-if="dynamic[d.key]?.kind==='DAYS'">最近 <input v-model.number="dynamic[d.key]!.n" type="number" aria-label="最近天数" min="1" max="1200" /> 天</label>
-        </template>
-        <button v-else type="button" :aria-pressed="dynamic[d.key]?.kind==='YESTERDAY'" @click="period(d.key,{kind:'YESTERDAY'})">昨天</button>
-      </div>
-      <small v-if="dynamic[d.key]">{{preview(d.key,d.type)}}</small>
+      <span>{{periodLabel(d.key)}}</span>
     </section>
   </Modal>
 </template>

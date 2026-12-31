@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Tooltip } from 'ant-design-vue';
 import type { PrintOptions } from './print-types';
 const props = defineProps<{
   options: PrintOptions;
@@ -86,22 +87,22 @@ function move(i: number, step: number) {
         max="480"
         :aria-label="'列宽 ' + labels[col.id]"
       />
-      <button
+      <Tooltip title="前移" :trigger="['hover','focus']"><button
         type="button"
-        title="前移"
+        aria-label="前移"
         :disabled="i === 0"
         @click="move(i, -1)"
       >
         ↑
-      </button>
-      <button
+      </button></Tooltip>
+      <Tooltip title="后移" :trigger="['hover','focus']"><button
         type="button"
-        title="后移"
+        aria-label="后移"
         :disabled="i === options.columns.length - 1"
         @click="move(i, 1)"
       >
         ↓
-      </button>
+      </button></Tooltip>
     </div>
   </div>
 </template>

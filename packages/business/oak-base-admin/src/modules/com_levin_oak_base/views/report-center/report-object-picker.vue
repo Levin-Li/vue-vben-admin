@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Tooltip } from 'ant-design-vue';
 import type { ReportSource } from '../../api/report-definition-management-service';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useUserStore } from '@vben/runtime/stores';
@@ -102,10 +103,10 @@ async function toggle(id: string) {
           <h4 class="text-muted-foreground text-xs">{{ name }}</h4>
           <div class="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
             <div v-for="s in items" :key="s.id" class="hover:bg-muted flex items-center rounded">
-              <button type="button" data-star class="p-2" :aria-label="(favorites.has(s.id) ? '移出常用' : '加入常用') + s.title"
-                :aria-pressed="favorites.has(s.id)" :disabled="disabled || busy || !!error || !scope.ownerId" @click="toggle(s.id)">{{ favorites.has(s.id) ? '★' : '☆' }}</button>
-              <button type="button" class="flex-1 py-2 text-left" :title="s.description || s.entityName || s.title"
-                :data-object="s.id" :disabled="disabled" @click="open = false; if (value !== s.id) emit('change', s.id)">{{ s.title }}</button>
+              <Tooltip :title="(favorites.has(s.id) ? '移出常用' : '加入常用') + s.title" :trigger="['hover','focus']"><button type="button" data-star class="p-2" :aria-label="(favorites.has(s.id) ? '移出常用' : '加入常用') + s.title"
+                :aria-pressed="favorites.has(s.id)" :disabled="disabled || busy || !!error || !scope.ownerId" @click="toggle(s.id)">{{ favorites.has(s.id) ? '★' : '☆' }}</button></Tooltip>
+              <Tooltip :title="s.description || s.entityName || s.title" :trigger="['hover','focus']"><button type="button" class="flex-1 py-2 text-left" :aria-label="s.description || s.entityName || s.title"
+                :data-object="s.id" :disabled="disabled" @click="open = false; if (value !== s.id) emit('change', s.id)">{{ s.title }}</button></Tooltip>
             </div>
           </div>
         </section>

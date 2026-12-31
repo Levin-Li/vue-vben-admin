@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ReportDateRange from './report-date-range.vue';
+import type { Period } from './report-presets';
 import ReportTree from './report-tree.vue';
 import ReportSheetView from '../report-view/report-sheet-view.vue';
 import {useReportWidth} from '../report-center/report-container';
@@ -27,11 +29,12 @@ const selectViewport = useSelectViewport();
 
 type Component = ReportRuntimePage['components'][number];
 const props = defineProps<{ sorting?: ReportSort; simulated?:boolean; bounded?: boolean; printing?:boolean; restoredPivot?:PivotAxes; paged?:boolean; diagnostics?:boolean; orgLoadApi?: UserOrgSelectorLoadOrgTree; component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
-const emit = defineEmits<{ sortChange:[string, ReportSort | undefined]; print:[string]; pieChange:[string,number]; printPage:[string,{start:number;size:number;closed:string[]}]; layoutChange:[string,PivotAxes]; interact:[string,unknown[]]; cancelQuery:[string]; turn:[string,number,number,boolean?]; refresh: [string]; export: [Component,PivotAxes?]; localChange: [string, string]; selectionChange: [ReportFieldSelection] }>();
+const emit = defineEmits<{ sortChange:[string, ReportSort | undefined]; print:[string]; pieChange:[string,number]; printPage:[string,{start:number;size:number;closed:string[]}]; layoutChange:[string,PivotAxes]; interact:[string,unknown[]]; cancelQuery:[string]; turn:[string,number,number,boolean?]; refresh: [string]; export: [Component,PivotAxes?]; localChange: [string, string, Period?]; selectionChange: [ReportFieldSelection] }>();
 const pivotAxes=ref<PivotAxes>();
 const openData = ref<boolean>();
 const selectionRevision = ref(0);
 const isDataOpen = computed(() => openData.value ?? Boolean(props.component.showTable));
+const queryFailed=computed(()=>props.componentState?.error && !props.componentState.versionMismatch && !props.componentState.cancelled);
 const restricted=computed(()=>!!props.component.outputRestricted||!!props.componentState?.restricted);
 const result = computed(() => restricted.value ? undefined : props.componentState?.result);
 // 缺少可区分各组的维度时，同一横轴和系列无法对应多个数值，直接显示当前可见的原始行。
@@ -97,7 +100,7 @@ const columns = computed(() => titles.value.map((title, index) => ({
     if(actions.value.length && text!=null && result.value?.rows[record?.key]) {
       const row=result.value.rows[record.key]!;
       if(indexes.value.every(i=>i>=0 && row[i]!=null && String(row[i]).trim()))
-        return h('button',{type:'button',class:'text-primary underline',style:{color:paint?.color},title:actionLabel.value,onClick:()=>pick(row)},display.text);
+        return h(Tooltip, { title:actionLabel.value }, () => h('button',{type:'button',class:'text-primary underline',style:{color:paint?.color},onClick:()=>pick(row)},display.text));
     }
     const content = () => h('span', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, display.text);
     return display.hint ? h(Tooltip, { title: display.hint }, content) : content();
@@ -165,17 +168,17 @@ function changeMetrics(value: string | string[]) {
             @focusin="focusedFilter=parameter.key" @focusout="focusedFilter=undefined">
           <UserOrgSelector v-if="parameter.type === 'ORGANIZATION'" :org-load-api="orgLoadApi" :load-on-initial-value="true" :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required" :placeholder="filterHint(parameter)" :model-value="localValues[parameter.key] || undefined" :selectable-types="['org']" :max-select-count="1" value-mode="id" @update:model-value="(value: unknown) => emit('localChange', parameter.key, typeof value === 'string' ? value : '')" />
           <Select v-bind="selectViewport.select" v-else-if="parameter.type === 'ENUM' || parameter.type === 'TIME_GRAIN' || parameter.type === 'BOOLEAN'" :value="localValues[parameter.key] || (parameter.type === 'TIME_GRAIN' ? 'DAY' : undefined)" :options="parameter.type === 'BOOLEAN' ? [{ label: '全部', value: '' }, { label: '是', value: 'true' }, { label: '否', value: 'false' }] : parameter.type === 'ENUM' ? [{ label: '全部', value: '' }, ...(parameter.choices || [])] : parameter.choices || []" :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required" :placeholder="filterHint(parameter)" @change="(value) => emit('localChange', parameter.key, String(value ?? ''))" />
-          <DatePicker.RangePicker v-else-if="parameter.type === 'DATE_RANGE' || parameter.type === 'DATETIME_RANGE'" :value="rangeValue(parameter.key)" :show-time="parameter.type === 'DATETIME_RANGE'" :value-format="parameter.type === 'DATE_RANGE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'" :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required" :placeholder="[filterHint(parameter) + '开始', filterHint(parameter) + '结束']" :style="{ minWidth: `${reportParameterMinimumWidthRem(parameter.type)}rem` }" @change="(value) => emit('localChange', parameter.key, Array.isArray(value) && value.length === 2 && value.every((item) => typeof item === 'string' && item) ? `${value[0]}/${value[1]}` : '')" />
+          <ReportDateRange v-else-if="parameter.type === 'DATE_RANGE' || parameter.type === 'DATETIME_RANGE'" :value="rangeValue(parameter.key)" :show-time="parameter.type === 'DATETIME_RANGE'" :value-format="parameter.type === 'DATE_RANGE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'" :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required" :placeholder="[filterHint(parameter) + '开始', filterHint(parameter) + '结束']" :style="{ minWidth: `${reportParameterMinimumWidthRem(parameter.type)}rem` }" @change="(value,period) => emit('localChange', parameter.key, Array.isArray(value) && value.length === 2 && value.every((item) => typeof item === 'string' && item) ? `${value[0]}/${value[1]}` : '',period)" />
           <DatePicker v-else-if="parameter.type === 'DATE' || parameter.type === 'DATETIME'" :value="localValues[parameter.key] || undefined" :show-time="parameter.type === 'DATETIME'" :value-format="parameter.type === 'DATE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'" :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required" :placeholder="filterHint(parameter)" :style="{ minWidth: `${reportParameterMinimumWidthRem(parameter.type)}rem` }" @change="(value) => emit('localChange', parameter.key, typeof value === 'string' ? value : '')" />
           <Input v-else :type="parameter.type === 'NUMBER' ? 'number' : 'text'" :value="localValues[parameter.key] || ''" :maxlength="256" :aria-label="parameter.title || parameter.key" :aria-required="!!parameter.required" :placeholder="filterHint(parameter)" @change="emit('localChange', parameter.key, ($event.target as HTMLInputElement).value)" />
           </label>
         </Tooltip>
       </div>
     <div v-if="!restricted" class="report-card-actions">
-      <button v-if="!repeatedGroups && component.type !== 'TABLE' && component.type !== 'METRIC'" type="button" class="report-icon-button" :title="isDataOpen ? '收起数据' : '查看数据'" :aria-label="`${isDataOpen ? '收起' : '查看'}${component.title}数据`" :aria-expanded="isDataOpen" :disabled="!result" @click="openData = !isDataOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9" /></svg></button>
-      <button type="button" class="report-icon-button" title="刷新" :aria-label="`刷新${component.title}`" :disabled="missingRequired || componentState?.loading" @click="emit('refresh', component.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5A7 7 0 0 0 18.4 15" /></svg></button>
-      <button v-if="printing && exportEnabled" type="button" class="report-icon-button" :aria-label="'打印'+component.title" title="打印 / PDF" :disabled="!result||componentState?.loading" @click="emit('print',component.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h1"/></svg></button>
-      <button v-if="exportEnabled" type="button" class="report-icon-button" title="导出" :aria-label="`导出${component.title}`" :disabled="missingRequired || componentState?.missingRequired || (result?.pivot && componentState?.loading)" @click="result?.pivot ? emit('export', component,pivotAxes) : emit('export',component)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3" /></svg></button>
+      <Tooltip v-if="!repeatedGroups && component.type !== 'TABLE' && component.type !== 'METRIC'" :title="isDataOpen ? '收起数据' : '查看数据'" :trigger="['hover','focus']"><button  type="button" class="report-icon-button"  :aria-label="`${isDataOpen ? '收起' : '查看'}${component.title}数据`" :aria-expanded="isDataOpen" :disabled="!result" @click="openData = !isDataOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9" /></svg></button></Tooltip>
+      <Tooltip title="刷新" :trigger="['hover','focus']"><button type="button" class="report-icon-button"  :aria-label="`刷新${component.title}`" :disabled="missingRequired || componentState?.loading" @click="emit('refresh', component.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5A7 7 0 0 0 18.4 15" /></svg></button></Tooltip>
+      <Tooltip v-if="printing && exportEnabled" title="打印 / PDF" :trigger="['hover','focus']"><button  type="button" class="report-icon-button" :aria-label="'打印'+component.title"  :disabled="!result||componentState?.loading" @click="emit('print',component.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h1"/></svg></button></Tooltip>
+      <Tooltip v-if="exportEnabled" title="导出" :trigger="['hover','focus']"><button  type="button" class="report-icon-button"  :aria-label="`导出${component.title}`" :disabled="missingRequired || componentState?.missingRequired || (result?.pivot && componentState?.loading)" @click="result?.pivot ? emit('export', component,pivotAxes) : emit('export',component)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3" /></svg></button></Tooltip>
       <Tooltip v-if="result?.stats" :trigger="['hover','focus']">
         <template #title>{{ result.stats.elapsedMs }} ms · {{ result.pivot ? (result.pivot.levels[0]?.values.length ?? 0) + ' 个分组' : result.rows.length + ' 行' }}{{ result.stats.reused ? ' · 已复用' : '' }}</template>
         <button type="button" class="report-icon-button" :aria-label="component.title+'查询详情'">
@@ -193,6 +196,10 @@ function changeMetrics(value: string | string[]) {
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3" /></svg>
       <strong>无权查看</strong>
     </div>
+    <div v-else-if="queryFailed" role="alert" class="report-query-mask">
+      <span>{{ componentState?.hint || '请检查数据集是否正确' }}</span>
+      <button type="button" class="text-primary" :disabled="componentState?.loading" @click="emit('refresh',component.id)">重试</button>
+    </div>
     <Spin v-else :spinning="componentState?.loading || false">
       <div v-if="pivotSortOptions.length" class="dimension-setting">
         <label>指标排序 <select aria-label="交叉表排序指标" :value="sorting?.sortBy ?? ''" @change="sortPivot(($event.target as HTMLSelectElement).value)">
@@ -202,7 +209,6 @@ function changeMetrics(value: string | string[]) {
       </div>
       <div v-if="componentState?.cancelled" role="status">查询已取消</div>
       <div v-else-if="componentState?.versionMismatch" role="alert" class="text-destructive p-3">报表已更新，请重新打开报表。</div>
-      <div v-else-if="componentState?.error" role="alert" class="text-destructive p-3">{{componentState.hint||'报表加载失败或无权访问'}}</div>
       <div v-else-if="componentState?.missingRequired" role="status" class="text-muted-foreground p-3">{{componentState.hint||'请选择该图表的必填条件'}}</div>
       <template v-else-if="result">
         <div v-if="actions.length" class="report-hint">{{indexes.includes(-1)?'请切回已配置的分组字段':'点击分组数据可'+actionLabel+(actions.some(a=>a.mode==='DRILL') && actions.some(a=>a.mode==='LINK')?'并联动筛选':'')}}</div>
@@ -282,6 +288,8 @@ function changeMetrics(value: string | string[]) {
 .table-scroll :deep(.ant-table-cell){overflow-wrap:anywhere}
 
 /* 整卡拒绝状态不渲染旧图表或交互控件，蒙版覆盖标题与数据区域。 */
+.report-content:has(.report-query-mask) {position:relative;min-height:9rem;flex:1}
+.report-query-mask {position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.625rem;padding:1rem;background:hsl(var(--muted)/.94);text-align:center;overflow:auto}
 .report-card-restricted { position: relative; min-height: 12rem; overflow: hidden; }
 .report-access-mask { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; background: hsl(var(--muted, 220 14% 92%)); color: hsl(var(--muted-foreground, 220 12% 40%)); pointer-events: auto; user-select: none; }
 .report-access-mask svg { width: 2.5rem; height: 2.5rem; fill: none; stroke: currentColor; stroke-width: 1.7; }

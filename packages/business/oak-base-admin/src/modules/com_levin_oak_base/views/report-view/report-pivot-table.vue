@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Tooltip } from 'ant-design-vue';
 import {css,type FormatRule} from '../report-center/report-formats';
 import type { PivotAxes } from '../../api/report-definition-management-service';
 import type { ReportNumberFormat } from './report-number-format';
@@ -180,8 +181,8 @@ function columnTotal(c: number) {
                 {{ closed.has('r' + JSON.stringify(row.path)) ? '＋' : '−' }}
                 {{ value }}
               </button>
-              <button v-else-if="result.grid.point(page*size+i,c,actionIndexes??[])" type="button" class="underline" :title="actionLabel"
-                @click="emit('pick',result.grid.point(page*size+i,c,actionIndexes??[])!)">{{ value }}</button>
+              <Tooltip v-else-if="result.grid.point(page*size+i,c,actionIndexes??[])" :title="actionLabel" :trigger="['hover','focus']"><button  type="button" class="underline" :aria-label="actionLabel"
+                @click="emit('pick',result.grid.point(page*size+i,c,actionIndexes??[])!)">{{ value }}</button></Tooltip>
               <template v-else>{{ value }}</template>
             </td>
           </tr>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Tooltip } from 'ant-design-vue';
 import { defineAdminAsyncComponent as defineAsyncComponent } from '@levin/admin-framework/framework-commons/shared/async-component';
 import {visibleChoices,resetChildren} from '../report-center/report-cascade';
 import {sheetWorkbook} from './printing/sheet-workbook';
@@ -33,6 +34,8 @@ import { reportBackground } from './report-background';
 import type { PivotAxes } from '../../api/report-definition-management-service';
 import { evaluateFormats } from '../report-center/report-formats';
 import { pivotGrid, type PivotData } from './report-pivot';
+import ReportDateRange from './report-date-range.vue';
+import type { Dynamic, Period } from './report-presets';
 import ReportPresets from './report-presets.vue';
 import type { Snapshot } from './report-presets';
 import { resolvePreset } from './report-presets';
@@ -117,6 +120,7 @@ async function closeScreen(){
 watch(()=>[props.contextKey,props.targetTenantId,props.page],closeScreen);
 const runtime = shallowRef(createReportRuntime(props.page, props.query,props.reader));
 const state = computed(() => ({...runtime.value.state,components:runtime.value.displayComponents.value}));
+const shortcuts=ref<Dynamic>({});
 const draft=ref<Record<string,string>>({});
 const dirty=computed(()=>Object.keys(draft.value).length>0);
 const sharedValues=computed(()=>({...state.value.parameters,...draft.value}));
@@ -300,10 +304,14 @@ function refresh(parameters: Readonly<Record<string, string>>) {
 }
 const presetGeneration=ref(0);
 const loadingPreset=ref(false);
+const hasFilters=computed(()=>props.page.parameters.length>0 || props.page.components.some(
+  c=>!c.queryOnly && !c.outputRestricted && c.type!=='DECORATION' && c.localParameters?.length,
+));
 function applyPreset(snapshot?:Snapshot) {
   const initialLoad=loadingPreset.value;
   const value=snapshot?resolvePreset(props.page,snapshot):undefined;
   discard();
+  shortcuts.value={...snapshot?.dynamic};
   job.stop();cancelExport();showDetail.value=false;loadingPreset.value=false;
   if (value && !initialLoad && !state.value.linked && Object.keys(state.value.components).length) {
     const changes: Record<string,string> = {};
@@ -364,7 +372,12 @@ function change(key:string,value:string){
   if(value!==sharedValues.value[key])for(const child of resetChildren(key,props.page.filterLayout?.cascades))draft.value[child]='';
   stage(key,value,props.page.parameters.find(p=>p.key===key)?.type);
 }
-function changeLocal(id:string,key:string,value:string){
+function rememberPeriod(key:string, period?:Period) {
+  if (period) shortcuts.value[key]=period;
+  else delete shortcuts.value[key];
+}
+function changeLocal(id:string,key:string,value:string,period?:Period){
+  rememberPeriod(key,period);
   stage(key,value,componentById.value[id]?.localParameters?.find(p=>p.key===key)?.type);
 }
 function turnPage(...args:Parameters<typeof runtime.value.turn>){
@@ -390,7 +403,8 @@ function rangeValue(key: string): [string, string] | undefined {
   const values = sharedValues.value[key]?.split('/');
   return values?.length === 2 && values[0] && values[1] ? [values[0], values[1]] : undefined;
 }
-function setRange(key: string, value: unknown) {
+function setRange(key: string, value: unknown,period?:Period) {
+  rememberPeriod(key,period);
   change(key, Array.isArray(value) && value.length === 2 && value.every((item) => typeof item === 'string' && item)
     ? `${value[0]}/${value[1]}` : '');
 }
@@ -415,9 +429,10 @@ watch(
       ? { ...defaults, ...props.initialParameters } : defaults;
     initialized = true;
     discard();
+    shortcuts.value={};
     presetGeneration.value++;
-    loadingPreset.value=!!props.favoriteKey;
-    if(!props.favoriteKey)void runtime.value.refresh(initial);
+    loadingPreset.value=!!props.favoriteKey && hasFilters.value;
+    if(!loadingPreset.value)void runtime.value.refresh(initial);
   },
   { immediate: true },
 );
@@ -440,19 +455,19 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
       <button v-if="allowSimulation && !screenTarget" type="button" @click="simulation=true">真实数据模拟</button>
       <button v-if="page.parameters.length>filterCapacity && page.filterLayout?.flow!=='SCROLL'" :aria-expanded="expandedFilters" @click="expandedFilters=!expandedFilters">{{expandedFilters?'收起筛选':'展开筛选'}}</button>
       <slot name="actions"></slot>
-      <button type="button" class="report-tool" :aria-label="fitScreen?'退出一屏':'一屏展示'"
-        :title="fitScreen?'退出一屏':'一屏展示'" :aria-pressed="fitScreen" @click="fitScreen=!fitScreen">
+      <Tooltip :title="fitScreen?'退出一屏':'一屏展示'" :trigger="['hover','focus']"><button type="button" class="report-tool" :aria-label="fitScreen?'退出一屏':'一屏展示'"
+         :aria-pressed="fitScreen" @click="fitScreen=!fitScreen">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="fitScreen?'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6':'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6'"/></svg>
-      </button>
+      </button></Tooltip>
       <template v-if="canPrint && !loadingPreset">
-        <button type="button" class="report-tool" aria-label="打印" title="打印" @click="openPrint()">
+        <Tooltip title="打印" :trigger="['hover','focus']"><button type="button" class="report-tool" aria-label="打印"  @click="openPrint()">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h1"/></svg>
-        </button>
-        <button type="button" class="report-tool" aria-label="导出 PDF" title="导出 PDF" @click="openPrint(undefined,true)">
+        </button></Tooltip>
+        <Tooltip title="导出 PDF" :trigger="['hover','focus']"><button type="button" class="report-tool" aria-label="导出 PDF"  @click="openPrint(undefined,true)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
-        </button>
+        </button></Tooltip>
       </template>
-    <ReportPresets :pending="dirty" v-if="favoriteKey" :key="favoriteKey + presetGeneration" :code="favoriteKey" :page="page" :state="state" :apply="applyPreset" />
+    <ReportPresets :active-periods="shortcuts" :pending="dirty" v-if="favoriteKey && hasFilters" :key="favoriteKey + presetGeneration" :code="favoriteKey" :page="page" :state="state" :apply="applyPreset" />
     </div>
     <ReportDashboardToolbar v-if="page.dashboard" :key="presetGeneration" :board="page.dashboard" :busy="dashboardBusy" :index="tabIndex" :allow-links="!!presetCode && !targetTenantId" @tab="tabIndex=$event" @refresh="refreshDashboard" />
     <template v-if="!loadingPreset">
@@ -508,7 +523,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
           ]"
           @change="(value) => change(parameter.key, String(value))"
         />
-        <DatePicker.RangePicker
+        <ReportDateRange
           v-else-if="parameter.type === 'DATE_RANGE' || parameter.type === 'DATETIME_RANGE'"
           :value="rangeValue(parameter.key)"
           :show-time="parameter.type === 'DATETIME_RANGE'"
@@ -516,7 +531,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
           :style="{ minWidth: `${reportParameterMinimumWidthRem(parameter.type)}rem` }"
           :aria-label="parameter.title || parameter.key"
           :placeholder="page.filterLayout?.label === 'PLACEHOLDER' ? [`${parameter.title || parameter.key}开始`, `${parameter.title || parameter.key}结束`] : undefined"
-          @change="(value) => setRange(parameter.key, value)"
+          @change="(value,period) => setRange(parameter.key, value,period)"
         />
         <DatePicker
           v-else-if="parameter.type === 'DATE' || parameter.type === 'DATETIME'"
@@ -600,8 +615,8 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
       <div v-for="(field, index) in exportFields" :key="field.index" class="report-export-field">
         <Checkbox v-model:checked="field.selected">{{ field.title }}</Checkbox>
         <span>
-          <Button size="small" :disabled="index === 0" :aria-label="`上移${field.title}`" @click="moveExportField(index, -1)">↑</Button>
-          <Button size="small" :disabled="index === exportFields.length - 1" :aria-label="`下移${field.title}`" @click="moveExportField(index, 1)">↓</Button>
+          <Tooltip :title="`上移${field.title}`" :trigger="['hover','focus']"><Button size="small" :disabled="index === 0" :aria-label="`上移${field.title}`" @click="moveExportField(index, -1)">↑</Button></Tooltip>
+          <Tooltip :title="`下移${field.title}`" :trigger="['hover','focus']"><Button size="small" :disabled="index === exportFields.length - 1" :aria-label="`下移${field.title}`" @click="moveExportField(index, 1)">↓</Button></Tooltip>
         </span>
       </div>
     </Modal>

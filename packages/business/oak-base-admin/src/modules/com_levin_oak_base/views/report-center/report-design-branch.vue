@@ -71,7 +71,7 @@ const {bindContainer,rule}=useColumnRule(()=>props.node);
 <template>
   <div v-if="node.type === 'CHART'" class="design-chart" :style="cellStyle(node,parent)" :data-report-component="node.componentId">
     <ReportDesignPreviewCard v-if="chart" :component="chart" :dataset="chartDataset" :local-parameters="parameters.filter((item) => item.owner === chart!.id)" :catalog="chartCatalog" :spacing-defaults="chartDefaults" />
-    <span class="design-dataset-label" :title="datasetLabel">{{ datasetLabel }}</span>
+    <Tooltip :title="datasetLabel" :trigger="['hover','focus']"><span class="design-dataset-label" >{{ datasetLabel }}</span></Tooltip>
     <div class="design-chart-actions">
       <Tooltip title="设置图表样式">
         <Button size="small" :disabled="disabled" :aria-label="`设置${chart?.title || '图表'}样式`" @click="emit('editStyle', node.componentId)"><IconifyIcon icon="lucide:paintbrush" aria-hidden="true"/></Button>

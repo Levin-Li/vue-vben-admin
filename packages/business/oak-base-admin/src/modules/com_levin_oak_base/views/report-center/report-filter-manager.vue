@@ -7,6 +7,8 @@ import { Button, Checkbox, DatePicker, Input, message, Modal, Popconfirm, Select
 import { IconifyIcon } from '@vben/runtime/icons';
 import {queryPopupContainer} from './report-query-validation';
 import { expressionParameters } from './report-query-expression';
+import { filterCatalogOption } from './report-projection';
+import { isExternalReportDataSource } from './report-source-kind';
 import { addParameter } from './report-design';
 import { acceptsParameter, bindDatasetParameter, boundPageParameter, datasetParameterChoices } from './report-filter-bindings';
 import { isReportTextContext, reportTextContextOptions } from './report-context-options';
@@ -22,6 +24,41 @@ function setFilterLayout(key: 'label' | 'direction' | 'flow', value: string) {
   if (key === 'direction' && (value === 'VERTICAL' || value === 'HORIZONTAL')) layout.direction = value;
   if (key === 'flow' && (value === 'WRAP' || value === 'SCROLL')) layout.flow = value;
   props.design.filterLayout = layout;
+}
+const fieldKeys = ref<string[]>([]);
+// 明确选择可筛选的业务字段；绝不把固定身份条件转换为页面参数。
+const availableFields = computed(()=>props.design.datasets.flatMap(dataset=>{
+  if(dataset.sharedDatasetId || dataset.filterMatch==='ANY') return [];
+  const catalog=props.catalogForDataset?.(dataset)??props.catalog;
+  const source=(catalog.conditionSources??catalog.sources).find(s=>s.id===dataset.root);
+  return (source?.fields??[]).filter(f=>['DATE','DATETIME','STRING'].includes(f.type))
+    .map(field=>({dataset,field,value:JSON.stringify([dataset.id,field.id]),label:(dataset.title||dataset.id)+' / '+field.title}));
+}));
+function addFieldFilter(){
+  const selected=availableFields.value.filter(o=>fieldKeys.value.includes(o.value));
+  const first=selected[0];
+  if(props.disabled || !first || atLimit.value || selected.length!==fieldKeys.value.length) return;
+  if(new Set(selected.map(o=>o.dataset.id)).size!==selected.length || selected.some(o=>o.field.type!==first.field.type))
+    return void message.warning('同一筛选请在每份数据集中选择一个同类型字段');
+  const range=first.field.type!=='STRING';
+  const sides = range ? ['START','END'] as const : [undefined] as const;
+  if(selected.some(o=>o.dataset.filters.length+sides.length>64)) return void message.warning('筛选条件数量已达上限');
+  const parameter=addParameter(props.design);
+  parameter.type=first.field.type==='DATE'?'DATE_RANGE':range?'DATETIME_RANGE':'TEXT';
+  parameter.title=first.field.title.slice(0,128);
+  for(const {dataset,field} of selected){
+    for(const boundary of sides){
+      let i=1;
+      const used=datasetParameterChoices(dataset,props.catalogForDataset?.(dataset)??props.catalog);
+      while(used.some(c=>c.localKey==='filter'+i) || dataset.filters.some(f=>f.parameter==='filter'+i) ||
+        props.design.components.some(c=>c.dataset===dataset.id && 'filter'+i in c.bindings)) i++;
+      const localKey='filter'+i;
+      dataset.filters.push({source:dataset.root,name:field.id,parameter:localKey,boundary,
+        operator:boundary==='START'?'GE':boundary==='END'?'LE':isExternalReportDataSource(dataset.dataSourceId)?'EQ':'CONTAINS'});
+      bindDatasetParameter(props.design,{localKey,datasetId:dataset.id,type:parameter.type,label:field.title,boundary},parameter,true);
+    }
+  }
+  fieldKeys.value=[];
 }
 const selecting = ref(false);
 const selectedKey = ref<string>();
@@ -150,6 +187,12 @@ function remove(parameter: ReportParameter) {
       <span>标题显示</span><Select :get-popup-container="queryPopupContainer" v-bind="selectViewport.select" :value="design.filterLayout?.label || 'TITLE'" :disabled="disabled" aria-label="筛选条件标题显示" style="width: 8.75rem" :options="[{ label: '显示标题', value: 'TITLE' }, { label: '输入框提示', value: 'PLACEHOLDER' }]" @change="(value) => setFilterLayout('label', String(value))" />
       <span>标题布局</span><Select :get-popup-container="queryPopupContainer" v-bind="selectViewport.select" :value="design.filterLayout?.direction || 'VERTICAL'" :disabled="disabled || design.filterLayout?.label === 'PLACEHOLDER'" aria-label="筛选条件标题布局" style="width: 7.5rem" :options="[{ label: '上下排列', value: 'VERTICAL' }, { label: '左右排列', value: 'HORIZONTAL' }]" @change="(value) => setFilterLayout('direction', String(value))" />
       <span>条件排列</span><Select :get-popup-container="queryPopupContainer" v-bind="selectViewport.select" :value="design.filterLayout?.flow || 'WRAP'" :disabled="disabled" aria-label="筛选条件排列方式" style="width: 7.5rem" :options="[{ label: '自动换行', value: 'WRAP' }, { label: '横向滚动', value: 'SCROLL' }]" @change="(value) => setFilterLayout('flow', String(value))" />
+    </div>
+    <div v-if="availableFields.length" class="flex items-center gap-2">
+      <Select v-model:value="fieldKeys" mode="multiple" show-search :virtual="false"
+        :disabled="disabled||atLimit" class="min-w-0 flex-1" aria-label="公共筛选字段" placeholder="选择数据集字段"
+        :options="availableFields.map(({label,value})=>({label,value}))" :filter-option="filterCatalogOption" :get-popup-container="queryPopupContainer" />
+      <Button :disabled="disabled||atLimit||!fieldKeys.length" @click="addFieldFilter">从字段添加筛选</Button>
     </div>
     <ReportCascadeEditor :design="design" :choices="choices" :disabled="disabled"/>
     <div v-for="parameter in pageParameters"  :key="parameter.key" :data-report-parameter="parameter.key" class="filter-item">

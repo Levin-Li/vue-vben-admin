@@ -128,7 +128,9 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     const work=pending.get(id);
     if(work){pending.delete(id);work.controller.abort();void reader?.cancel(work.requestId).catch(()=>{});}
   }
+  const denied = new Set<string>();
   function restrict(id:string){
+    denied.add(id);
     const target=state.components[id];if(!target)return;
     revisions.set(id,(revisions.get(id)??0)+1);abort(id);target.result=null;target.loading=false;target.error=true;target.restricted=true;
   }
@@ -177,7 +179,11 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   const displayComponents = computed(()=>state.components);
   const visible=page.components.filter(c=>!c.queryOnly);
   const plans=new Map(visible.map(c=>[c.id,queryInputs(page,c)]));
-  function canQuery(id:string){const plan=plans.get(id);return !!plan&&!plan.error&&!state.components[id]?.restricted;}
+  function canQuery(id:string){
+    const plan=plans.get(id);
+    return !!plan && !plan.error && !state.components[id]?.restricted &&
+      !plan.inputs.some(c=>c.outputRestricted || denied.has(c.id));
+  }
   const allowed = new Set(page.parameters.map((parameter) => parameter.key));
   const globalKeys = new Set(page.parameters.filter((item) => item.requiredForAll).map((item) => item.key));
   // 查询与导出只提交当前组件使用的值。旧页面缺少依赖清单时继续传递整页输入。
@@ -218,7 +224,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     generation += 1; wake(); revisions.clear();
     for(const id of pending.keys())abort(id);
     paging.clear(); if(reader)refreshId=readId();
-    state.components = Object.fromEntries(page.components.map(({ id }) => [id, empty()]));
+    state.components = Object.fromEntries(page.components.map(({ id, outputRestricted }) => [id, {...empty(), restricted: !!outputRestricted || denied.has(id)}]));
   };
   const defaults = () => Object.fromEntries(page.components.map((component) => [component.id, Object.fromEntries(
     (component.localParameters || []).filter((item) => item.defaultValue || item.type === 'TIME_GRAIN').map((item) => [
@@ -318,6 +324,10 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     finally { if (valid()) target.loading = false; }
   }
   function replace(component: ReportRuntimePage['components'][number], parameters: Readonly<Record<string, string>>,keepPage=false, attempt?: SortAttempt) {
+    if(component.outputRestricted || denied.has(component.id) || plans.get(component.id)?.inputs.some(c=>c.outputRestricted || denied.has(c.id))) {
+      restrict(component.id);
+      return;
+    }
     abort(component.id);
     if(!keepPage)paging.delete(component.id);
     const ticket = (revisions.get(component.id) || 0) + 1;

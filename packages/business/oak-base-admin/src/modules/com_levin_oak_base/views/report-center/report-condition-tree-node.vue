@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Tooltip } from 'ant-design-vue';
 import type { ConditionNode, ConditionRow } from './report-condition-tree';
 import ReportComparison from './report-comparison.vue';
 import { computed, ref } from 'vue';
@@ -21,7 +22,7 @@ function negate() { if (!props.disabled) { props.node.not = !props.node.not; emi
   <section v-if="node.kind === 'group'" class="condition-node" :class="node.logic === 'OR' ? 'or-group' : 'and-group'">
     <div class="condition-group-header">
       <button type="button" class="negate-button" :class="{selected:node.not}" :disabled="disabled" :aria-pressed="node.not" aria-label="条件组取反" @click="negate">{{ node.not ? '✓ ' : '' }}取反</button>
-      <button type="button" class="collapse-button" :aria-expanded="!collapsed" aria-label="展开或收起条件组" @click="collapsed = !collapsed">{{ collapsed ? '▸' : '▾' }}</button>
+      <Tooltip title="展开或收起条件组" :trigger="['hover','focus']"><button type="button" class="collapse-button" :aria-expanded="!collapsed" aria-label="展开或收起条件组" @click="collapsed = !collapsed">{{ collapsed ? '▸' : '▾' }}</button></Tooltip>
       <button type="button" class="logic-toggle" :disabled="disabled" aria-label="切换条件组逻辑" @click="toggleLogic">{{ node.logic === 'AND' ? '全部满足' : '任一满足' }}</button>
       <Dropdown v-if="!disabled" v-model:open="adding" :trigger="['hover']" :get-popup-container="queryMenuPopupContainer" destroy-popup-on-hide>
         <button type="button" class="node-action" @click="adding=true" :aria-expanded="adding" aria-haspopup="menu">＋ 添加</button>
@@ -38,7 +39,7 @@ function negate() { if (!props.disabled) { props.node.not = !props.node.not; emi
     <button type="button" class="negate-button" :class="{selected:node.not}" :disabled="disabled" :aria-pressed="node.not" aria-label="单条条件取反" @click="negate">{{ node.not ? '✓ ' : '' }}取反</button>
     <button type="button" class="condition-sentence" :disabled="disabled" @click="emit('edit',node.row)"><ReportComparison v-if="parts" v-bind="parts"/><template v-else>{{ summary(node.row) }}</template></button>
     <button v-if="!disabled" type="button" class="leaf-edit" aria-label="编辑条件" @click="emit('edit',node.row)">编辑</button>
-    <button v-if="!disabled" type="button" class="leaf-remove" aria-label="删除单条条件" @click="emit('remove',node.id,false)">×</button>
+    <Tooltip v-if="!disabled" title="删除单条条件" :trigger="['hover','focus']"><button  type="button" class="leaf-remove" aria-label="删除单条条件" @click="emit('remove',node.id,false)">×</button></Tooltip>
   </div>
 </template>
 

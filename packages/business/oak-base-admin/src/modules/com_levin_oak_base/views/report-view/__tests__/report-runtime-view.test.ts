@@ -380,7 +380,7 @@ describe('报表运行页面', () => {
     expect(query).toHaveBeenCalledWith('one', expected);
     expect(query).toHaveBeenCalledWith('two', { org: 'org1', amount: '1e9999' });
     expect(wrapper.text()).toContain('日期结果');
-    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await flushPromises();
     expect(exportComponent).toHaveBeenCalledWith('one', expected);
@@ -403,7 +403,7 @@ describe('报表运行页面', () => {
     await flushPromises();
     const expected = { dates: '2026-01-01/2026-01-31' };
     expect(query.mock.calls).toEqual([['two', {}], ['one', expected]]);
-    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await flushPromises();
     expect(exportComponent).toHaveBeenCalledWith('one', expected);
@@ -417,7 +417,7 @@ describe('报表运行页面', () => {
     const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, query: async () => ({ rows: [['x', '1']], hasMore: false }),
       exportComponent, contextKey: 'user' }, global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
     await wrapper.get('[aria-label="上移金额"]').trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await flushPromises();
@@ -440,7 +440,7 @@ describe('报表运行页面', () => {
       exportComponent: async () => ({ title: '报表', columns: ['名称'], formats: [], rows: [['新值']], outputFieldIds: ['field-1'] }),
     }, global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await flushPromises();
     expect(excel.build).not.toHaveBeenCalled();
@@ -459,7 +459,7 @@ describe('报表运行页面', () => {
       query: async () => ({ rows: [[null]], hasMore: false }), exportComponent, contextKey: 'user' }, global: { stubs } });
     await flushPromises();
     expect(wrapper.text()).toContain('—');
-    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await flushPromises();
     const options = excel.build.mock.calls[0]![0] as any;
@@ -474,7 +474,7 @@ describe('报表运行页面', () => {
       query: async () => ({ rows: [['数据']], hasMore: false }),
       exportComponent: async () => { throw new Error('内部堆栈和敏感路径'); } }, global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click'); await flushPromises();
     expect(errorMessage).toHaveBeenCalledWith('发生服务器异常');
     wrapper.unmount(); errorMessage.mockRestore();
@@ -486,7 +486,7 @@ describe('报表运行页面', () => {
       query: async () => ({ rows: [['数据']], hasMore: false, snapshotId: 'old' }),
       exportComponent: async () => ({ title: '报表', columns: ['名称'], formats: [{ kind: 'PLAIN' as const }], rows: [['新数据']], snapshotId: 'new' }) }, global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await flushPromises();
     expect(excel.download).not.toHaveBeenCalled();
@@ -520,7 +520,7 @@ describe('报表运行页面', () => {
     });
     const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, contextKey: 'user', query, exportComponent }, global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await flushPromises();
     expect(order).toEqual(['one', 'two']);
@@ -538,7 +538,7 @@ describe('报表运行页面', () => {
     const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, query: async () => ({ rows: [['x']], hasMore: false }),
       exportComponent: () => pending, contextKey: 'old-user', targetTenantId: 'A' }, global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await wrapper.setProps(scope === '用户' ? { contextKey: 'new-user' } : { targetTenantId: 'B' });
     finish({ title: '报表', columns: ['名称'], formats: [{ kind: 'PLAIN' }], rows: [['旧数据']] });
@@ -555,10 +555,10 @@ describe('报表运行页面', () => {
     const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, contextKey: 'user', exportComponent,
       query: async () => ({ rows: [['数据']], hasMore: false }) }, global: { stubs } });
     await wrapper.get('[data-org]').trigger('click'); await flushPromises();
-    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await wrapper.get('[data-org]').trigger('click'); await flushPromises();
-    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     expect(exportComponent).toHaveBeenCalledTimes(2);
     pending[0]!({ title: '旧', columns: ['名称'], formats: [{ kind: 'PLAIN' }], rows: [['旧数据']] });
@@ -580,11 +580,11 @@ describe('报表运行页面', () => {
     const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, contextKey: 'user', exportComponent,
       query: async () => ({ rows: [['数据']], hasMore: false }) }, global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await wrapper.get('[data-export-cancel]').trigger('click');
     expect(wrapper.find('[data-export-confirm]').exists()).toBe(false);
-    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     expect(exportComponent).toHaveBeenCalledTimes(2);
     pending[0]!({ title: '旧', columns: ['名称'], formats: [{ kind: 'PLAIN' }], rows: [['旧数据']] });
@@ -609,7 +609,7 @@ describe('报表运行页面', () => {
     await flushPromises();
     await wrapper.get('select[aria-label="状态"]').setValue('A');
     await flushPromises();
-    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await wrapper.get('select[aria-label="状态"]').setValue('B');
     await wrapper.get('select[aria-label="状态"]').setValue('A');
@@ -632,7 +632,7 @@ describe('报表运行页面', () => {
       query: oldQuery, exportComponent: oldExport }, global: { stubs } });
     await old.get('[data-org]').trigger('click');
     await flushPromises();
-    await old.get('button[title="导出"]').trigger('click');
+    await old.get('button.report-icon-button[aria-label^="导出"]').trigger('click');
     await old.get('[data-export-confirm]').trigger('click');
     expect(oldQuery).toHaveBeenCalledTimes(1);
     expect(oldExport).toHaveBeenCalledTimes(1);
@@ -651,7 +651,7 @@ describe('报表运行页面', () => {
     expect(current.text()).toContain('新数据');
     expect(current.text()).not.toContain('旧数据');
     expect(excel.download).not.toHaveBeenCalled();
-    await current.get('button[title="导出"]').trigger('click');
+    await current.get('button.report-icon-button[aria-label^="导出"]').trigger('click');
     await current.get('[data-export-confirm]').trigger('click');
     await flushPromises();
     expect(excel.download).toHaveBeenCalledTimes(1);
@@ -666,7 +666,7 @@ describe('报表运行页面', () => {
     const wrapper = mount(ReportRuntimeView, { props: { page: exportPage, query: async () => ({ rows: [['x']], hasMore: false }),
       exportComponent: () => pending, contextKey: 'user' }, global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
     await wrapper.findAll('button').find((button) => button.text() === '查询')!.trigger('click');
     finish({ title: '报表', columns: ['名称'], formats: [{ kind: 'PLAIN' }], rows: [['旧数据']] });
@@ -810,7 +810,7 @@ describe('报表运行页面', () => {
     });
     await flushPromises();
     expect(wrapper.text()).toContain('1,2000,0123.45元');
-    expect(wrapper.get('[data-hint]').attributes('data-hint')).toBe(
+    expect(wrapper.get('.report-metric [data-hint]').attributes('data-hint')).toBe(
       '1亿2000万0123.45元',
     );
     wrapper.unmount();
@@ -955,7 +955,7 @@ it('自由格式普通导出保留表头及文本精度',async()=>{
   const file={title:'报表',columns:['名称'],formats:[{kind:'PLAIN' as const}],rows:[['1000000000000000.33']],outputFieldIds:['field-0'],hasMore:false};
   const wrapper=mount(ReportRuntimeView,{props:{page:item,query:async()=>file,exportComponent:async()=>file,contextKey:'test'},global:{stubs}});
   await flushPromises();
-  await wrapper.findAll('button').find(b=>b.attributes('title')==='导出')!.trigger('click');
+  await wrapper.findAll('button').find(b=>b.attributes('aria-label')?.startsWith('导出') && b.classes().includes('report-icon-button'))!.trigger('click');
   await wrapper.get('[data-export-confirm]').trigger('click');
   await flushPromises();
   expect(excel.build.mock.calls.at(-1)?.[0]).toMatchObject({headerRows:[['收入',''],['1000000000000000.33','']],headerMerges:[{r:0,c:0,cols:2,rows:1},{r:1,c:0,cols:2,rows:1}]});
@@ -973,7 +973,7 @@ it('统计表头排序与导出使用相同的有权输出字段标识', async (
   wrapper.findComponent({ name: 'ReportRuntimeCard' }).vm.$emit('sortChange', 'one', { sortBy: 'field-0', sortDirection: 'DESC' });
   await flushPromises();
   expect(query).toHaveBeenLastCalledWith('one', {}, { dimensions: [], metrics: [], sortBy: 'field-0', sortDirection: 'DESC' });
-  await wrapper.findAll('button').find(button => button.attributes('title') === '导出')!.trigger('click');
+  await wrapper.findAll('button').find(button => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
   await wrapper.get('[data-export-confirm]').trigger('click');
   await flushPromises();
   expect(exportComponent).toHaveBeenCalledWith('one', {}, { dimensions: [], metrics: [], sortBy: 'field-0', sortDirection: 'DESC' });
