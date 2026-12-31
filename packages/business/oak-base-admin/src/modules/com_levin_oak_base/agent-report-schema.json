@@ -67,6 +67,12 @@
   },
   {
     "object": "ReportFormula",
+    "key": "enabledWhen",
+    "type": "ReportFormula",
+    "optional": true
+  },
+  {
+    "object": "ReportFormula",
     "key": "op",
     "type": "string",
     "optional": false
@@ -152,7 +158,7 @@
   {
     "object": "ReportDatasetField",
     "key": "formulaType",
-    "type": "'DECIMAL' | 'STRING'",
+    "type": "'DECIMAL' | 'STRING' | 'DATE' | 'DATETIME' | 'BOOLEAN' | 'ORGANIZATION'",
     "optional": true
   },
   {
@@ -343,6 +349,12 @@
   },
   {
     "object": "ReportJoinRule",
+    "key": "expression",
+    "type": "ReportFormula",
+    "optional": true
+  },
+  {
+    "object": "ReportJoinRule",
     "key": "title",
     "type": "string",
     "optional": true
@@ -357,6 +369,18 @@
     "object": "ReportJoinRule",
     "key": "conditions",
     "type": "Array<{name:string; operator:ReportDatasetFilter['operator']; literal:string}>",
+    "optional": true
+  },
+  {
+    "object": "ReportDataset",
+    "key": "whereExpression",
+    "type": "ReportFormula",
+    "optional": true
+  },
+  {
+    "object": "ReportDataset",
+    "key": "havingExpression",
+    "type": "ReportFormula",
     "optional": true
   },
   {
@@ -770,7 +794,7 @@
   {
     "object": "ReportComponent",
     "key": "chartSelection",
-    "type": "{ multiDimension: boolean; dimensionCandidates: string[]; metricCandidates: string[]; defaultDimensions: string[]; defaultMetrics: string[] }",
+    "type": "{ allowMetricSelection?: boolean; multiDimension: boolean; dimensionCandidates: string[]; metricCandidates: string[]; defaultDimensions: string[]; defaultMetrics: string[] }",
     "optional": true
   },
   {
@@ -1040,7 +1064,7 @@
   {
     "object": "ReportPageDesign",
     "key": "styleDefaults",
-    "type": "{ layout?: ReportSpacing; chart?: ReportSpacing }",
+    "type": "{ layout?: ReportSpacing; chart?: ReportSpacing; hideRestrictedCharts?: boolean }",
     "optional": true
   },
   {

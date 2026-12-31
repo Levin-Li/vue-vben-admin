@@ -34,11 +34,11 @@ const dedicated = {
     'id',
     'root',
     'dataSourceId',
-    'scopeConditions',
+    'scopeConditions', 'permissionModel', 'modelSources', 'queryRelations',
     'sharedDatasetId',
     'sharedDatasetVersion',
   ],
-  field: ['fieldId'],
+  field: ['fieldId','attributeGroups'],
   parameter: ['key'],
 };
 it.each([

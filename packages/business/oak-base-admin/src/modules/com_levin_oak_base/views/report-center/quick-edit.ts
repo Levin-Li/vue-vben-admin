@@ -516,6 +516,7 @@ function edit(
         delete chart.chartSelection;
       } else if (dims.length > 1 && !chart.chartSelection) {
         chart.chartSelection = {
+        allowMetricSelection: false,
           multiDimension: true,
           dimensionCandidates: dims,
           metricCandidates: metrics,

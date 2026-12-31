@@ -29,7 +29,7 @@ export interface ReportRuntimePage {
       formats?: Array<{ kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string }>;
       parameterKeys?: string[];
       localParameters?: ReportParameter[];
-      chartSelection?: { multiDimension: boolean; dimensions: Array<{ id: string; title: string; format: { kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string } }>; metrics: Array<{ id: string; title: string; format: { kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string } }>; defaultDimensions: string[]; defaultMetrics: string[]; requiredFields?: string[] };
+      chartSelection?: { allowMetricSelection?:boolean; multiDimension: boolean; dimensions: Array<{ id: string; title: string; format: { kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string } }>; metrics: Array<{ id: string; title: string; format: { kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string } }>; defaultDimensions: string[]; defaultMetrics: string[]; requiredFields?: string[] };
     }
   >;
   layout: 'CANVAS' | 'GRID';
@@ -487,6 +487,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   async function changeSelection(id: string, value: ReportFieldSelection) {
     const component = page.components.find((item) => item.id === id); const config = component?.chartSelection;
     if (disposed || !component || !config || !value.dimensions.length || !value.metrics.length
+      || (config.allowMetricSelection===false && JSON.stringify(value.metrics)!==JSON.stringify(config.defaultMetrics))
       || (!config.multiDimension && value.dimensions.length !== 1) || (component.type === 'PIE' && value.metrics.length !== 1)
       || new Set([...value.dimensions, ...value.metrics]).size !== value.dimensions.length + value.metrics.length
       || config.requiredFields?.some((id) => !value.dimensions.includes(id) && !value.metrics.includes(id))

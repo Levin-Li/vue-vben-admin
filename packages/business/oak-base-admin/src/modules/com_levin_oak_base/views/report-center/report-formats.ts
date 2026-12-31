@@ -100,7 +100,7 @@ function dateValue(v: unknown, type: Kind) {
   if (!/^\d{4}-\d\d-\d\d/.test(s)) return NaN;
   return new Date(type === 'DATE' ? s.slice(0, 10) + 'T00:00:00' : s).getTime();
 }
-function compare(a: unknown, b: unknown, type: Kind) {
+export function compare(a: unknown, b: unknown, type: Kind) {
   if (a == null || b == null) return NaN;
   if (type === 'NUMBER') {
     const n = scaled([a, b]);

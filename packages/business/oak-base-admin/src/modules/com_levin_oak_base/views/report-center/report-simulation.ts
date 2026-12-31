@@ -1,10 +1,14 @@
+import {simulatedExpression} from './report-activation';
 import type {ReportDataset,ReportFormula,ReportSourceCatalog} from '../../api/report-definition-management-service';
 import type {ExpressionVariable} from './report-query-expression';
 
 import {readConditionTree,type ConditionNode,type ConditionRow} from './report-condition-tree';
 
 // 只从本次用到的目录项生成编号，不拼接物理名称或用户文本。
-export function simulationPlan(d:ReportDataset,catalog:ReportSourceCatalog,variables:ExpressionVariable[]){
+export function simulationPlan(inputDataset:ReportDataset,catalog:ReportSourceCatalog,variables:ExpressionVariable[]){
+  const active=(node?:ReportFormula)=>node?simulatedExpression(node,variables):undefined;
+  const d:ReportDataset={...inputDataset,whereExpression:active(inputDataset.whereExpression),havingExpression:active(inputDataset.havingExpression),
+    fields:inputDataset.fields.map(field=>({...field,formula:active(field.formula)}))};
   const args:unknown[]=[];
   const param=(v:unknown)=>{args.push(v);return '$'+args.length};
   const tables=new Map<string,Map<string,string>>();
@@ -81,7 +85,9 @@ export function simulationPlan(d:ReportDataset,catalog:ReportSourceCatalog,varia
     const e=catalog.relations.find(e=>e.id===id),rule=d.joinRules?.[id];
     if(!e||rule&&rule.mode!=='JOIN'||rule?.conditions?.length)throw Error('请检查关联方式和条件');
     const target=table(e.rightSource,id);
-    const on=rule?.expression?render(rule.expression):column(e.leftSource,e.leftField)+' = '+column('via:'+id,e.rightField);
+    const condition=active(rule?.expression);
+    if(rule?.expression&&!condition)throw Error('关联条件不能全部失效');
+    const on=condition?render(condition):column(e.leftSource,e.leftField)+' = '+column('via:'+id,e.rightField);
     lines.push((d.leftRelations?.includes(id)?'LEFT JOIN ':'JOIN ')+target+' ON '+on);
   }
   const groups:number[]=[];

@@ -3,9 +3,10 @@ import { externalDesignType } from '../views/report-center/report-source-kind';
 import { saveNewExternalDesign } from '../agent-report-create';
 import { newReportDesign } from '../views/report-center/report-design';
 
-it('两个入口只兼容已知 PostgreSQL 枚举，不猜其他数据库类型', () => {
+it('两个入口兼容已登记数据库的重复枚举名，保留未知类型', () => {
   expect(externalDesignType('PostgreSQL-PostgreSQL')).toBe('PostgreSQL');
-  expect(externalDesignType('MySQL-MySQL')).toBe('MySQL-MySQL');
+  expect(externalDesignType('MySQL-MySQL')).toBe('MySQL');
+  expect(externalDesignType('Unknown-Unknown')).toBe('Unknown-Unknown');
 });
 it('创建后保存中断时保留已有 ID，释放租约且不重新建报表', async () => {
   const service = {

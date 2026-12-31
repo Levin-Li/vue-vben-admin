@@ -18,7 +18,7 @@ const files = {
 };
 const protectedFields = new Set([
   'queryOnly',
-  'scopeConditions',
+  'scopeConditions', 'permissionModel', 'modelSources', 'queryRelations', 'attributeGroups',
   'dataSourceId',
   'sharedDatasetId',
   'sharedDatasetVersion',

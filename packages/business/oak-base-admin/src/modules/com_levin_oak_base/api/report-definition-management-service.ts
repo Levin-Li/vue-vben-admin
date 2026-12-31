@@ -96,7 +96,7 @@ export interface ReportParameter {
 }
 
 export interface ReportCaseResult { mode: 'FIELD' | 'VALUE' | 'NULL'; value?: string }
-export interface ReportFormula { op: string; args?: ReportFormula[]; name?: string; value?: string }
+export interface ReportFormula { enabledWhen?: ReportFormula; op: string; args?: ReportFormula[]; name?: string; value?: string }
 export interface ReportAnalysis {
   kind: 'YOY'|'PREVIOUS'|'RUNNING'|'SHARE'|'RANK'|'DENSE_RANK'|'ROW_NUMBER'|'MOVING_SUM'|'RUNNING_SHARE'|'MOVING_AVG'|'LAG'|'LEAD'|'TOP_N'|'ABC'|'PERCENTILE'|'VARIANCE'|'STDDEV'|'GROUP_TOTAL'|'FILL_ZERO'|'CLOSING_BALANCE';
   mode?:'VALUE'|'DIFF'|'GROWTH';
@@ -254,7 +254,7 @@ export interface ReportComponent extends ReportHeight {
   bindings: Record<string, string>;
   dataset: string;
   selectedFields?: string[];
-  chartSelection?: { multiDimension: boolean; dimensionCandidates: string[]; metricCandidates: string[]; defaultDimensions: string[]; defaultMetrics: string[] };
+  chartSelection?: { allowMetricSelection?: boolean; multiDimension: boolean; dimensionCandidates: string[]; metricCandidates: string[]; defaultDimensions: string[]; defaultMetrics: string[] };
   id: string;
   position: { height: number; width: number; x: number; y: number };
   title: string;
@@ -322,6 +322,7 @@ export interface ReportManagementSummary {
 }
 
 export interface ReportManagementInfo extends ReportManagementSummary {
+  activationExpressions?:string[];
   draft: null | ReportPageDesign;
   optimisticLock: number;
   publicationLogs?: Array<{ occurTime?: null | string; operator?: null | string; action?: null | string; remark?: null | string }>;

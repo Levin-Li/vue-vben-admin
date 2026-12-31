@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ActivationButton from './report-activation-button.vue';
+import type {ExpressionVariable} from './report-query-expression';
 import { Tooltip } from 'ant-design-vue';
 import type { ConditionNode, ConditionRow } from './report-condition-tree';
 import ReportComparison from './report-comparison.vue';
@@ -10,6 +12,7 @@ const props = defineProps<{
   node: ConditionNode;
   root?: boolean;
   disabled?: boolean;
+  activation?: ExpressionVariable[];
   summary: (row: ConditionRow) => string;
   comparison?: (
     row: ConditionRow,
@@ -186,11 +189,13 @@ function negate() {
           ></template
         >
       </Dropdown>
+      <ActivationButton v-if="activation" :variables="activation" :node="node" :disabled="disabled" label="条件组" @change="emit('change')"/>
     </div>
     <ul v-if="!collapsed" class="condition-children">
       <li v-for="child in node.children" :key="child.id">
         <ReportConditionTreeNode
           :node="child"
+          :activation="activation"
           :disabled="disabled"
           :summary="summary"
           :comparison="comparison"
@@ -227,6 +232,7 @@ function negate() {
         summary(node.row)
       }}</template>
     </button>
+    <ActivationButton v-if="activation" :variables="activation" :node="node" :disabled="disabled" :label="summary(node.row)" @change="emit('change')"/>
     <Tooltip v-if="!disabled" title="编辑条件" :trigger="['hover', 'focus']"
       ><button
         type="button"

@@ -108,6 +108,8 @@ export function reportDirectory(
         functions,
         periods,
         reportProperties,
+        activation: "whereExpression、havingExpression、连接和 CASE 的布尔节点可附 enabledWhen，按 AND、OR、NOT 组装。叶子为 {op:NOT_NULL,args:[{op:PARAM,name:参数键,value:参数类型}]} 或比较操作加 TEXT 常量，ENV 只引用目录给出的用户环境，不提供脚本。",
+        grouping: "chartSelection 配置 dimensionCandidates、defaultDimensions（至少一个）、multiDimension、metricCandidates、defaultMetrics；allowMetricSelection 默认传 false 固定指标。",
         analysisNames,
         plotModes: {
           LINE: ['AREA'],

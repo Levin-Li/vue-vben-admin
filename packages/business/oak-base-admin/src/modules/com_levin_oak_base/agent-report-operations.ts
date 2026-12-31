@@ -13,7 +13,7 @@ import { analysisNames } from './views/report-center/report-analysis';
 // 白名单按编辑对象划分。身份、租约、数据范围和外部连接均不接受模型赋值。
 export const reportProperties = {
   dataset:
-    'title remark relations externalRelations leftRelations joinRules aggregationMode fields filters filterMatch having havingMatch limit parameterBindings',
+    'title remark relations externalRelations leftRelations joinRules aggregationMode fields filters whereExpression havingExpression filterMatch having havingMatch limit parameterBindings',
   field:
     'source name aggregation via reduce analysis formula formulaType coalesce branches otherwise display grain grainParameter sort sortPriority nulls title unit',
   component:
@@ -36,7 +36,7 @@ function inspect(value: unknown, depth = 0) {
   else if (object(value))
     for (const [k, v] of Object.entries(value)) {
       if (
-        /^(?:__proto__|prototype|constructor|script|sql|queryOnly|scopeConditions|tenantId|dataSourceId|sharedDatasetId|sharedDatasetVersion|authorizedOrgIds|unsafeContext|requestContext|isSuperAdmin)$/i.test(
+        /^(?:__proto__|prototype|constructor|script|sql|queryOnly|permissionModel|modelSources|queryRelations|attributeGroups|scopeConditions|tenantId|dataSourceId|sharedDatasetId|sharedDatasetVersion|authorizedOrgIds|unsafeContext|requestContext|isSuperAdmin)$/i.test(
           k,
         )
       )
