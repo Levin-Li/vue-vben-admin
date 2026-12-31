@@ -51,6 +51,13 @@ function nextKey(prefix: string, used: Iterable<string>): string {
   return `${prefix}${index}`;
 }
 
+// 访问日志编译器要求独立于用户条件树的有界创建时间范围。
+export function initialDatasetFilters(root: string): ReportDataset['filters'] {
+  return root === 'accessLogs'
+    ? [{ source: root, name: 'createTime', operator: 'EQ', period: 'RECENT', days: 7 }]
+    : [];
+}
+
 // 每个数据集都有独立标识，页面可组合多个不同数据集。
 export function addDataset(
   design: ReportPageDesign,
@@ -59,7 +66,7 @@ export function addDataset(
   const dataset: ReportDataset = {
     permissionModel: 'DATASET',
     fields: [],
-    filters: [],
+    filters: initialDatasetFilters(root),
     id: nextKey(
       'dataset',
       design.datasets.map((item) => item.id),

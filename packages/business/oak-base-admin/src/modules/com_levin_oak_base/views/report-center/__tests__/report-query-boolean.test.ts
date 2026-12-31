@@ -2,6 +2,7 @@ import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, ref } from 'vue';
 import { describe, expect, it } from 'vitest';
 import type { ReportFormula } from '../../../api/report-definition-management-service';
+import QueryValue from '../report-query-value.vue';
 import QueryBoolean from '../report-query-boolean.vue';
 
 const Modal=defineComponent({props:['open'],emits:['ok','cancel'],setup(props,{slots,emit}){return()=>props.open?h('section',{'data-modal':true},[slots.default?.(),h('button',{onClick:()=>emit('cancel')},'取消编辑'),h('button',{onClick:()=>emit('ok')},'确认编辑')]):null;}});
@@ -46,4 +47,16 @@ describe('共用条件树的实际编辑操作',()=>{
     expect(JSON.stringify(expression.value)).toContain('NOT');
     wrapper.unmount();
   });
+});
+
+it('分支返回值和函数参数保留数字字符串和小数精度', async () => {
+  const modelValue: ReportFormula = { op: 'NUMBER', value: '0' };
+  const wrapper = mount(QueryValue, { props: { fields: [], modelValue }, global: { stubs: { AModal: Modal } } });
+  try {
+    const input = wrapper.get('input[aria-label="取值内容"]');
+    for (const literal of ['1', '100', '-0.25', '9007199254740993.01']) {
+      await input.setValue(literal);
+      expect(modelValue.value).toBe(literal);
+    }
+  } finally { wrapper.unmount(); }
 });

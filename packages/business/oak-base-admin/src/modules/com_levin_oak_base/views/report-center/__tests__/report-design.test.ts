@@ -518,3 +518,12 @@ describe('报表设计草稿', () => {
     );
   });
 });
+
+it('新建访问日志默认限制最近七天，独立数据集不共享窗口', () => {
+  const design = newReportDesign('访问趋势');
+  const logs = addDataset(design, 'accessLogs');
+  expect(logs.filters).toEqual([{ source: 'accessLogs', name: 'createTime', operator: 'EQ', period: 'RECENT', days: 7 }]);
+  logs.filters[0]!.days = 30;
+  expect(addDataset(design, 'accessLogs').filters[0]?.days).toBe(7);
+  expect(addDataset(design, 'users').filters).toEqual([]);
+});

@@ -23,7 +23,7 @@ import ReportFormulaEditor from './report-formula-editor.vue';
 import { periods } from './report-formula';
 import ReportExpressionEditor from './report-expression-editor.vue';
 import { manyValues, noValue, valueOptions } from './report-operators';
-import { datasetConditionFields, availableRelations, changeLayout, datasetFields, duplicateDataset } from './report-design';
+import { initialDatasetFilters, datasetConditionFields, availableRelations, changeLayout, datasetFields, duplicateDataset } from './report-design';
 import { backgroundImage, isReportColor, reportBackground } from '../report-view/report-background';
 import { layoutRowsForDesign, removeLayoutItem, setLayoutDirection, setLayoutPadding, setLayoutRadius } from './report-layout';
 import { filterCatalogOption } from './report-projection';
@@ -694,7 +694,7 @@ function resetRoot(dataset: ReportDataset, root: string) {
   syncModelSources(dataset,catalogFor(dataset));
   dataset.relations = [];
   dataset.fields = [];
-  dataset.filters = [];
+  dataset.filters = isExternalReportDataSource(dataset.dataSourceId) ? [] : initialDatasetFilters(root);
   syncScopeConditions(dataset, props.catalog);
   clearDatasetComponentBindings(dataset);
 }

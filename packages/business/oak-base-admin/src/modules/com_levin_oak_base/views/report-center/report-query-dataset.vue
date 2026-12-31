@@ -52,6 +52,10 @@ const available=computed<RelationCandidate[]>(()=>{
   }).sort((a,b)=>Number(b.recommended)-Number(a.recommended));
 });
 const creationOptions=ref<RelationCandidate[]>([]);const creatingRelation=ref(false);let creationSnapshot:ReportDataset|undefined;
+const logWindow = computed(() => !props.external && props.dataset.root === 'accessLogs'
+  ? props.dataset.filters.find(item => item.source === 'accessLogs' && item.name === 'createTime'
+    && item.period === 'RECENT' && item.operator === 'EQ' && !item.groupPath)
+  : undefined);
 const rawFields=computed(()=>datasetFields(props.dataset,props.catalog));
 const fields=computed<ExpressionField[]>(()=>datasetConditionFields(props.dataset,props.catalog).flatMap(field=>{
   const paths=edges.value.filter(edge=>edge.rightSource===field.source);
@@ -177,6 +181,9 @@ const queryPreview=computed(()=>{const name=(id:string)=>source(id)?.entityName?
     <div class="query-header"><Input :value="dataset.title??undefined" @update:value="value=>{if(String(value).trim())dataset.title=String(value);else delete dataset.title}" :disabled="readonly" aria-label="数据集名称" placeholder="数据集名称" :maxlength="128"/><Input :value="dataset.remark??undefined" @update:value="value=>{if(String(value).trim())dataset.remark=String(value);else delete dataset.remark}" :disabled="readonly" aria-label="数据集备注" placeholder="备注（可选）" :maxlength="256"/><Button size="small" :disabled="readonly" @click="openParameters">{{standalone?'查询参数':'页面变量'}}</Button><Tag v-if="dataset.sharedDatasetId">公共引用 · 只读</Tag></div>
     <section class="query-source-region" aria-label="对象关系">
     <div class="query-objects"><label>业务对象 <Select v-bind="selectViewport.select" :get-popup-container="queryPopupContainer" :value="dataset.root" :disabled="readonly" aria-label="业务对象" :options="catalog.sources.map(item=>({value:item.id,label:reportSourceLabel(item)}))" show-search :filter-option="(input,option)=>filterCatalogOption(input,option)" @change="value=>emit('change-root',String(value))"/><code aria-label="业务对象别名">{{alias['root:'+dataset.root]}}</code></label><Button v-if="allowExternal" :disabled="readonly" @click="emit('select-source')">切换数据源</Button><Button :disabled="readonly||!available.length||dataset.relations.length>=7" @click="startRelation">＋ 添加关联对象</Button></div>
+    <label v-if="logWindow" class="inline-flex items-center gap-2">创建时间 · 最近
+      <InputNumber v-model:value="logWindow.days" :disabled="readonly" :min="1" :max="90" :precision="0" aria-label="访问日志天数" /> 天（含今天）
+    </label>
     <div class="related-objects"><article v-for="edge in edges" :key="edge.id"><span>{{dataset.leftRelations?.includes(edge.id)?'左连接':'内连接'}}</span><strong>{{reportSourceLabel(source(edge.rightSource))}}</strong><code>{{alias[edge.id]}}</code><Button size="small" :disabled="readonly" @click="beginRelation(edge.id)">编辑连接条件</Button><Button size="small" danger :disabled="readonly" @click="emit('remove-relation',edge.id)">移除</Button></article></div>
     </section>
     <nav aria-label="数据集配置"><button v-for="name in tabs" :key="name" type="button" :aria-current="tab===name?'page':undefined" @click="tab=name;if(name==='筛选条件')ensurePredicate('whereExpression');if(name==='汇总后过滤条件')ensurePredicate('havingExpression')">{{name}}</button></nav>
