@@ -197,3 +197,11 @@ quick-edit 在副本上验证批次。新增条件以 AND 连接原条件整体�
 前端只发送结构。后端 ReportActivation 按规则及实现版本缓存不可变谓词和展示文本，常量按声明类型复用。缓存上限 512 项，每条规则限制 8192 个序列化字符、12 层嵌套、128 个判断或逻辑节点，每组最多 64 项。请求变量仅在本次上下文缓存。ReportManagementInfo.activationExpressions 为只读调试文本，rule 表示受控比较操作，前端不执行文本。模拟按结构求值。保存校验覆盖未生效节点，业务 SQL 绑定前按请求裁剪。无有效关联时拒绝查询。
 
 chartSelection.allowMetricSelection=false 固定 defaultMetrics 的顺序和成员。交互查询必须在选定维度和指标内投影，不能复用不同粒度的数据。固定组件仍保留原投影。配置变更应覆盖内置编译、外部查询、共享引用、导出、权限撤销和异常分支。使用 ReportActivationTest 及独立回环 PostgreSQL 的 ReportQueryDesignerPostgresTest 回归。不要将业务 SQL 或运行参数日志写进产品接口。
+
+## 动态模型直接读取
+
+ReportModelSources 从同步快照的模型字段与记录系统字段建立目录，保留字段标识和类型。ReportScopedSqlDataset 只向 DataModelService.reportReadPlan 传入主体、模型键和空参数集。保留原方法签名，非空参数被拒绝。调用方不得自行读取模型物理表，也不得把报表同名参数转交给模型记录接口。
+
+DefaultDataModelService 复核启用、可见性、QUERY 动作、记录范围和字段组。目录和执行采用同一列授权逻辑，角色不会自动获得同组但未被原授权覆盖的字段。按行限制的列通过数据库条件投影，后端独立追加隐藏条件。报表负责在受权输入上编译业务条件与聚合，结果在数据库中排序和分页。记录管理仍按原有接口契约接收 queryValues。升级时核查同名参数和原组合过滤的依赖，按使用指南补齐报表条件。
+
+隔离回归使用 DataModelReportReadPlanPostgresTest、DataModelConditionTreePostgresTest、DataModelOperationDefinitionPostgresTest 和 ReportQueryDesignerPostgresTest，覆盖显示列、同名参数、撤权、隐藏条件和授权计划。模型表只能在仓库批准的独立测试库内通过正常模型服务创建和清理。
