@@ -22,7 +22,7 @@ const sources = ref<ReportDesignDataSource[]>([]); const selected = ref<string>(
 const root = ref<string>(); const loading = ref(false); const creating = ref(false); let generation = 0;
 let createSession: { serial: number; context: string; provider: typeof props.provider; types: string } | undefined;
 function supportedSource(item: ReportDesignDataSource): boolean {
-  // 后端数据库枚举可能序列化为名称-描述；仅兼容已验证的 PostgreSQL 表示。
+  // 后端数据库枚举可能序列化为名称-描述；按枚举标识匹配服务端授权类型。
   const type = externalDesignType(item.databaseType) as ReportDatabaseType;
   return !!type && props.supportedTypes.includes(type);
 }

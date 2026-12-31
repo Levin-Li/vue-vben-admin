@@ -167,9 +167,15 @@ function changeMetrics(value: string | string[]) {
       <button type="button" class="report-icon-button" title="刷新" :aria-label="`刷新${component.title}`" :disabled="missingRequired || componentState?.loading" @click="emit('refresh', component.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5A7 7 0 0 0 18.4 15" /></svg></button>
       <button v-if="printing && exportEnabled" type="button" class="report-icon-button" :aria-label="'打印'+component.title" title="打印 / PDF" :disabled="!result||componentState?.loading" @click="emit('print',component.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h1"/></svg></button>
       <button v-if="exportEnabled" type="button" class="report-icon-button" title="导出" :aria-label="`导出${component.title}`" :disabled="missingRequired || componentState?.missingRequired || (result?.pivot && componentState?.loading)" @click="result?.pivot ? emit('export', component,pivotAxes) : emit('export',component)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3" /></svg></button>
+      <Tooltip v-if="result?.stats" :trigger="['hover','focus']">
+        <template #title>{{ result.stats.elapsedMs }} ms · {{ result.pivot ? (result.pivot.levels[0]?.values.length ?? 0) + ' 个分组' : result.rows.length + ' 行' }}{{ result.stats.reused ? ' · 已复用' : '' }}</template>
+        <button type="button" class="report-icon-button" :aria-label="component.title+'查询详情'">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg>
+        </button>
+      </Tooltip>
     </div>
       <button v-if="paged && componentState?.loading" type="button" class="text-primary" @click="emit('cancelQuery', component.id)">取消查询</button>
-      <span v-if="result?.stats" class="text-muted-foreground text-xs">{{result.stats.elapsedMs}} ms · {{result.pivot ? (result.pivot.levels[0]?.values.length ?? 0) + ' 个分组' : result.rows.length + ' 行'}}{{result.stats.reused?' · 已复用':''}}</span>
+
       <button v-if="diagnostics && result?.stats" type="button" class="text-primary" @click="emit('turn',component.id,result.stats.pageIndex,result.stats.pageSize,true)">诊断</button>
     </CardHeader>
     <CardContent class="report-content" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">

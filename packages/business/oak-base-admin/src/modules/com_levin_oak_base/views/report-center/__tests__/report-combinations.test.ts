@@ -74,7 +74,7 @@ describe('数据库组合执行', () => {
     expect(read.mock.calls[0]?.[0]).toMatchObject({
       componentId: 'A',
       pageIndex: 1,
-      pageSize: 50,
+      pageSize: 10,
       parameters: { A: '1', B: '2', C: '3' },
     });
     expect(read.mock.calls[0]?.[0].parameters).not.toHaveProperty('other');

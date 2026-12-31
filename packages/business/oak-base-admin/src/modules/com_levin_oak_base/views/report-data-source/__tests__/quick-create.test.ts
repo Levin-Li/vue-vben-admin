@@ -196,16 +196,13 @@ describe('数据源快捷添加', () => {
     await expect(config.apiService!.create!({ name: '连接', databaseType: 'PostgreSQL', host: 'localhost', port: 5432, databaseName: 'sample' })).rejects.toThrow('denied');
     expect(wrapper.emitted('created')).toBeUndefined(); wrapper.unmount();
   });
-  it('普通管理仅提供 PostgreSQL，适配器拒绝其他类型的新增和修改', async () => {
-    api.create.mockReset(); api.update.mockReset();
-    const config = dataSourceCrudConfig();
-    expect(config.fields.find((field) => field.key === 'databaseType')?.options).toEqual([{ label: 'PostgreSQL', value: 'PostgreSQL' }]);
-    const quick = dataSourceCrudConfig({ quick: true, allowedTypes: ['MySQL', 'PostgreSQL'] });
-    expect(quick.fields.find((field) => field.key === 'databaseType')?.defaultValue).toBe('PostgreSQL');
-    const input = { name: '连接', databaseType: 'MySQL', host: 'localhost', port: 3306, databaseName: 'sample' };
-    await expect(config.apiService!.create!(input)).rejects.toThrow('当前仅支持 PostgreSQL');
-    await expect(config.apiService!.update!({ ...input, id: 'source', optimisticLock: 1 })).rejects.toThrow('当前仅支持 PostgreSQL');
-    expect(api.create).not.toHaveBeenCalled(); expect(api.update).not.toHaveBeenCalled();
+  it('普通和快捷新增均提供九种数据库，保留调用端明确给出的范围', async () => {
+    for (const config of [dataSourceCrudConfig(), dataSourceCrudConfig({ quick:true })]) {
+      const types = config.fields.find(field => field.key === 'databaseType')?.options?.map(o => o.value);
+      expect(types).toEqual(['PostgreSQL','MySQL','MariaDB','Oracle','SQLServer','Dameng','Kingbase','ClickHouse','H2']);
+    }
+    const quick = dataSourceCrudConfig({ quick: true, allowedTypes: ['MySQL','PostgreSQL'] });
+    expect(quick.fields.find(field => field.key === 'databaseType')?.options).toHaveLength(2);
   });
   it('管理和快捷新增只预填允许的数据库类型和可改端口，编辑与查询不补默认值', async () => {
     for (const config of [dataSourceCrudConfig(), dataSourceCrudConfig({ quick: true, allowedTypes: ['PostgreSQL'] })]) {
@@ -228,7 +225,7 @@ describe('数据源快捷添加', () => {
     expect(config.fields.find((field) => field.key === 'inDatabaseType')?.options)
       .toContainEqual({ label: 'MySQL', value: 'MySQL' });
     expect(config.fields.find((field) => field.key === 'databaseType')?.options)
-      .toEqual([{ label: 'PostgreSQL', value: 'PostgreSQL' }]);
+      .toHaveLength(9);
     await config.apiService!.list!({ inDatabaseType: ['MySQL'] });
     expect(api.list).toHaveBeenCalledWith({ inDatabaseType: ['MySQL'], pageIndex: 1, pageSize: 10 });
   });

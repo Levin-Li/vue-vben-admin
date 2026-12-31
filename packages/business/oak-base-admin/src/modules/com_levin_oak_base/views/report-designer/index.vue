@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isReportDatabaseType } from '../report-center/report-source-kind';
 import {checkBeforeSave} from '../report-center/report-save-simulation';
 import ReportDatabaseIcon from '../report-center/report-database-icon.vue';
 import {IconifyIcon} from '@vben/runtime/icons';
@@ -113,7 +114,7 @@ const externalDatasetAvailable = ref(false);
 const selectedTenantExternalAvailable = ref(false);
 const externalMetadataLoading = ref(false);
 const externalDatasetTypes = ref<ReportDatabaseType[]>([]);
-const supportedExternalTypes = new Set<string>(['PostgreSQL', 'MySQL', 'MariaDB', 'Oracle', 'SQLServer', 'Dameng', 'Kingbase', 'ClickHouse', 'H2']);
+
 const catalogUnavailable = ref(false);
 const sharedOpen = ref(false);
 let sharedRequest = 0;
@@ -317,7 +318,7 @@ async function load() {
     selectedTenantExternalAvailable.value = capabilities.selectedTenantExternalAvailable === true;
     const rawExternalTypes: unknown = capabilities.externalDatasetTypes;
     externalDatasetTypes.value = Array.isArray(rawExternalTypes)
-      ? [...new Set<ReportDatabaseType>(rawExternalTypes.filter((item: unknown): item is ReportDatabaseType => typeof item === 'string' && supportedExternalTypes.has(item)))] : [];
+      ? [...new Set<ReportDatabaseType>(rawExternalTypes.filter((item: unknown): item is ReportDatabaseType => isReportDatabaseType(item)))] : [];
     const canReadCatalog = canReadDesignCatalog || (!tenantId.value && canReadListCatalog);
     catalogUnavailable.value = !canReadCatalog;
     if (!capabilities.writeEnabled) readonlyNotice.value = '当前报表写入暂不可用，设计仅供查看。';
@@ -600,7 +601,7 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
       </Spin>
     </div>
     <Modal :open="previewOpen" title="已保存草稿预览"  :footer="null" width="75rem" destroy-on-close @cancel="closePreview">
-      <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" :simulation-owner="String(user.userInfo?.id||'')" simulation-source="已保存草稿 · 真实数据" :target-tenant-id="previewVersion?.tenantId" :page="previewPage" :query="queryPreview" :reader="previewReader" :context-key="context" /></Spin>
+      <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" allow-simulation :simulation-owner="String(user.userInfo?.id||'')" simulation-source="已保存草稿 · 真实数据" :target-tenant-id="previewVersion?.tenantId" :page="previewPage" :query="queryPreview" :reader="previewReader" :context-key="context" /></Spin>
     </Modal>
     <Modal width="32.5rem" :open="sharedOpen" title="选择数据集" :footer="null" @cancel="sharedOpen = false">
       <div v-for="item in sharedList" :key="item.id" class="flex items-center justify-between py-2"><span class="inline-flex items-center gap-2"><ReportDatabaseIcon :type="item.databaseType"/>{{ item.name }}</span><span class="flex gap-2"><Button :disabled="externalMetadataLoading" @click="copyShared(item.id, true)">引用数据集</Button><Button :disabled="externalMetadataLoading" @click="copyShared(item.id)">复制为本报表数据集</Button></span></div>

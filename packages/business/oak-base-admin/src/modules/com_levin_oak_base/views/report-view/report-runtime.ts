@@ -270,7 +270,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
         const previous=paging.get(component.id);
         const input = previous
           ? { ...previous, pageIndex: attempt ? 1 : previous.pageIndex }
-          : { pageIndex: 1, pageSize: component.type === 'TABLE' ? 50 : 100 };
+          : { pageIndex: 1, pageSize: component.type === 'TABLE' ? 10 : 100 };
         const requestId=readId(),controller=new AbortController();
         pending.set(component.id,{requestId,controller});
         try {

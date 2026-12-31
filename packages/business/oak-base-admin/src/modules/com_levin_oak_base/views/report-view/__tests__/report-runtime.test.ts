@@ -439,6 +439,7 @@ it('分页不改变其他组件，参数变化回到第一页并忽略取消后�
   }));
   const runtime=createReportRuntime(page,vi.fn(),{read,cancel:vi.fn(async()=>true)});
   await runtime.refresh({org:'a'});
+  expect(read.mock.calls[0]![0]).toMatchObject({pageIndex:1,pageSize:10});
   await runtime.turn('first',3,20);
   expect(runtime.state.components.first?.result?.rows).toEqual([[3]]);
   expect(runtime.state.components.second?.result?.rows).toEqual([[1]]);

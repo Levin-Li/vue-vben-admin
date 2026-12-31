@@ -668,7 +668,7 @@ describe('报表运行页面', () => {
     await flushPromises();
     await wrapper.findAll('button').find((button) => button.attributes('title') === '导出')!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
-    await wrapper.findAll('button').find((button) => button.text() === '刷新')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.text() === '查询')!.trigger('click');
     finish({ title: '报表', columns: ['名称'], formats: [{ kind: 'PLAIN' }], rows: [['旧数据']] });
     await flushPromises();
     expect(excel.download).not.toHaveBeenCalled();
@@ -994,4 +994,16 @@ it('隐藏的查询来源不绘制、不读取，不参与前端导出拼接',as
   await flushPromises();
   expect(exportComponent).toHaveBeenCalledExactlyOnceWith('one',{period:'2026'});
   wrapper.unmount();
+});
+
+it('查看页仅保留适屏图标，分辨率模拟仅在设计预览中可用', async () => {
+  const wrapper = mount(ReportRuntimeView, { props: { page, query: async () => ({ rows: [], hasMore: false }), contextKey: 'viewer' }, global: { stubs } });
+  try {
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('真实数据模拟');
+    await wrapper.get('button[aria-label="一屏展示"]').trigger('click');
+    expect(wrapper.get('button[aria-label="退出一屏"]').attributes('aria-pressed')).toBe('true');
+    await wrapper.setProps({ allowSimulation: true });
+    expect(wrapper.text()).toContain('真实数据模拟');
+  } finally { wrapper.unmount(); }
 });

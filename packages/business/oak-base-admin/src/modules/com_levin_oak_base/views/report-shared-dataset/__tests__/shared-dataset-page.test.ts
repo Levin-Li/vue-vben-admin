@@ -323,11 +323,11 @@ describe('共享数据集管理页面', () => {
     expect(vm.editing).toBe(false); expect(vm.editDesign).toBeUndefined();
     wrapper.unmount();
   });
-  it('编辑目录缺少可用 PostgreSQL 能力时不开放外部来源', async () => {
+  it('编辑目录缺少已支持的数据库 能力时不开放外部来源', async () => {
     api.draft.mockResolvedValue({ id: 'd1', name: '共享', optimisticLock: 1, definitionVersion: 1,
       supportEvents: ['编辑'], definition: { id: 'dataset1', root: 'users', relations: [], fields: [], filters: [] } });
     for (const capability of [{}, { sharedExternalAvailable: false, sharedExternalTypes: ['PostgreSQL'] },
-      { sharedExternalAvailable: true, sharedExternalTypes: ['MySQL'] },
+      { sharedExternalAvailable: true, sharedExternalTypes: ['Unknown'] },
       { sharedExternalAvailable: true, sharedExternalTypes: 'PostgreSQL' }]) {
       api.updateLocalCatalog.mockResolvedValue({ sources: [{ id: 'users', title: '用户', fields: [] }], conditionSources: [], relations: [], ...capability });
       const wrapper = mount(Page, { global: { stubs } }); await flushPromises();

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { Button, Input, Modal, message } from 'ant-design-vue';
+import { Button, Input, Modal, Popover, message } from 'ant-design-vue';
 import type { ReportRuntimePage, createReportRuntime } from './report-runtime';
 import {
   capturePreset,
@@ -244,10 +244,17 @@ function preview(period: Period, type: string) {
     return '请输入有效周期';
   }
 }
+const menuOpen = ref(false);
+const hasParameters = computed(() => props.page.parameters.length > 0 || props.page.components.some(c => c.localParameters?.length));
+const hasOptions = computed(() => hasParameters.value || props.page.components.some(c => c.chartSelection || props.state.components[c.id]?.result?.pivot)
+  || collection.value.items.length > 0 || !!error.value);
 </script>
 <template>
-  <div class="presets">
-    <label v-if="page.parameters.length||page.components.some(c=>c.localParameters?.length)">查询方式
+  <Popover v-if="hasOptions" v-model:open="menuOpen" trigger="click" placement="bottomRight">
+    <template #content>
+    <div class="presets" @keydown.esc="menuOpen=false">
+
+    <label v-if="hasParameters">查询方式
       <select aria-label="个人查询方式" :value="collection.queryMode??''" :disabled="busy||!loaded" @change="setMode">
         <option value="">跟随报表（{{page.filterLayout?.queryMode==='MANUAL'?'手动':'自动'}}）</option>
         <option value="AUTO">自动查询</option><option value="MANUAL">手动查询</option>
@@ -300,8 +307,13 @@ function preview(period: Period, type: string) {
     >
     <Button v-if="!loaded && !busy" size="small" @click="load">重新读取</Button>
     <span v-if="busy">正在同步…</span>
-    <span class="text-destructive" role="alert" v-if="error">{{ error }}</span>
-  </div>
+    </div>
+    </template>
+    <button type="button" class="report-tool" title="更多设置" aria-label="更多设置" :aria-expanded="menuOpen" @keydown.esc="menuOpen=false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle v-for="x in [5,12,19]" :key="x" :cx="x" cy="12" r="1.25" fill="currentColor"/></svg>
+    </button>
+  </Popover>
+  <span v-if="error" class="text-destructive text-sm" role="alert">{{ error }}</span>
   <Modal
     width="32.5rem"
     :open="!!editing"
@@ -411,7 +423,14 @@ function preview(period: Period, type: string) {
   </Modal>
 </template>
 <style scoped>
-.presets,
+.presets {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .625rem;
+  width: min(20rem, calc(100vw - 4rem));
+}
+.presets label, .presets strong { font-weight: 500; }
+.presets label { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.presets select { width: 12rem; max-width: 60%; margin-left: auto; }
+
 .period,
 .entry {
   display: flex;

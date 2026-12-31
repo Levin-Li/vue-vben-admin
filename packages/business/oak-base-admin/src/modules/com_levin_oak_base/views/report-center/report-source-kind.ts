@@ -19,7 +19,14 @@ export function hasInvalidLocalExternalRelations(
   );
 }
 
+import type { ReportDatabaseType } from '../../api/report-data-source-service';
+const knownTypes = new Set<string>(['PostgreSQL','MySQL','MariaDB','Oracle','SQLServer','Dameng','Kingbase','ClickHouse','H2']);
+export function isReportDatabaseType(value: unknown): value is ReportDatabaseType {
+  return typeof value === 'string' && knownTypes.has(value);
+}
+
 // 设计器与助手共用同一个受支持枚举映射，其他类型由能力目录明确给出。
 export function externalDesignType(value: string) {
-  return value === 'PostgreSQL-PostgreSQL' ? 'PostgreSQL' : value;
+  const name = value?.split('-')[0];
+  return isReportDatabaseType(name) && value === name + '-' + name ? name : value;
 }

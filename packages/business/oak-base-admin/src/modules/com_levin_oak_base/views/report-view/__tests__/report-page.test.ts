@@ -85,7 +85,7 @@ describe('具体报表入口', () => {
   it('没有页面参数也能按固定菜单重新打开，撤权后移除旧报表', async () => {
     const wrapper = mount(ReportPage, { global: { stubs } });
     await flushPromises();
-    const reopen = () => wrapper.findAll('button').find((button) => button.text().includes('重新打开报表'))!.trigger('click');
+    const reopen = () => wrapper.get('button[aria-label="重新加载报表"]').trigger('click');
     api.page.mockResolvedValueOnce({ ...page, title: '最新报表' });
     await reopen();
     await flushPromises();

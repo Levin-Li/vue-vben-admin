@@ -6,11 +6,8 @@ import { tenantOptionsLoader } from '../api-module';
 import { reportDataSourceService as service } from '../../api/report-data-source-service';
 import type { ReportDatabaseType, ReportDataSourceItem, ReportDataSourceSave } from '../../api/report-data-source-service';
 
-// 本期仅支持 PostgreSQL；其他类型保留在响应模型中用于展示已有记录。
-const databaseTypes: ReportDatabaseType[] = ['PostgreSQL'];
 const labels: Record<ReportDatabaseType, string> = { PostgreSQL: 'PostgreSQL', MySQL: 'MySQL', MariaDB: 'MariaDB', Oracle: 'Oracle', SQLServer: 'SQL Server', Dameng: '达梦', Kingbase: '人大金仓', ClickHouse: 'ClickHouse', H2: 'H2' };
-// 搜索也要覆盖历史类型；这里只影响筛选，不开放其创建或连接。
-const searchableDatabaseTypes = Object.keys(labels) as ReportDatabaseType[];
+const databaseTypes = Object.keys(labels) as ReportDatabaseType[];
 function requestData(data: Record<string, any>): ReportDataSourceSave {
   const result: Record<string, unknown> = {};
   // 公共表单已完成权限与展示裁剪；适配器不得重新补回被排除的字段。
@@ -23,7 +20,7 @@ function requestData(data: Record<string, any>): ReportDataSourceSave {
 
 /** 字段组撤销后必填连接字段可能被裁剪，不能将不完整表单误报为成功。 */
 function requireConnection(value: Pick<ReportDataSourceSave, 'databaseType' | 'host' | 'port' | 'databaseName'>) {
-  if (value.databaseType && !databaseTypes.includes(value.databaseType)) throw new Error('当前仅支持 PostgreSQL 数据源');
+  if (value.databaseType && !databaseTypes.includes(value.databaseType)) throw new Error('数据库类型无效');
   if (!value.databaseType || typeof value.host !== 'string' || !value.host.trim()
       || !Number.isInteger(value.port) || value.port! < 1 || value.port! > 65535
       || typeof value.databaseName !== 'string' || !value.databaseName.trim())
@@ -157,7 +154,7 @@ export function dataSourceCrudConfig(options: {
         ...(postgresAllowed ? { defaultValue: 'PostgreSQL' as const } : {}),
         options: databaseTypes.filter((value) => !options.allowedTypes || options.allowedTypes.includes(value)).map((value) => ({ label: labels[value], value })) },
       { key: 'inDatabaseType', label: '数据库类型', type: 'select', multiple: true, form: false, table: false, detail: false, search: true,
-        options: searchableDatabaseTypes.map((value) => ({ label: labels[value], value })) },
+        options: databaseTypes.map((value) => ({ label: labels[value], value })) },
       { key: 'notInDatabaseType', label: '数据库类型（排除）', type: 'select', multiple: true, form: false, table: false, detail: false,
         options: databaseTypes.map((value) => ({ label: labels[value], value })) },
       { key: 'host', label: '主机', required: true, maxLength: 253, search: true, table: true,

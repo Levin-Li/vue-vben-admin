@@ -153,7 +153,8 @@ describe('数据源标准 CRUD 删除候选', () => {
       const page = await config.apiService.list({ pageIndex: 1, pageSize: 10 });
       const item = page.items[0];
       expect(action.visible(item)).toBe(true);
-      for (const override of [{ enable: false }, { systemDefault: true }, { databaseType: undefined }, { databaseType: 'MySQL' }])
+      expect(action.visible({ ...item, databaseType: 'MySQL' })).toBe(true);
+      for (const override of [{ enable: false }, { systemDefault: true }, { databaseType: undefined }])
         expect(action.visible({ ...item, ...override })).toBe(false);
       let finish!: (ok: boolean) => void;
       api.testConnection.mockReturnValueOnce(new Promise<boolean>((resolve) => { finish = resolve; }));

@@ -52,6 +52,7 @@ const props = defineProps<{
   printUser?:string;
   printOrg?:string;
   printOrgId?:string;
+  allowSimulation?: boolean;
   simulationSource?:string;
   simulationOwner?:string;
   presetCode?:string;
@@ -425,13 +426,25 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
     class="report-runtime" :data-theme="page.dashboard?.theme"
     :style="{ height:fitScreen && !screenTarget ? available : undefined, ...reportBackground(page.background), padding: toDesignRem(pagePadding(page.background.padding)) }"
   >
-    <div class="screen-tools">
-      <button v-if="!screenTarget" @click="simulation=true">真实数据模拟</button>
-      <button :aria-pressed="fitScreen" @click="fitScreen=!fitScreen">{{fitScreen?'退出一屏':'一屏展示'}}</button>
+    <div class="screen-tools" role="group" aria-label="报表操作">
+      <button v-if="allowSimulation && !screenTarget" type="button" @click="simulation=true">真实数据模拟</button>
       <button v-if="page.parameters.length>filterCapacity && page.filterLayout?.flow!=='SCROLL'" :aria-expanded="expandedFilters" @click="expandedFilters=!expandedFilters">{{expandedFilters?'收起筛选':'展开筛选'}}</button>
+      <slot name="actions"></slot>
+      <button type="button" class="report-tool" :aria-label="fitScreen?'退出一屏':'一屏展示'"
+        :title="fitScreen?'退出一屏':'一屏展示'" :aria-pressed="fitScreen" @click="fitScreen=!fitScreen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="fitScreen?'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6':'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6'"/></svg>
+      </button>
+      <template v-if="canPrint && !loadingPreset">
+        <button type="button" class="report-tool" aria-label="打印" title="打印" @click="openPrint()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h1"/></svg>
+        </button>
+        <button type="button" class="report-tool" aria-label="导出 PDF" title="导出 PDF" @click="openPrint(undefined,true)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
+        </button>
+      </template>
+    <ReportPresets @mode="personalMode=$event" :pending="dirty" v-if="presetCode" :key="presetGeneration" :code="presetCode" :page="page" :state="state" :apply="applyPreset" />
     </div>
     <ReportDashboardToolbar v-if="page.dashboard" :key="presetGeneration" :board="page.dashboard" :busy="dashboardBusy" :index="tabIndex" :allow-links="!!presetCode && !targetTenantId" @tab="tabIndex=$event" @refresh="refreshDashboard" />
-    <ReportPresets @mode="personalMode=$event" :pending="dirty" v-if="presetCode" :key="presetGeneration" :code="presetCode" :page="page" :state="state" :apply="applyPreset" />
     <template v-if="!loadingPreset">
     <div v-if="manual||dirty" class="flex items-center gap-2 py-2">
       <Button type="primary" data-apply-filters :disabled="!dirty" @click="applyFilters">应用筛选</Button>
@@ -529,12 +542,11 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
           "
         />
       </label>
-      <Button class="report-refresh" @click="dirty?applyFilters():refresh(state.parameters)">
-        刷新
-      </Button>
-      <template v-if="canPrint"><Button @click="openPrint()">打印</Button><Button @click="openPrint(undefined,true)">导出 PDF</Button></template><slot name="actions"></slot>
+      <div class="flex items-center gap-2">
+        <Button v-if="!manual" class="report-refresh" @click="dirty?applyFilters():refresh(state.parameters)">查询</Button>
+        <Button @click="applyPreset()">重置</Button>
+      </div>
     </div>
-    <div v-else class="report-actions"><template v-if="canPrint"><Button @click="openPrint()">打印</Button><Button @click="openPrint(undefined,true)">导出 PDF</Button></template><slot name="actions"></slot></div>
     <Alert
       v-if="state.missingRequired"
       type="info"
@@ -634,17 +646,18 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
 .report-refresh {
   margin-left: auto;
 }
-.report-actions:empty { display: none; }
-.report-actions > :deep(button) { max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; }
-.report-actions:not(:empty) { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end; margin-bottom: 0.75rem; }
 .report-export-field { display: flex; justify-content: space-between; align-items: center; padding: 0.25rem 0; }
 @media (max-width: 43.75rem) {
   .report-runtime { padding: 1rem; }
 }
-.screen-tools{display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap;margin-bottom:.5rem}
-.screen-tools button,.report-parameters :deep(button){max-width:100%;white-space:normal;overflow-wrap:anywhere;height:auto}
-.screen-tools button{font-size:.875rem;color:hsl(var(--primary));padding:.25rem .5rem;border-radius:.35rem;border:1px solid hsl(var(--border))}
-.screen-tools button[aria-pressed=true]{background:hsl(var(--primary));color:hsl(var(--primary-foreground))}
+.screen-tools {display:flex;align-items:center;justify-content:flex-end;gap:.375rem;flex-wrap:wrap;margin-bottom:.5rem}
+.screen-tools :deep(.report-tool) {
+  display:inline-grid;place-items:center;width:2rem;height:2rem;flex:none;
+  background:hsl(var(--background));color:hsl(var(--foreground));border:1px solid hsl(var(--border));border-radius:.4rem;
+}
+.screen-tools :deep(.report-tool svg) {width:1rem;height:1rem;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.screen-tools :deep(.report-tool:is(:hover,:focus-visible,[aria-pressed=true],[aria-expanded=true])) {color:hsl(var(--primary));border-color:currentColor}
+.report-parameters :deep(button){max-width:100%;white-space:normal;overflow-wrap:anywhere;height:auto}
 .report-parameters:not(.is-scroll){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--report-parameter-min-width)),1fr))}
 .report-parameters:not(.is-scroll) label{min-width:0;max-width:100%;flex-wrap:wrap;overflow-wrap:anywhere}
 .report-parameters:not(.is-scroll) label :deep(> *){max-width:100%;min-width:0}

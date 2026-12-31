@@ -20,6 +20,7 @@ import { addDataset, newReportDesign } from '../report-center/report-design';
 import { isExternalReportDataSource } from '../report-center/report-source-kind';
 import { ensureFieldIds } from '../report-center/report-projection';
 import { cloneReportDatasetDefinition, renewSharedDatasetFields, sharedDatasetParameters } from '../report-designer/shared-dataset-copy';
+import { isReportDatabaseType } from '../report-center/report-source-kind';
 import { reportDataSourceService } from '../../api/report-data-source-service';
 import type { ReportExternalSourceProvider } from '../report-center/report-external-provider';
 import { moduleFetchEnumOptions, buildEnumOptionsLoader, tenantOptionsLoader } from '../api-module';
@@ -109,10 +110,10 @@ function hasSharedDesignPermission() {
 const externalCatalogAvailable = computed(() => !reportTenantView.value
   && editCatalog.value.sharedExternalAvailable === true
   && Array.isArray(editCatalog.value.sharedExternalTypes)
-  && editCatalog.value.sharedExternalTypes.includes('PostgreSQL')
+  && editCatalog.value.sharedExternalTypes.some(isReportDatabaseType)
   && hasSharedDesignPermission());
 const canUseExternal = computed(() => editing.value && externalCatalogAvailable.value);
-const externalDatabaseTypes = computed(() => canUseExternal.value ? ['PostgreSQL' as const] : []);
+const externalDatabaseTypes = computed(() => canUseExternal.value ? editCatalog.value.sharedExternalTypes!.filter(isReportDatabaseType) : []);
 
 const aggregationLabels: Record<string, string> = { NONE: '直接显示', COUNT: '计数', SUM: '求和', AVG: '平均值', MIN: '最小值', MAX: '最大值' };
 const crudConfig = computed<CrudPageConfig>(() => ({

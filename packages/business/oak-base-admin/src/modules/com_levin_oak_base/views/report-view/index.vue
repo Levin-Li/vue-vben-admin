@@ -264,9 +264,10 @@ onBeforeUnmount(() => {
       >
         <template #actions>
           <Button v-if="canCopy" @click="openCopy">复制为租户报表</Button>
-          <Button :disabled="copying" title="按最新权限和发布版本重新加载，筛选和图表选择将恢复默认值" @click="reopenReport">
-            重新打开报表（重置筛选和图表选择）
-          </Button>
+          <button type="button" class="report-tool" :disabled="copying" aria-label="重新加载报表"
+            title="按最新权限和发布版本重新加载，并重置筛选和图表选择" @click="reopenReport">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>
+          </button>
         </template>
       </ReportRuntimeView>
     </Spin>
