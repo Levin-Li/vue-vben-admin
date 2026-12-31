@@ -37,7 +37,8 @@ function run(){
 </script>
 <template>
   <Button :disabled="disabled" @click="run">模拟执行 SQL</Button>
-  <Modal :open="open" title="SQL 模拟 · 本地虚构数据" width="56rem" :footer="null" :z-index="1400" @cancel="close">
+  <!-- 与数据集使用同一弹窗容器，防止应用缩放层遮住结果。 -->
+  <Modal :get-container="false" :open="open" title="SQL 模拟 · 本地虚构数据" width="56rem" :footer="null" :z-index="1400" @cancel="close">
     <p v-if="busy">正在本地执行…</p>
     <p v-else-if="error" role="alert" class="text-destructive">{{error}}</p>
     <template v-else>
