@@ -1,3 +1,4 @@
+import { isLocalUiControl } from '../ui-semantics';
 import { describe, it, expect } from 'vitest';
 import { mergeQuery, moveColumn } from '../crud-list-presentation';
 import { saveDisplayRem, readDisplayRem } from '../page-display-rem';
@@ -50,6 +51,9 @@ describe('列表模式', () => {
     });
     expect(view.text()).toContain('详情编辑');
     expect(view.find('[aria-label="更多操作"]').exists()).toBe(true);
+    const opener = view.get('[aria-label="更多操作"]').element as HTMLElement;
+    expect(isLocalUiControl(opener)).toBe(true);
+    expect(isLocalUiControl(view.get('button').element as HTMLElement)).toBe(false);
     await view.setProps({ count: 3 });
     expect(view.text()).toContain('调整');
     await view.setProps({ fixed: true });

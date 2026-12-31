@@ -34,6 +34,7 @@ export function widgetState(el: HTMLElement) {
     return {
       name,
       kind: '点击',
+      expanded: row.getAttribute('aria-expanded') ?? undefined,
       selected: row.matches(
         '.ant-select-tree-treenode-selected,.ant-tree-treenode-selected,.ant-cascader-menu-item-active',
       ),

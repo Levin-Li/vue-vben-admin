@@ -198,21 +198,20 @@ function description(el: HTMLElement) {
   if (el.tagName === 'SELECT') {
     const select = el as HTMLSelectElement;
     if (select.multiple) return;
+    const available = [...select.options].filter(o=>!o.matches(':disabled') && !o.hidden && short(o.label));
     return {
       name,
       kind: '选择',
+      moreOptions: available.length>40 || undefined,
       selected: short(select.selectedOptions[0]?.label),
-      options: [...select.options]
-        .filter((o) => !o.matches(':disabled') && !o.hidden)
-        .map((o) => short(o.label))
-        .filter(Boolean)
-        .slice(0, 40),
+      options: available.slice(0,40).map(o=>short(o.label)),
     };
   }
   return {
     name,
     kind: '点击',
     readOnly: localDisclosure(el) || undefined,
+    popup: el.getAttribute('aria-haspopup') === 'menu' ? 'menu' : undefined,
     expanded: el.getAttribute('aria-expanded') ?? undefined,
     selected: el.getAttribute('aria-selected') ?? undefined,
     checked: el.getAttribute('aria-checked') ?? undefined,

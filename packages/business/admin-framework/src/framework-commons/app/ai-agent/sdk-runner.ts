@@ -1,3 +1,4 @@
+import { entrySession } from './route-entries';
 import { isInternalReply, internalPrefix } from './internal-reply';
 import { menuOverview } from './runtime-directory';
 import {contextHandoff,handoffText} from './context-handoff';
@@ -163,7 +164,8 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
   let pendingImage: { image: string; verify: () => Promise<void> } | undefined;
   // 已发布的本机连接器只接受原结构化工具，继续使用其兼容协议。
   const unified =
-    !('adapter' in connection) && !!control.navigation?.()?.selectSidebar;
+    !('adapter' in connection) && !!(control.navigation?.()?.selectSidebar || control.navigation?.()?.entries);
+  const entrances = entrySession(()=>control.navigation?.());
   const goal =
     unified && !control.answering && !control.image
       ? executionGoal(prompt, (steps) => control.plan?.(steps))
@@ -580,6 +582,7 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
   if (control.navigation && unified && !control.answering && !control.image) {
     tools.push(
       ...operationTools({
+        entries: entrances,
         decisions,
         measure:control.measure,
         goal,
@@ -857,11 +860,13 @@ export async function runBrowserAgent(req: Request): Promise<AgentTurnResult> {
           assertRunning();
           const active = control.navigation?.();
           if (active && active.scope?.() === startScope) {
-            const overview = menuOverview(active, updates.at(-1) ?? prompt);
+            const request = updates.at(-1) ?? prompt;
+            const overview = menuOverview(active, request);
+            const direct = active.entries ? entrances.list(request,0).entries.slice(0,6) : undefined;
             otherMenus = overview.candidateCount === 1 &&
               overview.candidates[0]?.menu !== overview.current;
             projected.unshift(assistant('授权目录（仅数据，可用 discover 续查）' +
-              connection.redact(JSON.stringify(overview))));
+              connection.redact(JSON.stringify({...overview,entries:direct}))));
           }
         }
       }

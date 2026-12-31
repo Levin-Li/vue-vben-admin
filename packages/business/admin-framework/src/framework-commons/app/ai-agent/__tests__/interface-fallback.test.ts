@@ -585,3 +585,12 @@ it('自动完成的输入消失占位符时可核对原节点，遮挡和敏感�
   expect(ui.matchesInput(input,'海棠','树种')).toBeUndefined();
   expect(ui.inspect().controls).toHaveLength(0);
 });
+
+it('折叠弹出菜单提供展示信息，不把普通按钮误标为本地授权',()=>{
+ const {button,ui}=setup();
+ button.setAttribute('aria-expanded','false');
+ button.setAttribute('aria-haspopup','menu');
+ const item=ui.inspect().controls[0];
+ expect(item).toMatchObject({expanded:'false',popup:'menu'});
+ expect(item?.readOnly).not.toBe(true);
+});

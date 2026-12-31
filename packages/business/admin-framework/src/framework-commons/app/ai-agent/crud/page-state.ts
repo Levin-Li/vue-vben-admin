@@ -12,6 +12,9 @@ export interface ObservedField {
   label: string;
   type?: string;
   rendered?: boolean;
+  // 只解释当前展示条件，不授予控件引用。
+  presentation?: 'other-step' | 'compact' | 'collapsed' | 'not-mounted';
+  step?: number;
   writable?: boolean;
   sortable?: boolean;
   required?: boolean;
@@ -30,6 +33,7 @@ export interface PageState {
   steps?: number;
   fields: ObservedField[];
   fieldCount: number;
+  collapsedQuery?: { labels: string[]; total: number; next?: number };
   next?: number;
 }
 

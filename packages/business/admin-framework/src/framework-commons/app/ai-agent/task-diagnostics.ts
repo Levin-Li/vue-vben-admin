@@ -7,6 +7,7 @@ const labels = {
   late_result: '丢弃迟到结果',
   invalid_json: '参数 JSON 无效',
   invalid_arguments: '参数不合约束',
+  context_required: '缺少入口上下文',
   menu_unavailable: '菜单缺失或不唯一',
   invalid_route: '不支持的站内入口',
   menu_not_ready: '菜单未就绪',

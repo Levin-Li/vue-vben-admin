@@ -31,7 +31,7 @@ interface Page {
   context: (offset?: number) => unknown;
   act: (args: Record<string, unknown>, check: () => void) => Promise<string>;
 }
-export interface Navigation {
+export interface Navigation extends Partial<ReturnType<typeof import('./route-entries').routeProvider>> {
   scope?: () => string;
   identity?: () => {
     user: string;
@@ -81,6 +81,7 @@ function current(path: string) {
 export function canOperateCurrent(nav: Navigation) {
   if (isAgentTenant(nav.resolve?.(nav.path)?.resource || nav.path)) return false;
   if (pages.get(nav.path)?.some(page => isAgentTenant(page.resource))) return false;
+  if (nav.currentAuthorized) return nav.currentAuthorized();
   const entries = directory(nav, true);
   if (entries.has(nav.path)) return true;
   const view = nav.resolve?.(nav.path);
@@ -140,7 +141,10 @@ export function pageMetadata(nav: Navigation, foreground: HTMLElement | undefine
 }
 // 非 CRUD 路由仅用于本页视图操作，不能进入标准 CRUD 菜单或获得提交能力。
 export function viewTitle(nav?: Navigation) {
-  if (!nav?.resolveView || !nav.captureSessionGuard) return;
+  if (!nav?.captureSessionGuard) return;
+  if (nav.currentAuthorized && !nav.currentAuthorized()) return;
+  if (nav.routeTitle) return nav.routeTitle();
+  if (!nav.resolveView) return;
   return directory({ ...nav, resolve: nav.resolveView }).get(nav.path);
 }
 
@@ -598,6 +602,7 @@ export function pageTools(
 
 // 仅按授权树中的业务名称解析，不接受模型传入的路由、脚本或外部链接。
 const menuReasons = {
+  context_required: '需要有效对象或页面参数，请从当前记录、标签或授权链接进入',
   page_not_ready: '已切换页面，但页面仍在加载，请重新观察',
   menu_unavailable: '当前授权菜单中没有唯一可操作的入口，请重新查阅目录',
   invalid_route: '目标未注册、已隐藏或不支持站内打开',

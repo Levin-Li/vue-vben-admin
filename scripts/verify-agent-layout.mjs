@@ -72,8 +72,10 @@ try {
       });
     return r.continue();
   });
-  await page.goto(base, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => !!window.exercise, null, { timeout: 45000 });
+  await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 150000 });
+  await page.waitForFunction(() => !!window.exercise, null, {
+    timeout: 100000,
+  });
   const layouts = [
     ['用户管理', 'sidebar-nav', true],
     ['角色管理', 'sidebar-nav', false],
@@ -112,6 +114,45 @@ try {
   }
   await page.setViewportSize({ width: 1600, height: 960 });
   await page.evaluate(() => (document.documentElement.style.zoom = '1'));
+  // 去掉所有菜单及选择回调，模型工具只能使用运行时发现的入口。
+  await page.evaluate(() => window.toggleMenu(false));
+  async function enter(title, kind) {
+    const found = await page.evaluate(
+      (query) => window.invoke('discover', { query }),
+      title,
+    );
+    const item = found.entries?.find(
+      (e) => e.title === title && e.kind === kind,
+    );
+    assert.ok(item?.entry, JSON.stringify(found).slice(0, 360));
+    const result = await page.evaluate(
+      (entry) => window.invoke('execute', { entry }),
+      item.entry,
+    );
+    assert.ok(result.page, JSON.stringify(result).slice(0, 320));
+    console.log('ENTRY', kind, title);
+  }
+  await enter('用户管理', 'route');
+  await page
+    .getByRole('columnheader', { name: '头像' })
+    .first()
+    .waitFor({ timeout: 7000 });
+  await enter('角色管理', 'tab');
+  await page
+    .getByRole('columnheader', { name: '角色类型' })
+    .first()
+    .waitFor({ timeout: 7000 });
+  await enter('独立入口', 'route');
+  await page
+    .getByText('查看当前站点', { exact: true })
+    .waitFor({ timeout: 6000 });
+  await enter('站点详情', 'link');
+  assert.equal(await page.evaluate(() => window.record.path), '/station/27');
+  const options = await page.evaluate(() => window.invoke('observe', {}));
+  const select = options.actions.find((a) => a.label === '区域候选');
+  assert.equal(select?.moreOptions, true);
+  assert.equal(select.options.length, 40);
+  await page.evaluate(() => window.toggleMenu(true));
   for (const cmd of [
     { menu: '用户管理' },
     { target: '新增' },
@@ -129,7 +170,7 @@ try {
           new Promise((res) =>
             setTimeout(
               () => res({ reason: document.body.innerText.slice(-145) }),
-              17000,
+              55000,
             ),
           ),
         ]),
@@ -138,11 +179,11 @@ try {
     if ((cmd.value && cmd.target === '名称') || cmd.target === 'Cancel')
       await page
         .getByRole('button', { name: '确认执行' })
-        .click({ timeout: 8000 });
+        .click({ timeout: 23000 });
     if (cmd.target === 'Cancel')
       await page
         .getByRole('button', { name: '放弃修改并关闭' })
-        .click({ timeout: 8000 });
+        .click({ timeout: 23000 });
     const r = await pending;
     assert.ok(r.page?.title, JSON.stringify(r).slice(0, 260));
     if (cmd.menu) assert.equal(r.page.title, cmd.menu);

@@ -1,3 +1,5 @@
+import '../../packages/runtime/src/vendor/styles/index.ts';
+import '../../packages/runtime/src/vendor/styles/antd/index.css';
 import { createApp, h, reactive } from 'vue';
 import { createPinia } from 'pinia';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
@@ -12,9 +14,12 @@ import {
 
 import Layout from '../../packages/effects/layouts/src/basic/layout.vue';
 import { updatePreferences } from '../../packages/@core/foundation/src/vendor/preferences/index.ts';
+import { routeProvider } from '../../packages/business/admin-framework/src/framework-commons/app/ai-agent/route-entries';
+import { useTabbarStore } from '../../packages/runtime/src/vendor/stores/modules/tabbar';
 import { openSidebar } from '../../packages/business/admin-framework/src/framework-commons/app/ai-agent/page';
 let layout;
 await initPreferences({ namespace: 'isolated-metadata' });
+updatePreferences({ tabbar: { enable: true } });
 const rec = (window.record = { events: [], writes: 0 });
 import { createOakBaseAdminCrudRoutes } from '../../packages/business/oak-base-admin/src/modules/com_levin_oak_base/admin-crud';
 import { oakBaseAdminBackendRouteMappings } from '../../packages/business/oak-base-admin/src/modules/com_levin_oak_base/backend-route-mappings';
@@ -37,11 +42,49 @@ const menus = groups.map((g) => ({
     .map((r) => ({ path: r.path, name: r.meta.title })),
 }));
 menus.unshift({ path: '/start', name: '工作台' });
+routes.push(
+  {
+    name: 'NoMenu',
+    path: '/offline',
+    meta: { title: '独立入口', hideInMenu: true, query: { source: 'fixed' } },
+    component: {
+      render: () =>
+        h('div', [
+          h('h2', '独立入口'),
+          h(
+            'a',
+            {
+              href: '/station/27',
+              style: { display: 'block', width: '150px', margin: '8px auto' },
+            },
+            '查看当前站点',
+          ),
+        ]),
+    },
+  },
+  {
+    name: 'Station',
+    path: '/station/:key',
+    meta: { title: '站点详情', hideInMenu: true },
+    component: {
+      render: () =>
+        h('section', [
+          h('h2', '站点详情'),
+          h(
+            'select',
+            { 'aria-label': '区域候选' },
+            Array.from({ length: 45 }, (_, i) => h('option', '分区' + i)),
+          ),
+        ]),
+    },
+  },
+);
 const router = createRouter({
   history: createMemoryHistory(),
   routes: [
     {
       path: '/',
+      redirect: '/start',
       component: {
         render: () => h(Layout, { ref: (value) => (layout = value) }),
       },
@@ -50,6 +93,11 @@ const router = createRouter({
   ],
 });
 const nav = reactive({
+  ...routeProvider(
+    router,
+    () => useAccessStore(pinia).accessRoutes,
+    () => useTabbarStore(pinia).getTabs,
+  ),
   menus,
   directory: () =>
     localBusinessPages(
@@ -80,7 +128,7 @@ const nav = reactive({
 router.afterEach((to, from, err) => {
   if (!err) {
     nav.path = to.path;
-    nav.viewKey = to.path;
+    nav.viewKey = to.fullPath;
     rec.events.push(to.meta.title);
     rec.resource = to.meta.crudResource;
     rec.path = to.path;
@@ -138,6 +186,18 @@ const app = createApp({ render: () => h(RouterView) })
   .use(pinia)
   .use(router);
 useAccessStore(pinia).setAccessMenus(menus);
+useAccessStore(pinia).setAccessRoutes(routes);
+window.toggleMenu = (enabled) => {
+  nav.selectSidebar = enabled
+    ? (path, check) => layout.selectSidebar(path, check)
+    : undefined;
+  nav.menus = enabled ? menus : [];
+  useAccessStore(pinia).setAccessMenus(nav.menus);
+  if (!enabled) {
+    updatePreferences({ tabbar: { enable: true } });
+    useTabbarStore(pinia).addTab(router.currentRoute.value);
+  }
+};
 app.directive(
   'business-action',
   createBusinessAction(() => nav.path),

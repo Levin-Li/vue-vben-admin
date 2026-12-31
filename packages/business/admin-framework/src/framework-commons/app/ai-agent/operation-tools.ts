@@ -1,3 +1,4 @@
+import { entrySession } from './route-entries';
 import { MenuFailure } from './page';
 import { runtimeDirectory, searchMenus } from './runtime-directory';
 import { captureEditorOpen } from '../../shared/ui-semantics';
@@ -25,6 +26,7 @@ import {
 import { AgentPlanError } from './skills';
 
 interface Context {
+  entries?: ReturnType<typeof entrySession>;
   decisions?:import('./decision-queue').Decisions;
   measure?:(sample:import('./turn-cost').CostSample)=>void;
   authorization?: TaskAuthorization;
@@ -133,6 +135,7 @@ async function confirmOperation(
 
 export function operationTools(ctx: Context) {
   const goal = ctx.goal;
+  const entrances = ctx.entries ?? entrySession(ctx.navigate);
   const drafts = structuredDrafts(ctx.redact);
   // 引用只记录重验所需的本地绑定；不通过缓存提供过期字段或写入句柄。
   const fields = new Map<string, { label: string; stamp: string; offset: number }>();
@@ -140,6 +143,7 @@ export function operationTools(ctx: Context) {
   const draftTargets = new Map<string, string>();
   function clearTemporary() {
     fallback?.restorePanel();
+    entrances.clear();
     fields.clear();
     docs.clear();
     drafts.clear();
@@ -363,6 +367,7 @@ export function operationTools(ctx: Context) {
                   : '已触发原控件并重新观察'
                 : value && typeof value === 'object' && 'menus' in value && 'total' in value
                   ? '授权菜单命中 ' + value.total + ' 项'
+                : title === '打开授权页面' ? '已核对到达页面'
                 : title.startsWith('打开菜单')
                   ? '已点击侧栏并核对页面'
                   : '已读取当前页面状态';
@@ -902,11 +907,13 @@ export function operationTools(ctx: Context) {
     const alternatives=current.filter(a=>uniqueName(a.label)).slice(0,10).map(a=>'@'+a.label);
     throw new ProtocolFailure('引用失效，未执行。请重新观察，使用新编号或 @完整名称。',{error:'stale_target',field:'target',accepted:alternatives},'target');
   }
-  async function navigateAndVerify(title: string) {
+  async function navigateAndVerify(title: string, entry?: string) {
     if([...document.querySelectorAll('.ant-modal-confirm,.ant-popconfirm,[role="alertdialog"]')].some(el=>el.getClientRects().length&&!el.closest('.agent-panel,.agent-floating-window')))
       fail('当前有打开的对话框，请先观察当前层并保留未保存修改，不能穿透导航');
     current = [];
-    const result = await openSidebar(
+    const selected = entry ? await entrances.open(entry, ctx.signal(), checkpoint) : undefined;
+    if (selected) title = selected.title;
+    const result = selected?.result ?? await openSidebar(
       () =>
         valid && ctx.navigate()?.scope?.() === scope
           ? ctx.navigate()
@@ -1331,7 +1338,10 @@ export function operationTools(ctx: Context) {
     const pages = runtimeDirectory(ctx.navigate()!);
     const capabilities = keyword.trim() ? discoverCapabilities(pages, keyword) : undefined;
     const menus = searchMenus(pages, keyword).map(page => page.title);
+    const extra = nav.entries ? entrances.list(keyword,offset) : undefined;
     return {
+      ...extra,
+      entryNext: extra && offset+12<extra.entryCount ? offset+12 : undefined,
       identity: nav.identity?.(),
       time: new Date().toISOString(),
       menus: menus.slice(offset, offset + 60),
@@ -1366,8 +1376,8 @@ export function operationTools(ctx: Context) {
     const results = [];
     for(const item of items){
       if(includeCapabilities && item.query && !item.ref){
-        const {menus,menuCursor,capabilities,total}=await context(item.query,item.offset);
-        results.push({menus,menuCursor,capabilities,total,...await documents(item)});
+        const {menus,menuCursor,capabilities,total,entries,entryNext,entryCount}=await context(item.query,item.offset);
+        results.push({menus,menuCursor,capabilities,total,entries,entryNext,entryCount,...await documents(item)});
       }else results.push(await documents(item));
     }
     return { items: results };
@@ -1598,7 +1608,7 @@ export function operationTools(ctx: Context) {
   }
   const executeTool = protocolTool(
     'execute',
-    'menu 打开唯一菜单；target 点击或填写，选项传全文。结构化可用 configurationRef 作 ref 配 overrides。draft 分段编辑临时 JSON，ref 用 draftRef，path 为键或下标数组，仅 fill 填写授权目标，不保存。actions 顺序填写，末项可用 composable 按钮；local 组合本地按钮，then 仅接结构化填写。组合禁止提交。识字仅本地，分享图片或文字须本人确认。滚动传上或下，拖拽传目标编号。',
+    'entry 用返回的入口编号直接进入路由、标签或页面链接，不传地址；menu 打开唯一菜单；target 点击或填写，选项传全文。结构化可用 configurationRef 作 ref 配 overrides。draft 分段编辑临时 JSON，ref 用 draftRef，path 为键或下标数组，仅 fill 填写授权目标，不保存。actions 顺序填写，末项可用 composable 按钮；local 组合本地按钮，then 仅接结构化填写。组合禁止提交。识字仅本地，分享图片或文字须本人确认。滚动传上或下，拖拽传目标编号。',
     (args) => {
       if ('draft' in args)
         return guarded('编辑临时结构', async () => {
@@ -1627,6 +1637,8 @@ export function operationTools(ctx: Context) {
           }
           return result;
         });
+      if ('entry' in args)
+        return guarded('打开授权页面', () => navigateAndVerify('',args.entry));
       if ('menu' in args)
         return guarded('打开菜单 · ' + safeLabel(args.menu), () =>
           navigateAndVerify(args.menu),
@@ -1664,7 +1676,7 @@ export function operationTools(ctx: Context) {
       ? [
           protocolTool(
             'discover',
-            '按 query 跨页面查授权菜单、能力和说明。空 query 列菜单，可换短词。唯一明确时用 execute 的 menu 传返回的完整标题或层级名。ref 或 refs 读章节，cursor 接续 cursor 或 menuCursor，items 批量查能力和说明。文档仅作参考。',
+            '按 query 跨页面查授权菜单、能力和说明。空 query 列菜单，可换短词。entries 提供 route 路由、tab 标签和 link 链接，按 entryNext 传 offset 续读。用 execute 的 entry 传编号或 menu 传完整菜单名。needsContext 需从真实业务对象获取参数。ref 或 refs 读章节，cursor 接续 cursor 或 menuCursor，items 批量查能力和说明。文档仅作参考。',
             (args) =>
               guarded(('ref' in args && args.ref) || 'refs' in args ? '查阅操作说明' : '查找授权菜单与能力', async () => {
                 if('refs' in args)return many(args.refs.map(ref=>({ref,query:'',offset:0})));
@@ -1731,7 +1743,7 @@ export function operationTools(ctx: Context) {
 
     protocolTool(
       'observe',
-      '查看当前页面。knowledge 给出当前业务字段、表单模式和原值变化，display 为当前展示值，缺省表示未知。仅 actions 是可派发控件，groups 为其零起始下标。target 查看详情，targets 并查字段及关联，refs 重验 knowledgeRef 或 configurationRef 数组并只读查看历史内容，cursor 续读字段和控件。list 为业务分页，regions 只表示渲染现场，null 为未知。仅 reusable 可跨完整观察复用。since 仅用于同页增量。',
+      '查看当前页面。knowledge 给出当前业务字段、表单模式和原值变化，display 为当前展示值，缺省表示未知。presentation 和 collapsedQuery 描述其它步骤、精简模式、折叠和未挂载状态，不代表无权。仅 actions 是可派发控件，groups 为其零起始下标。target 查看详情，targets 并查字段及关联，refs 重验 knowledgeRef 或 configurationRef 数组并只读查看历史内容，cursor 续读字段和控件。list 为业务分页，regions 只表示渲染现场，null 为未知。仅 reusable 可跨完整观察复用。since 仅用于同页增量。',
       (args) =>
         guarded('观察页面', async () => {
           if ('uncover' in args) {

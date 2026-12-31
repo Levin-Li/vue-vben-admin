@@ -1,3 +1,5 @@
+import { vUiLocal } from './ui-semantics';
+import { withDirectives } from 'vue';
 import type { VNode } from 'vue';
 import { Comment, Fragment, Text, defineComponent, h, ref } from 'vue';
 import { Button, Popover } from 'ant-design-vue';
@@ -42,19 +44,23 @@ export default defineComponent({
           },
           {
             default: () =>
-              h(
-                Button,
-                {
-                  type: 'link',
-                  size: 'small',
-                  'aria-label': '更多操作',
-                  'aria-expanded': open.value,
-                  class: 'crud-action-more',
-                  onKeydown: (e: KeyboardEvent) => {
-                    if (e.key === 'Escape') open.value = false;
+              withDirectives(
+                h(
+                  Button,
+                  {
+                    type: 'link',
+                    size: 'small',
+                    'aria-label': '更多操作',
+                    'aria-haspopup': 'menu',
+                    'aria-expanded': open.value,
+                    class: 'crud-action-more',
+                    onKeydown: (e: KeyboardEvent) => {
+                      if (e.key === 'Escape') open.value = false;
+                    },
                   },
-                },
-                () => '•••',
+                  () => '•••',
+                ),
+                [[vUiLocal]],
               ),
             content: () =>
               h(

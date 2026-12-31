@@ -36,7 +36,8 @@ import {
   UserDropdown,
 } from '@vben/layouts';
 import { useWatermark } from '@vben/runtime/hooks';
-import { useAccessStore, useUserStore } from '@vben/runtime/stores';
+import { routeProvider } from '../ai-agent/route-entries';
+import { useAccessStore, useUserStore, useTabbarStore } from '@vben/runtime/stores';
 
 import { surfaceGradientValue,
   preferences,
@@ -145,6 +146,8 @@ const accessStore = useAccessStore();
 const router = useRouter();
 const { assistantDocked, dockAssistant } = useAssistantSidebar();
 const { hasAllPermissions: canUseAssistantOperation } = useRbacAccess();
+const assistantTabs = useTabbarStore();
+const assistantRoutes = routeProvider(router, () => accessStore.accessRoutes, () => assistantTabs.getTabs);
 const layoutMenu = ref<{selectSidebar:(path:string,check:()=>Promise<void>)=>Promise<void>}>();
 async function refreshAuthorizedMenus() {
   const check=authStore.captureSessionGuard();
@@ -1315,7 +1318,7 @@ watch(
     ref="agentPanel"
     @dock="dockAssistant"
     :access-token="accessStore.accessToken"
-    :navigation="{ identity:currentIdentity, scope:assistantScope, refreshMenus:refreshAuthorizedMenus, selectSidebar, home: assistantHome(), directory: assistantDirectory, menus: accessStore.accessMenus, captureSessionGuard: authStore.captureSessionGuard, resolve: resolveAssistantRoute, resolveView: resolveAssistantView, viewKey: router.currentRoute.value.fullPath, path: router.currentRoute.value.matched.at(-1)?.aliasOf?.path || router.currentRoute.value.path, open: (path: string) => router.push(path) }"
+    :navigation="{ ...assistantRoutes, identity:currentIdentity, scope:assistantScope, refreshMenus:refreshAuthorizedMenus, selectSidebar, home: assistantHome(), directory: assistantDirectory, menus: accessStore.accessMenus, captureSessionGuard: authStore.captureSessionGuard, resolve: resolveAssistantRoute, resolveView: resolveAssistantView, viewKey: router.currentRoute.value.fullPath, path: router.currentRoute.value.matched.at(-1)?.aliasOf?.path || router.currentRoute.value.path, open: (path: string) => router.push(path) }"
     :current-path="router.currentRoute.value.path"
     :scope-key="
       JSON.stringify([

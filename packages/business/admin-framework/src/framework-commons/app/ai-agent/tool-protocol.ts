@@ -84,6 +84,7 @@ export const schemas = {
     z.strictObject({ draft: draftInput }),
     action,
     z.strictObject({ actions: z.array(step).min(1) }),
+    z.strictObject({ entry: z.string().regex(/^entry-[a-f0-9-]{36}$/) }),
     z.strictObject({ menu: z.string().trim().min(1).max(128) }),
     z.strictObject({
       target,

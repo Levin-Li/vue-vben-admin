@@ -3,6 +3,7 @@ import { captureWriteEvidence } from '../agent-operation-policy';
 import { createdRowVersion } from './created-row-version';
 import QueryDateRange from './query-date-range.vue';
 import CrudColumnList from './crud-column-list.vue';
+import {matchesRenderedCell} from './rendered-cell';
 import CrudHeaderLabel from './crud-header-label.vue';
 import { useCrudRowBackground } from './crud-row-background';
 import { surfaceGradientValue, surfaceBackgroundImage } from '@vben-core/foundation/preferences';
@@ -3152,6 +3153,9 @@ const tableColumns = computed<TableColumnsType>(() => {
       return {
         align: isNumericField(field) ? 'right' : undefined,
         dataIndex: field.key,
+        customCell: hasTableCellSlot(field.key) && publicField(field)
+          ? () => ({ class: 'crud-slot-cell', 'data-crud-column': field.key })
+          : undefined,
         fixed: resolveCompactTableColumnFixed(
           getEffectiveTableColumnFixed(field),
           isCompactTable.value,
@@ -9944,6 +9948,17 @@ function agentMetadata(root: HTMLElement, offset: number) {
       const rendered = !!box && agentFormFieldRendered(field);
       const required = !!(field.required || (briefActive.value && field.briefRequired)) && isComplexGroupEnabled(field);
       const item: ObservedField = { key: field.key, label, type: field.type || 'text', rendered, required };
+      if (!rendered) {
+        const step = wizardActive.value ? findCrudWizardStep(wizardSteps.value,field.key) : -1;
+        if (step >= 0 && step !== wizardStep.value) {
+          item.presentation = 'other-step';
+          item.step = step + 1;
+        } else if (compactFormActive.value && !agentFormFieldRendered(field)) {
+          item.presentation = 'compact';
+        } else {
+          item.presentation = agentFormFieldRendered(field) ? 'not-mounted' : 'collapsed';
+        }
+      }
       fields.push(item);
       if (!rendered || hasFormFieldSlot(field)) continue;
       const value = formState[field.key];
@@ -9973,12 +9988,27 @@ function agentMetadata(root: HTMLElement, offset: number) {
     if (!actionResultUsesRetrievePolicy.value || !(panel instanceof HTMLElement) || !root.contains(panel)) return;
   } else if (root.matches('[role=dialog],dialog,.ant-modal,.ant-drawer-content') || !root.matches('main,#__vben_main_content')) return;
   const fields = detail ? getDetailDisplayFields() : orderedVisibleTableFields.value;
-  return pageWindow(detail ? 'detail' : 'list', fields.flatMap(f => {
+  const state = pageWindow(detail ? 'detail' : 'list', fields.flatMap(f => {
     if (!publicField(f) || !safeControlText(f.label) || hasTableCellSlot(f.key)) return [];
     return [{key:f.key,label:f.label,type:f.type || 'text',
       sortable: !detail && isTableFieldSortable(f) || undefined,
       display: detail ? fieldDisplay(f, (flattenedDetailData.value as GenericRecord | undefined)?.[f.key], f.type === 'select' ? getTableDisplayFieldOptions(f) : []) : undefined}];
   }), offset);
+  if (!detail && showAdvancedSearchToggle.value && !searchExpanded.value) {
+    const labels = searchFieldItems.value.flatMap(item => {
+      if (visibleSearchFieldItems.value.includes(item)) return [];
+      const keys = item.kind === 'range' ? [item.startKey,item.endKey] : [item.key];
+      if (!keys.every(key => searchFields.value.some(field => field.key===key && publicField(field)))) return [];
+      const label = safeControlText(searchFieldName(item));
+      return label && !isSensitiveField(label) ? [label] : [];
+    });
+    if (labels.length) {
+      const next = offset+16 < labels.length ? offset+16 : undefined;
+      state.collapsedQuery = {labels:labels.slice(offset,offset+16),total:labels.length,next};
+      state.next ??= next;
+    }
+  }
+  return state;
 }
 
 function agentContext(offset = 0) {
@@ -10860,9 +10890,12 @@ async function agentCommit(
 
 // 模板和自动化复用同一批按钮、可见性、禁用条件、动态文案与 handler。
 function operationTitle(record: GenericRecord, index: number) {
-  const fields = orderedVisibleTableFields.value.filter(f=>publicField(f)&&!hasTableCellSlot(f.key));
+  const fields = orderedVisibleTableFields.value.filter(f=>publicField(f));
   const title = fields.find(f=>['name','title','shortName'].includes(f.key));
-  const display = title && summary(title, record[title.key]);
+  const value = title && summary(title, record[title.key]);
+  const display = title && hasTableCellSlot(title.key)
+    ? typeof value === 'string' && matchesRenderedCell(listSectionRef.value, record[recordKey.value], title.key, value) && value
+    : value;
   return [props.config.title, index >= 0 ? '第'+(index+1)+'行' : '详情', display].filter(Boolean).join(' · ');
 }
 function sharedButtons(record: GenericRecord, index: number, footer: boolean): PageOperation[] {
