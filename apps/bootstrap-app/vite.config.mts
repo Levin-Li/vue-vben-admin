@@ -35,6 +35,9 @@ export default defineConfig(async (env) => {
   return {
     application: {},
     vite: {
+      // 模拟器按需从独立线程加载，避免首次点击触发依赖预构建并刷新草稿。
+      optimizeDeps: { exclude: ['@electric-sql/pglite'] },
+      worker: { format: 'es' },
       build: {
         target: 'esnext',
       },

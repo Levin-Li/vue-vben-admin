@@ -4,6 +4,7 @@ import type { ConditionRow } from './report-condition-tree';
 import type { ExpressionCondition, ExpressionField, ExpressionVariable } from './report-query-expression';
 import { computed, ref, watch } from 'vue';
 import { Modal, message } from 'ant-design-vue';
+import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import ReportConditionTreeEditor from './report-condition-tree-editor.vue';
 import ReportQueryValue from './report-query-value.vue';
 import { conditionExpressionFromRows, conditionRowsFromExpression, expressionOperators, expressionTitle, queryExpressionInfo } from './report-query-expression';
@@ -15,6 +16,16 @@ let target:ExpressionCondition|undefined;
 let targetIndex=-1;
 let rollback:(()=>void)|undefined;
 const choices=computed(()=>editing.value?.args?.[0]?.op==='FIELD'?props.fields.find(field=>field.key===editing.value?.args?.[0]?.name)?.choices:undefined);
+const operators=Object.fromEntries(Object.entries(expressionOperators).filter(([op])=>op!=='IN'));
+const leftType=computed(()=>{try{return editing.value?.args?.[0]?queryExpressionInfo(editing.value.args[0],props.fields,props.variables).type:undefined;}catch{return undefined;}});
+// 选择字段后为尚未填写的固定值匹配输入类型，保留用户已经填写的内容。
+watch(leftType, type=>{
+  if (!editing.value?.args || !type) return;
+  const op = type==='DECIMAL'?'NUMBER':type==='DATE'?'DATE':type==='DATETIME'?'DATETIME':type==='BOOLEAN'?'BOOLEAN':'TEXT';
+  editing.value.args = editing.value.args.map((arg,index)=>index>0&&arg.op==='TEXT'&&!arg.value
+    ? {op,value:op==='NUMBER'?'0':op==='BOOLEAN'?'true':''} : arg);
+});
+const readable=computed(()=>editing.value?expressionTitle(editing.value,props.fields,props.variables):'');
 let updating=false;
 let emittedExpression:string|undefined;
 watch(expression,()=>{
@@ -31,14 +42,15 @@ function save(){try{if(editing.value){const info=queryExpressionInfo(editing.val
 </script>
 <template>
   <ReportConditionTreeEditor :rows="rows" :create="create" :summary="row=>expressionTitle((row as ExpressionCondition).condition,fields,variables)" :disabled="disabled" :scope="scope" @change="changed" @edit="edit" />
-  <Modal :open="!!editing" title="编辑条件" width="52rem" :get-container="false" ok-text="完成" cancel-text="取消" @ok="save" @cancel="cancel">
+  <Modal :open="!!editing" title="编辑条件" :width="designModalWidth('88rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="save" @cancel="cancel">
     <div v-if="editing" class="query-comparison">
-      <label>比较对象 <ReportQueryValue v-model="editing.args![0]!" :fields="fields" :variables="variables" :depth="depth" /></label>
-      <label>比较方式 <select :value="editing.op" aria-label="比较方式" @change="setOperator(($event.target as HTMLSelectElement).value)"><option v-for="(title,op) in Object.fromEntries(Object.entries(expressionOperators).filter(([op])=>op!=='IN'))" :key="op" :value="op">{{title}}</option></select></label>
-      <label v-for="(_,index) in (editing.args??[]).slice(1)" :key="index">{{editing.args?.length===3?(index===0?'范围开始':'范围结束'):'比较值'}}<ReportQueryValue v-model="editing.args![index+1]!" :fields="fields" :variables="variables" :depth="depth" :choices="choices" /></label>
+      <section class="comparison-panel"><h3>比较对象</h3><ReportQueryValue v-model="editing.args![0]!" expanded :fields="fields" :variables="variables" :depth="depth" /></section>
+      <section class="comparison-panel comparison-operators"><h3>比较方式</h3><div role="group" aria-label="比较方式"><button v-for="(title,op) in operators" :key="op" type="button" :aria-pressed="editing.op===op" @click="setOperator(op)">{{title}}</button></div></section>
+      <section class="comparison-panel"><h3>比较值</h3><template v-if="editing.args!.length>1"><label v-for="(_,index) in editing.args!.slice(1)" :key="index"><strong v-if="editing.args!.length===3">{{index===0?'范围开始':'范围结束'}}</strong><ReportQueryValue v-model="editing.args![index+1]!" expanded :fields="fields" :variables="variables" :depth="depth" :choices="choices" :expected-type="leftType" /></label></template><p v-else class="text-muted-foreground text-sm">此比较不需要填写值</p></section>
+      <div class="comparison-preview"><strong>条件预览</strong><span>{{readable}}</span></div>
     </div>
   </Modal>
 </template>
 <style scoped>
-.query-comparison{display:grid;gap:1rem}.query-comparison label{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap}select{border:1px solid hsl(var(--border));background:hsl(var(--background));padding:.35rem .5rem;border-radius:.35rem}
+.query-comparison{display:grid;grid-template-columns:minmax(0,1fr) minmax(12rem,.6fr) minmax(0,1fr);gap:.75rem}.comparison-panel{min-width:0;border:1px solid hsl(var(--border));border-radius:.625rem;padding:1rem}.comparison-panel h3{font-size:1rem;font-weight:600;margin-bottom:1rem}.comparison-panel label{display:grid;gap:.5rem;margin-bottom:.75rem}.comparison-operators>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;max-height:min(30rem,50vh);overflow:auto;padding:.125rem}.comparison-operators button{border:1px solid hsl(var(--border));border-radius:.4rem;padding:.55rem .4rem;background:hsl(var(--background));font-size:.8rem;white-space:normal}.comparison-operators button[aria-pressed="true"]{background:hsl(var(--primary));color:hsl(var(--primary-foreground));border-color:hsl(var(--primary))}.comparison-preview{grid-column:1/-1;display:flex;gap:1rem;align-items:center;border-radius:.5rem;background:hsl(var(--primary)/.07);padding:.8rem 1rem;overflow-wrap:anywhere;flex-wrap:wrap}.comparison-preview strong{font-size:.8rem;color:hsl(var(--primary))}.comparison-preview span{font-weight:600}@media(max-width:65rem){.query-comparison{grid-template-columns:minmax(0,1fr)}.comparison-operators>div{grid-template-columns:repeat(auto-fit,minmax(6rem,1fr))}.comparison-preview{grid-column:1}}
 </style>

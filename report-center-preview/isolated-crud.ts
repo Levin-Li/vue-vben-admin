@@ -137,7 +137,7 @@ void initPreferences({ namespace: 'report-real-crud-fixture' }).then(async () =>
     if (!response.ok) throw { response: { data: await response.json() } };
     const data = (await response.json()).data;
     // 外部报表入口尚未开放，仅该隔离夹具向页面提供已启用的测试能力。
-    if (session.externalPreview && path.endsWith('/capabilities'))
+    if (session.externalPreview && (path.endsWith('/capabilities') || path.endsWith('/designCapabilities')))
       return { ...data, externalDatasetAvailable: true, externalDatasetTypes: ['PostgreSQL'] };
     return data;
   };

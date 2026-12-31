@@ -82,7 +82,7 @@ describe('独立报表设计页面', () => {
       expect(state.acquireEditLease).toHaveBeenCalledTimes(2);
     } finally { wrapper.unmount(); }
   });
-  it('当前设计独立预览，撤销和重做不调用保存', async () => {
+  it('撤销重做保持本地，预览前必须保存并回读版本', async () => {
     state.capabilities.mockResolvedValue({writeEnabled:true,savedPreviewEnabled:true});
     state.workingPage.mockResolvedValue({ title:'未保存的预览',components:[] });
     const wrapper = mount(Designer,{global:{stubs}});
@@ -94,10 +94,12 @@ describe('独立报表设计页面', () => {
       await click('撤销');
       expect(wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue').title).not.toBe('修改');
       await click('重做');
-      await click('预览当前设计');
+      state.getDraft.mockResolvedValue({...initial,optimisticLock:2,definitionVersion:3,draft:{title:'修改',components:[]}});
+      await click('保存并预览');
       await flushPromises();
-      expect(state.workingPage).toHaveBeenCalledWith(expect.objectContaining({reportId:'report-1',design:expect.objectContaining({title:'修改'})}));
-      expect(state.saveDraft).not.toHaveBeenCalled();
+      expect(state.workingPage).not.toHaveBeenCalled();
+      expect(state.saveDraft).toHaveBeenCalledWith(expect.objectContaining({reportId:'report-1',design:expect.objectContaining({title:'修改'})}));
+      expect(state.previewPage).toHaveBeenCalledWith(expect.objectContaining({expectedDefinitionVersion:3}));
     } finally { wrapper.unmount(); }
   });
 
@@ -897,7 +899,7 @@ describe('独立报表设计页面', () => {
     await expect(query('chart', {})).rejects.toThrow('草稿预览不可用');
     expect(state.datasetQuery).not.toHaveBeenCalled();
     await datasetQuery('ignored', { period: '2026' });
-    expect(state.datasetQuery).toHaveBeenCalledWith(expect.objectContaining({ reportId: 'report-1' }), 'other', { period: '2026' });
+    expect(state.datasetQuery).toHaveBeenCalledWith(expect.objectContaining({ reportId: 'report-1' }), 'other', { period: '2026' }, 5);
     wrapper.unmount();
   });
 

@@ -8,7 +8,7 @@ ReportQueryExpressions 收集/校验输出、WHERE、HAVING 和 ON 的受控表�
 
 ReportTrustedDesign 保存不能由客户端 JSON 构造的报表归属证明，ReportDatasetPermissionSession 将权限范围绑定当前请求作用域。ReportDatasetPermissions 以 reportId+datasetId 创建查询动作，属性组标识包含报表、数据集、组名和输出成员 ID，避免组成员变化沿用旧授权。ReportPermissionModuleProvider 经标准 ReportDefinitionService 分页加载受当前分配人租户/组织/领域范围约束的元数据，不逐报表补查业务数据。
 
-基础 services 的 VirtualPermissionModuleProvider 是动态模块 SPI，VirtualPermissionActions 与严格权限目录共用版本锁。RbacResServiceImpl 并入统一资源模块和属性分组，BizRoleServiceImpl 在保存前重新加载并核验同角色查询+字段组、数据范围、机密等级和现时可分配目录。客户端不能注册动作或指定可信报表归属。完整目录刷新可替换，运行查询闭包只合并，避免部分数据集读取撤销其他数据集动作声明。
+基础 services 的 VirtualPermissionModuleProvider 是动态模块 SPI，VirtualPermissionActions 与严格权限目录共用版本锁。RbacResServiceImpl 并入统一资源模块和权限分组，BizRoleServiceImpl 在保存前重新加载并核验同角色查询+字段组、数据范围、机密等级和现时可分配目录。客户端不能注册动作或指定可信报表归属。完整目录刷新可替换，运行查询闭包只合并，避免部分数据集读取撤销其他数据集动作声明。
 
 ReportDatasetRuntime、ReportExternalRuntimeTarget/Plan 和运行编排器在真正查询前检查查询动作及输出分组。缺查询授权抛 ReportDatasetAccessDeniedException，HTTP 层固定返回 403、no-store、无权查看，不泄露数据或内部资源标识。页面生成受限标志，前端使用整卡遮罩；已有页面收到撤权响应也清空状态。源预览独立保留原来源 ACL，不以伪造报表 ID 绕过。
 
@@ -182,3 +182,11 @@ report-center/quick-chart.ts 复用已授权目录，提供来源及类型、统
 面板以当前组件实例和修订号绑定引用。使用原 workingPage、page 和 previewSlice，按组件标识过滤并核对版本、列、分页与完整性。单次最多核对 12 张图，每张最多分享 12 行，超过边界须另行核验。历史快照仅保留当前选择最近一次完整的已保存汇总，切换目标或授权后失效。再次核对始终重新取数。删除单独确认，持久化沿用原保存入口、编辑租约、乐观锁及保存后回读。最小验证见[操作指南](report-center.md#快捷编辑与局部核验)。
 
 后端读事务在业务取数前补齐动态动作，首次登记后重建权威权限快照。运行合并只补缺失动作，不用草稿名称覆盖完整目录元数据；业务查询期间目录变化仍失败关闭，不重放业务 SQL。
+
+## 浏览器 SQL 模拟与已保存数据
+
+在数据集里选择业务对象和输出列后点“模拟执行 SQL”。首次点击按需加载 PGlite 的独立线程脚本、WASM 和数据文件。使用当前已授权目录中被引用的列类型，按编号生成每个来源五行虚构数据，最多显示十行。未保存设计不发送到真实取数接口。连接、分组、分支、过滤和排序在临时 PostgreSQL 中执行，SQL 报错时显示原因及数据库返回的位置。关闭窗口或超过三十秒即终止线程。
+
+模拟使用替代参数，不复刻生产数据分布、固定权限范围、实体转换和实际数据约束。JPQL 只提供结构示意。旧版分支、特殊分析和相对时间等不支持的配置请用保存后预览。真实预览保存整份报表草稿，回读保存版本后按报表和数据集标识查询，仍须拥有数据集查询权限。最小验证可添加一列，模拟返回五个样本，切换为计数后应得到一行。
+
+业务对象、关联对象优先显示中文标题或中文说明，实体同时显示所属模块，缺少中文信息时保留原名。领域模型使用已同步版本与模型自身授权，目前不进入代选租户和站点租户视角。

@@ -178,3 +178,10 @@ filterLayout.cascades 每条规则包含 parent、child、when 和 allow，引�
 快捷制图与手工编辑共用报表设计和后端执行。quick-chart 解析授权目录中的字段和关系，生成可见维度、可见指标及可能仅供汇总筛选的附加字段。group1、metric1 等标识按输入顺序从 1 开始，排序先定位可见字段，再写入 sort 和 sortPriority。只有显式限榜才写入 limit。多维柱状图使用原图表选择模型，交叉表用原行、列与指标轴；不对浏览器样本再计算。
 
 quick-edit 在副本上验证批次。新增条件以 AND 连接原条件整体，原 OR 分支不摊平。按下标修改保留分组路径。维度和指标数量变化后，以来源、字段、粒度和聚合方式重新定位原排序；找不到时拒绝并要求明确处理。共享或含高级配置的查询仍受原编辑器限制，修改被多图使用的数据集仍要检查复制权限。quick-chart-panel 使用实际输出列、版本、权限及完整性核对结果。使用示例见[多维统计与排行](report-center.md#多维统计与排行)。
+
+条件组使用“全部满足／任一满足”按钮切换，语义仍是 AND/OR。添加及删除菜单复用 Ant Dropdown，queryMenuPopupContainer 将菜单挂到当前 ant-modal-content，普通内嵌树回退当前文档 body，保留标准边界翻转与界面缩放衔接；禁止把绝对定位菜单留在树的 overflow 容器中。
+
+
+`report-query-value-picker.vue`提供展开的字段、固定值、变量及分支/函数分区，复用`filterCatalogOption`公共拼音匹配。条件对比使用`report-query-boolean.vue`，所有调用方共享字段类型、中文操作符、取反与嵌套树语义。新增调用方不得复制一套条件编辑器。
+
+`save-preview-dataset`事件携带数据集ID和5/10条数，由报表设计页保存、回读并绑定版本查询。禁止在编辑器内直接调用未保存定义的取数接口。新版默认隐藏旧编辑器代码；`legacyDatasetEditor`仅供兼容入口验证，不用于正常新版页面。

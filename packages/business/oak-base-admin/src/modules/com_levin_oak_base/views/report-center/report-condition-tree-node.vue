@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import type { ConditionNode, ConditionRow } from './report-condition-tree';
 import { ref } from 'vue';
+import { Dropdown, Menu, MenuItem } from 'ant-design-vue';
+import { queryMenuPopupContainer } from './report-query-validation';
 defineOptions({ name: 'ReportConditionTreeNode' });
 const props = defineProps<{ node: ConditionNode; root?: boolean; disabled?: boolean; summary: (row: ConditionRow) => string }>();
 const emit = defineEmits<{ change: []; add: [string, boolean]; remove: [string, boolean]; edit: [ConditionRow] }>();
 const collapsed = ref(false);
 const adding = ref(false);
 const removing = ref(false);
+function toggleLogic() { if (!props.disabled && props.node.kind === 'group') { props.node.logic = props.node.logic === 'AND' ? 'OR' : 'AND'; emit('change'); } }
+function addCondition(group: boolean) { adding.value = false; emit('add', props.node.id, group); }
+function removeGroup(keepChildren: boolean) { removing.value = false; emit('remove', props.node.id, keepChildren); }
 function negate() { if (!props.disabled) { props.node.not = !props.node.not; emit('change'); } }
 </script>
 
@@ -15,13 +20,15 @@ function negate() { if (!props.disabled) { props.node.not = !props.node.not; emi
     <div class="condition-group-header">
       <button type="button" class="negate-button" :class="{selected:node.not}" :disabled="disabled||!node.children.length" :aria-pressed="node.not" aria-label="条件组取反" @click="negate">{{ node.not ? '✓ ' : '' }}取反</button>
       <button type="button" class="collapse-button" :aria-expanded="!collapsed" aria-label="展开或收起条件组" @click="collapsed = !collapsed">{{ collapsed ? '▸' : '▾' }}</button>
-      <select class="logic-select" :value="node.logic" :disabled="disabled" aria-label="逻辑组类型" @change="node.logic=($event.target as HTMLSelectElement).value as 'AND'|'OR';emit('change')"><option value="AND">并且</option><option value="OR">或</option></select>
-      <span class="logic-description">{{ node.logic === 'AND' ? '全部满足' : '任一满足' }}</span>
-      <span v-if="!disabled" class="node-menu" @mouseenter="adding=true" @mouseleave="adding=false">
-        <button type="button" class="node-action" :aria-expanded="adding" @click="adding=true">＋ 添加</button>
-        <span v-if="adding" class="node-menu-items" role="menu"><button type="button" role="menuitem" @click="emit('add',node.id,false);adding=false">添加单个条件</button><button type="button" role="menuitem" @click="emit('add',node.id,true);adding=false">添加条件组</button></span>
-      </span>
-      <span v-if="!root && !disabled" class="node-menu delete-menu" @mouseenter="removing=true" @mouseleave="removing=false"><button type="button" class="node-action" :aria-expanded="removing" aria-label="删除条件组" @click="removing=true">删除</button><span v-if="removing" class="node-menu-items" role="menu"><button type="button" role="menuitem" @click="emit('remove',node.id,false)">删除整组</button><button type="button" role="menuitem" @click="emit('remove',node.id,true)">仅删除此组<small>子项向上挂载</small></button></span></span>
+      <button type="button" class="logic-toggle" :disabled="disabled" aria-label="切换条件组逻辑" @click="toggleLogic">{{ node.logic === 'AND' ? '全部满足' : '任一满足' }}</button>
+      <Dropdown v-if="!disabled" v-model:open="adding" :trigger="['hover']" :get-popup-container="queryMenuPopupContainer" destroy-popup-on-hide>
+        <button type="button" class="node-action" @click="adding=true" :aria-expanded="adding" aria-haspopup="menu">＋ 添加</button>
+        <template #overlay><Menu :selectable="false"><MenuItem key="condition" @click="addCondition(false)">添加单个条件</MenuItem><MenuItem key="group" @click="addCondition(true)">添加条件组</MenuItem></Menu></template>
+      </Dropdown>
+      <Dropdown v-if="!root && !disabled" v-model:open="removing" :trigger="['hover']" :get-popup-container="queryMenuPopupContainer" destroy-popup-on-hide>
+        <button type="button" class="node-action delete-menu" @click="removing=true" :aria-expanded="removing" aria-haspopup="menu" aria-label="删除条件组">删除</button>
+        <template #overlay><Menu :selectable="false"><MenuItem key="all" @click="removeGroup(false)">删除整组</MenuItem><MenuItem key="self" @click="removeGroup(true)">仅删除此组<small class="menu-caption">子项向上挂载</small></MenuItem></Menu></template>
+      </Dropdown>
     </div>
     <ul v-if="!collapsed" class="condition-children"><li v-for="child in node.children" :key="child.id"><ReportConditionTreeNode :node="child" :disabled="disabled" :summary="summary" @change="emit('change')" @add="(id,group)=>emit('add',id,group)" @remove="(id,keep)=>emit('remove',id,keep)" @edit="row=>emit('edit',row)" /></li><li v-if="!node.children.length"><span class="empty-node">尚无条件</span></li></ul>
   </section>
@@ -41,15 +48,10 @@ function negate() { if (!props.disabled) { props.node.not = !props.node.not; emi
 .negate-button.selected { border-color:hsl(var(--destructive)/.55);background:hsl(var(--destructive)/.08);color:hsl(var(--destructive));font-weight:600; }
 .collapse-button,.node-action,.leaf-edit,.leaf-remove { border:0;background:transparent;padding:.25rem .375rem;font-size:.75rem;cursor:pointer; }
 .collapse-button { font-size:.9375rem; }
-.logic-select { border:0;border-radius:.25rem;padding:.25rem .5rem;background:hsl(var(--primary)/.12);color:hsl(var(--primary));font-weight:600; }
-.logic-description { color:hsl(var(--muted-foreground));font-size:.75rem;white-space:nowrap; }
+.logic-toggle { border:0;border-radius:.25rem;padding:.25rem .5rem;background:hsl(var(--primary)/.12);color:hsl(var(--primary));font-weight:600; }
 .node-action,.leaf-edit { color:hsl(var(--primary)); }
 .delete-menu { margin-left:auto; }
-.node-menu { position:relative;display:inline-flex; }
-.node-menu-items { position:absolute;z-index:20;top:100%;left:0;min-width:10rem;display:grid;padding:.25rem;border:1px solid hsl(var(--border));border-radius:.5rem;background:hsl(var(--popover,var(--background)));box-shadow:0 .375rem 1rem hsl(var(--foreground)/.08); }
-.node-menu-items button { border:0;border-radius:.25rem;text-align:left;background:transparent;padding:.5rem .75rem;white-space:nowrap; }
-.node-menu-items button:hover { background:hsl(var(--primary)/.08); }
-.node-menu-items small { display:block;margin-top:.125rem;font-size:.6875rem;color:hsl(var(--muted-foreground)); }
+.menu-caption { display:block;margin-top:.125rem;font-size:.6875rem;color:hsl(var(--muted-foreground)); }
 /* 每层分支明显缩进，末尾连接线止于最后一个子节点。 */
 .condition-children { position:relative;list-style:none;margin:.75rem 0 0 1.25rem;padding:0; }
 .condition-children::before { position:absolute;content:'';top:-.75rem;height:.75rem;border-left:2px solid hsl(var(--muted-foreground)/.35); }

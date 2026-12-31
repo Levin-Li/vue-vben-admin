@@ -28,7 +28,7 @@ import { filterCatalogOption } from './report-projection';
 import { contextTitle } from './report-context-options';
 import { syncScopeConditions, scopeNames, scopeShort, canDisableScope } from './report-scope-conditions';
 import { canCopyScopeConditions } from '../report-designer/shared-dataset-copy';
-import { removeDatasetBranch, reportDatasetCatalog, setExternalDatasetSource } from './report-dataset-catalog';
+import { syncModelSources, removeDatasetBranch, reportDatasetCatalog, setExternalDatasetSource } from './report-dataset-catalog';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './report-source-kind';
 import { reportExternalDesignProvider } from './report-external-provider';
 import type { ReportExternalSourceProvider } from './report-external-provider';
@@ -66,6 +66,7 @@ import { useSelectViewport } from '@levin/admin-framework/framework-commons/shar
 const selectViewport = useSelectViewport();
 
 const props = defineProps<{
+  legacyDatasetEditor?: boolean;
   catalog: ReportSourceCatalog;
   disabled?: boolean;
   allowSavedDataPreview?: boolean;
@@ -81,11 +82,12 @@ const props = defineProps<{
 const queryValidations=new Map<symbol,QueryEditorValidation>();
 provide(reportQueryValidationKey,queryValidations);
 function finishDataset(save:boolean){if(save){for(const validation of queryValidations.values())if(validation.scope===editingDataset.value){const error=validation.validate();if(error){message.warning(error);return;}}}closeDataset(save);}
-const emit = defineEmits<{ 'preview-step':[string,boolean,string?,number?]; 'image-pending': [boolean]; 'external-loading': [boolean]; 'preview-saved-dataset': [string]; 'share-dataset': [string]; 'copy-shared-dataset': [] }>();
+const emit = defineEmits<{ 'save-preview-dataset': [string, 5 | 10]; 'preview-step':[string,boolean,string?,number?]; 'image-pending': [boolean]; 'external-loading': [boolean]; 'preview-saved-dataset': [string]; 'share-dataset': [string]; 'copy-shared-dataset': [] }>();
 // 页面草稿只在本地编辑；保存与发布由上层统一调用后端服务。
 const design = defineModel<ReportPageDesign>({ required: true });
 // 未提供身份与组织上下文键时，即使调用方误开开关也不加载外部目录。
 const externalEnabled = computed(() => !!props.allowExternalDataSources && !!props.externalContextKey && !!props.externalDatabaseTypes?.length);
+const sourceChoices = ref<import('../../api/report-definition-management-service').ReportDesignDataSource[]>([]);
 const externalMetadata = ref<Record<string, ReportExternalMetadata>>({});
 const externalPickerDataset = ref('');
 const pickerTarget = computed(() => design.value.datasets.find((item) => item.id === externalPickerDataset.value));
@@ -135,7 +137,7 @@ async function loadExternalMetadata(id: string, refresh = false) {
   }
 }
 watch(() => [props.externalContextKey, props.allowExternalDataSources, props.externalDatabaseTypes?.join('|'), props.externalSourceProvider] as const, () => {
-  externalGeneration++; externalRequests.clear(); externalMetadata.value = {}; externalPickerDataset.value = '';
+  externalGeneration++; externalRequests.clear(); externalMetadata.value = {}; externalPickerDataset.value = ''; sourceChoices.value=[];
   // 数据集页面挂载后会立即打开数据集；避免初始化与打开操作并发请求同一主体的目录。
   const waitForDatasetOpen = !externalInitialized && props.datasetOnly;
   externalInitialized = true;
@@ -268,8 +270,61 @@ provide(reportQueryDatasetScopeKey,editingDataset);
 const moreDatasetSettings=ref<Record<string,boolean>>({});
 const creationOpen=ref(false);
 const creationMode=ref('NEW');
-function startNewDataset(){if(!props.allowSharedDatasets){newDataset(false);return;}creationMode.value='NEW';creationOpen.value=true;}
+// 数据源较少，入口直接列出授权连接；模型与系统实体共用系统数据源。
+const sourceMenuOpen = ref(false);
+const sourceMenuTarget = ref<'REPORT'|'ASSOCIATION'>('REPORT');
+const sourceMenuLoading = ref(false);
+const previewSize = ref<5 | 10>(5);
+const sourceCreationBusy=ref(false);
+async function showSourceMenu(open:boolean) {
+  sourceMenuOpen.value = open;
+  if (open) await loadSourceChoices();
+}
+async function loadSourceChoices() {
+  if (!externalEnabled.value || sourceMenuLoading.value) return;
+  const generation = externalGeneration;
+  sourceMenuLoading.value = true;
+  try {
+    const choices = await (props.externalSourceProvider || reportExternalDesignProvider).list();
+    if (!Array.isArray(choices)) throw new Error('数据源目录返回格式无效');
+    if (generation === externalGeneration && !externalDisposed) sourceChoices.value = choices;
+  } catch { message.warning('无法读取可选数据源'); }
+  finally { sourceMenuLoading.value = false; }
+}
+function startNewDataset(target:'REPORT'|'ASSOCIATION'='REPORT'){ sourceMenuTarget.value=target; if(props.legacyDatasetEditor){ if(!props.allowSharedDatasets)newDataset(false);else{creationMode.value='NEW';creationOpen.value=true;} return; } void showSourceMenu(true); }
+async function createForSource(id?:string) {
+  if (props.disabled || sourceCreationBusy.value) return;
+  const generation=externalGeneration;
+  const chart=sourceMenuTarget.value==='ASSOCIATION'?associatingChart.value:undefined;
+  sourceCreationBusy.value=true;
+  sourceMenuOpen.value = false;
+  try {
+  if (id) {
+    await loadExternalMetadata(id);
+    if (generation!==externalGeneration || externalDisposed || props.disabled || chart && chart!==associatingChart.value) return;
+    const metadata = externalMetadata.value[id];
+    if (!metadata?.tables.length) { message.warning('数据源暂无可用对象'); return; }
+    newDataset(false);
+    const dataset = design.value.datasets.find(item=>item.id===editingDataset.value);
+    if (dataset) setExternalDatasetSource(dataset, metadata, metadata.tables[0]!.id);
+    externalPickerDataset.value = '';
+  } else {
+    newDataset(false);
+    const dataset = design.value.datasets.find(item=>item.id===editingDataset.value);
+    if (dataset) { dataset.dataSourceId = '__system__'; syncModelSources(dataset, props.catalog); }
+    externalPickerDataset.value = '';
+  }
+  } finally { sourceCreationBusy.value=false; }
+}
 function createDataset(){creationOpen.value=false;if(creationMode.value==='NEW')newDataset(false);else emit('copy-shared-dataset');}
+function datasetSourceTitle(dataset:ReportDataset) {
+  if (!isExternalReportDataSource(dataset.dataSourceId)) return '系统数据源';
+  return sourceChoices.value.find(source=>source.id===dataset.dataSourceId)?.name || '外部数据源 · '+dataset.dataSourceId;
+}
+function savePreviewDataset(id:string) {
+  finishDataset(true);
+  if (!editingDataset.value) emit('save-preview-dataset', id, previewSize.value);
+}
 const associatingChart = ref('');
 const associatedDataset = ref('');
 const associationCreating = ref(false);
@@ -304,10 +359,12 @@ function finishAssociation() {
   associatingChart.value = '';
 }
 function createAssociationDataset() {
-  associationCreating.value = true;
-  startNewDataset();
+  if(props.legacyDatasetEditor) associationCreating.value = true;
+  startNewDataset('ASSOCIATION');
 }
 watch(editingDataset, (current, previous) => {
+  const selected = design.value.datasets.find(item=>item.id===current);
+  if (!props.legacyDatasetEditor && selected && isExternalReportDataSource(selected.dataSourceId)) void loadSourceChoices();
   if (current || !previous || !associationCreating.value) return;
   if (design.value.datasets.some((item) => item.id === previous)) associatedDataset.value = previous;
   associationCreating.value = false;
@@ -617,7 +674,9 @@ function resetRoot(dataset: ReportDataset, root: string) {
   delete dataset.parameterBindings;
   delete dataset.limit; delete dataset.filterMatch; delete dataset.having; delete dataset.havingMatch; delete dataset.whereExpression; delete dataset.havingExpression;
   delete dataset.aggregationMode;
+  delete dataset.queryRelations;delete dataset.modelSources;
   dataset.root = root;
+  syncModelSources(dataset,catalogFor(dataset));
   dataset.relations = [];
   dataset.fields = [];
   dataset.filters = [];
@@ -778,7 +837,15 @@ function copyDataset(index: number) {
     <section class="design-sources bg-card rounded-lg border p-3">
       <div class="dataset-strip">
         <strong>{{ datasetOnly ? '数据集' : '报表数据集' }}</strong>
-        <Tooltip v-if="!datasetOnly" title="创建报表数据集"><Button class="dataset-add-button" :disabled="disabled || (sources.length === 0 && !externalEnabled)" aria-label="添加数据集" v-local-editor="datasetCycle" @click="startNewDataset"><IconifyIcon icon="lucide:plus" aria-hidden="true" /></Button></Tooltip>
+        <Popover v-if="!datasetOnly" :open="sourceMenuOpen&&sourceMenuTarget==='REPORT'" trigger="hover" placement="bottomLeft" @open-change="open=>{sourceMenuTarget='REPORT';showSourceMenu(open)}">
+          <template #content><div class="grid gap-1 min-w-52" aria-label="选择数据源">
+            <Button v-if="sources.length" type="text" @click="createForSource()">系统数据源</Button>
+            <Button v-for="source in sourceChoices" :key="source.id" type="text" @click="createForSource(source.id)">{{ source.name }}</Button>
+            <span v-if="sourceMenuLoading" class="text-muted-foreground">正在读取数据源…</span>
+            <Button v-if="allowSharedDatasets" type="text" @click="sourceMenuOpen=false;emit('copy-shared-dataset')">引用或复制公共数据集</Button>
+          </div></template>
+          <Button class="dataset-add-button" :disabled="disabled || (sources.length === 0 && !externalEnabled)" aria-label="添加数据集" v-local-editor="datasetCycle" @click="startNewDataset()"><IconifyIcon icon="lucide:plus" aria-hidden="true" /></Button>
+        </Popover>
         <Button v-if="datasetOverflow" class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollLeft" aria-label="向左滚动数据集" @click="scrollDatasets(-1)"><IconifyIcon icon="lucide:chevron-left" aria-hidden="true" /></Button>
         <div ref="datasetScroll" class="dataset-scroll" tabindex="0" aria-label="数据集列表" @scroll="updateDatasetScroll">
         <div v-for="(dataset, index) in design.datasets" :key="dataset.id" class="dataset-card" :title="`${dataset.title || `报表数据 ${index + 1}`}\n${dataset.remark || '暂无备注'}`">
@@ -792,9 +859,16 @@ function copyDataset(index: number) {
         <Button v-if="datasetOverflow" class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollRight" aria-label="向右滚动数据集" @click="scrollDatasets(1)"><IconifyIcon icon="lucide:chevron-right" aria-hidden="true" /></Button>
         </div>
       </div>
-      <Modal v-for="(dataset, index) in design.datasets" :key="dataset.id" :open="editingDataset === dataset.id" :title="`${dataset.sharedDatasetId ? '查看' : '编辑'}数据集 · ${dataset.title || index + 1}`" :width="designModalWidth('62.5rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="finishDataset(true)" @cancel="finishDataset(false)">
-      <ReportQueryDataset @keydown.capture="rememberOpenSelectEscape" @keydown="keepEditorOnOpenSelect" v-if="dataset.permissionModel==='DATASET'" :dataset="dataset" :design="design" :catalog="catalogFor(dataset)" :disabled="disabled||externalPending>0" :allow-external="externalEnabled" :metadata="externalMetadata[dataset.dataSourceId??'']" @select-source="externalPickerDataset=dataset.id" :standalone="datasetOnly" :external="isExternalReportDataSource(dataset.dataSourceId)" @change="cleanBindings(dataset)" @legacy-field="moreDatasetSettings[dataset.id]=true" @change-root="root=>confirmRootChange(dataset,root)" @remove-relation="id=>{removeDatasetBranch(dataset,catalogFor(dataset),id);cleanBindings(dataset)}"/>
-      <details :open="moreDatasetSettings[dataset.id]" @toggle="moreDatasetSettings[dataset.id]=($event.target as HTMLDetailsElement).open"><summary>更多设置</summary>
+      <Modal v-for="(dataset, index) in design.datasets" :key="dataset.id" :open="editingDataset === dataset.id" :title="`${dataset.sharedDatasetId ? '查看' : '编辑'}数据集 · ${dataset.title || index + 1} · 目标数据源：${datasetSourceTitle(dataset)}`" :width="designModalWidth('62.5rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="finishDataset(true)" @cancel="finishDataset(false)">
+      <template #title><span>{{ dataset.sharedDatasetId ? '查看' : '编辑' }}数据集 · {{ dataset.title || index + 1 }}</span><Tag class="ml-3" color="blue">目标数据源：{{ datasetSourceTitle(dataset) }}</Tag></template>
+      <template #footer>
+        <span v-if="allowSavedDataPreview && !disabled" class="mr-3"><Button v-for="size in ([5,10] as const)" :key="size" size="small" :type="previewSize===size?'primary':'default'" @click="previewSize=size">{{ size }}条</Button></span>
+        <Button @click="finishDataset(false)">取消</Button>
+        <Button v-if="allowSavedDataPreview && !disabled" :disabled="externalPending>0" @click="savePreviewDataset(dataset.id)">保存草稿并预览</Button>
+        <Button type="primary" @click="finishDataset(true)">完成</Button>
+      </template>
+      <ReportQueryDataset @keydown.capture="rememberOpenSelectEscape" @keydown="keepEditorOnOpenSelect" v-if="!legacyDatasetEditor||dataset.permissionModel==='DATASET'" :dataset="dataset" :design="design" :catalog="catalogFor(dataset)" :disabled="disabled||externalPending>0" :allow-external="externalEnabled" :metadata="externalMetadata[dataset.dataSourceId??'']" @select-source="externalPickerDataset=dataset.id" :standalone="datasetOnly" :external="isExternalReportDataSource(dataset.dataSourceId)" @change="cleanBindings(dataset)" @legacy-field="moreDatasetSettings[dataset.id]=true" @change-root="root=>confirmRootChange(dataset,root)" @remove-relation="id=>{removeDatasetBranch(dataset,catalogFor(dataset),id);cleanBindings(dataset)}"/>
+      <details v-if="legacyDatasetEditor" :open="moreDatasetSettings[dataset.id]" @toggle="moreDatasetSettings[dataset.id]=($event.target as HTMLDetailsElement).open"><summary>更多设置</summary>
       <div :data-report-dataset="dataset.id" class="space-y-3 p-1" @keydown.capture="rememberOpenSelectEscape" @keydown="keepEditorOnOpenSelect">
         <div class="flex flex-wrap items-center gap-2">
           <Tag>报表数据 {{ index + 1 }}</Tag
@@ -1213,10 +1287,18 @@ function copyDataset(index: number) {
     <Modal :open="creationOpen" title="创建报表数据集" width="34rem" :get-container="false" ok-text="继续" cancel-text="取消" @ok="createDataset" @cancel="creationOpen=false">
       <div class="grid gap-3"><label><input v-model="creationMode" type="radio" value="NEW"/> 新建定义</label><label v-if="allowSharedDatasets"><input v-model="creationMode" type="radio" value="PUBLIC"/> 使用公共数据集 <span class="text-muted-foreground text-xs">下一步选择引用或复制</span></label></div>
     </Modal>
-    <Modal :open="!!associatingChart && !editingDataset && !creationOpen" title="关联数据集" :width="designModalWidth('48rem')" :get-container="false" ok-text="确认关联" cancel-text="取消" @ok="finishAssociation" @cancel="associatingChart = ''">
+    <Modal :open="!!associatingChart && !editingDataset && !creationOpen" title="关联数据集" :width="designModalWidth('48rem')" :get-container="false" ok-text="确认关联" cancel-text="取消" @ok="finishAssociation" @cancel="associatingChart = '';associationCreating=false;sourceMenuOpen=false">
       <div class="dataset-association-row">
         <label>报表数据集<Select v-bind="selectViewport.select" v-model:value="associatedDataset" show-search :filter-option="filterCatalogOption" :disabled="disabled" placeholder="选择本报表数据集" aria-label="关联报表数据集" :options="design.datasets.map(item => ({value:item.id,label:datasetName(item.id)}))" /></label>
-        <Button :disabled="disabled" @click="createAssociationDataset">＋ 创建新数据集</Button>
+        <Popover :open="sourceMenuOpen&&sourceMenuTarget==='ASSOCIATION'" trigger="hover" placement="bottomLeft" @open-change="open=>{sourceMenuTarget='ASSOCIATION';showSourceMenu(open)}">
+          <template #content><div class="grid gap-1 min-w-52" aria-label="选择新数据集来源">
+            <Button v-if="sources.length" type="text" @click="associationCreating=true;createForSource()">系统数据源</Button>
+            <Button v-for="source in sourceChoices" :key="source.id" type="text" @click="associationCreating=true;createForSource(source.id)">{{source.name}}</Button>
+            <span v-if="sourceMenuLoading" class="text-muted-foreground">正在读取数据源…</span>
+            <Button v-if="allowSharedDatasets" type="text" @click="associationCreating=true;sourceMenuOpen=false;emit('copy-shared-dataset')">引用或复制公共数据集</Button>
+          </div></template>
+          <Button :disabled="disabled" @click="createAssociationDataset">＋ 创建新数据集</Button>
+        </Popover>
       </div>
     </Modal>
 
@@ -1303,7 +1385,7 @@ function copyDataset(index: number) {
         </label>
         <ReportDecorationEditor v-if="component.type === 'DECORATION' && component.decoration" :value="component.decoration" :disabled="disabled" @image-pending="(value) => emit('image-pending', value)" />
         <ReportProjectionEditor v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
-        <ReportCombinationEditor :catalog-for="c=>catalogFor(design.datasets.find(d=>d.id===c.dataset))" :can-preview="allowSavedDataPreview" @preview="emit('preview-step',component.dataset,false,component.id,$event)" v-if="!quickChart && !datasetOnly" :design="design" :component="component" :disabled="disabled" />
+        <ReportCombinationEditor :catalog-for="c=>catalogFor(design.datasets.find(d=>d.id===c.dataset))" :can-preview="false" @preview="emit('preview-step',component.dataset,false,component.id,$event)" v-if="!quickChart && !datasetOnly" :design="design" :component="component" :disabled="disabled" />
         <ReportFormatEditor v-if="!quickChart && !datasetOnly && component.type!=='DECORATION'" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item=>item.id===component.dataset))" :disabled="disabled" />
         <ReportInteractionEditor v-if="!quickChart && !datasetOnly && ['TABLE','LINE','BAR','PIE'].includes(component.type)" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))" :disabled="disabled" />
         <ReportChartFilterEditor v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />

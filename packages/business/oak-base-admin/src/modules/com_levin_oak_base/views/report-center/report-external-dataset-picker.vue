@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {externalLabel} from './report-source-label';
 import { externalDesignType } from './report-source-kind';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { matchesPinyinFuzzySearch } from '@levin/admin-framework';
@@ -27,7 +28,7 @@ function supportedSource(item: ReportDesignDataSource): boolean {
 const sourceOptions = computed(() => sources.value.map((item) => ({
   value: item.id, label: supportedSource(item) ? item.name : `${item.name}（暂不支持）`, disabled: !supportedSource(item),
 })));
-const tableOptions = computed(() => (metadata.value?.tables || []).map((item) => ({ value: item.id, label: `${item.name}${item.description ? `（${item.description}）` : ''}` })));
+const tableOptions = computed(() => (metadata.value?.tables || []).map((item) => ({ value: item.id, label: externalLabel(item) })));
 const retry = ref<'sources' | 'empty' | 'tables'>();
 const notice = ref('');
 function matchLabel(input: string, option?: { label?: unknown }) {
