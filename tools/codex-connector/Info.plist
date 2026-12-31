@@ -5,8 +5,8 @@
 <key>CFBundleExecutable</key><string>connector</string>
 <key>CFBundleName</key><string>连接助手</string>
 <key>CFBundleDisplayName</key><string>连接助手</string>
-<key>CFBundleShortVersionString</key><string>1.0.2</string>
-<key>CFBundleVersion</key><string>3</string>
+<key>CFBundleShortVersionString</key><string>1.0.3</string>
+<key>CFBundleVersion</key><string>4</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSHighResolutionCapable</key><true/>

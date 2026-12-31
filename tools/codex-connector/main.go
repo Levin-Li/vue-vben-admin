@@ -43,11 +43,16 @@ type message struct {
 	Content string `json:"content"`
 }
 type request struct {
-	PagePlan bool `json:"pagePlan,omitempty"`
-	decision event
-	Model    string    `json:"model"`
-	Effort   string    `json:"effort"`
-	Messages []message `json:"messages"`
+	functions *functionContract
+	calls     []toolCall
+	usage     *tokenStats
+	cap       int
+	hints     string
+	PagePlan  bool `json:"pagePlan,omitempty"`
+	decision  event
+	Model     string    `json:"model"`
+	Effort    string    `json:"effort"`
+	Messages  []message `json:"messages"`
 }
 type model struct {
 	ID      string   `json:"id"`

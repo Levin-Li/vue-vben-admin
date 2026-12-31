@@ -146,7 +146,7 @@ func TestCompatible(t *testing.T) {
 		if !strings.Contains(stream.Body.String(), tc.end) || !strings.HasPrefix(stream.Header().Get("Content-Type"), "text/event-stream") {
 			t.Fatal(stream.Body.String())
 		}
-		if hit(b, tc.path, body+`,"tools":[]}`, key).Code != 400 {
+		if hit(b, tc.path, body+`,"tools":[{"type":"invalid"}]}`, key).Code != 400 {
 			t.Fatal("unsupported tools")
 		}
 	}

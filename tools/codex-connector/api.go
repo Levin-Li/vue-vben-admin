@@ -5,7 +5,7 @@ import (
 
 	"encoding/json"
 	"fmt"
-	"io"
+
 	"net/http"
 	"strings"
 	"time"
@@ -48,11 +48,15 @@ func isAPI(path string) bool {
 
 type textPart struct{ Type, Text string }
 type inputMessage struct {
+	Calls   []toolCall `json:"tool_calls"`
+	CallID  string     `json:"tool_call_id"`
+	Name    string     `json:"name"`
 	Role    string
 	Content json.RawMessage
 	Type    string
 }
 type inputRequest struct {
+	chatOptions
 	Model        string          `json:"model"`
 	Stream       bool            `json:"stream"`
 	Messages     []inputMessage  `json:"messages"`
@@ -152,15 +156,9 @@ func (b *bridge) compatible(w http.ResponseWriter, r *http.Request, generation i
 	var in inputRequest
 	var chat *request
 	if !list {
-		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 180000))
-		dec.DisallowUnknownFields()
-		if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF {
-			fail(400, "unsupported_parameter")
-			return
-		}
-		chat = parseAPI(in, resp)
-		if chat == nil {
-			fail(400, "text_only")
+		var ok bool
+		chat, ok = decodeRequest(w, r, resp, &in)
+		if !ok {
 			return
 		}
 	}
@@ -234,9 +232,7 @@ func (b *bridge) compatible(w http.ResponseWriter, r *http.Request, generation i
 		}
 		return event{"id": id, "object": kind, "model": in.Model, "created": created, "choices": []event{choice}}
 	}
-	models, code := b.run(ctx, chat, func(e event) bool {
-		text, _ := e["delta"].(string)
-		answer.WriteString(text)
+	emitText := func(text string) bool {
 		if !in.Stream {
 			return true
 		}
@@ -258,8 +254,43 @@ func (b *bridge) compatible(w http.ResponseWriter, r *http.Request, generation i
 		if resp {
 			return send("response.output_text.delta", event{"output_index": 0, "content_index": 0, "item_id": itemID, "delta": text})
 		}
+		if text == "" {
+			return true
+		}
 		return send("", chatResult(event{"content": text}, nil))
+	}
+	models, code := b.run(ctx, chat, func(e event) bool {
+		text, _ := e["delta"].(string)
+		answer.WriteString(text)
+		if chat != nil && chat.cap > 0 {
+			return true
+		}
+		return emitText(text)
 	})
+	finish := "stop"
+	if chat != nil && code == "" && ctx.Err() == nil {
+		if chat.cap > 0 {
+			text, cut, err := chat.capped(answer.String())
+			if err != nil {
+				fail(502, "limit")
+				return
+			}
+			if cut {
+				finish = "length"
+			}
+			answer.Reset()
+			answer.WriteString(text)
+			if !emitText(text) {
+				return
+			}
+		}
+		if len(chat.calls) > 0 {
+			finish = "tool_calls"
+			if !started && !emitText("") {
+				return
+			}
+		}
+	}
 	if ctx.Err() != nil {
 		if !started {
 			fail(503, "cancelled")
@@ -302,7 +333,18 @@ func (b *bridge) compatible(w http.ResponseWriter, r *http.Request, generation i
 		if resp {
 			_ = json.NewEncoder(w).Encode(response("completed"))
 		} else {
-			_ = json.NewEncoder(w).Encode(chatResult(event{"role": "assistant", "content": answer.String()}, "stop"))
+			msg := event{"role": "assistant", "content": answer.String()}
+			if len(chat.calls) > 0 {
+				msg["tool_calls"] = chat.calls
+				if answer.Len() == 0 {
+					msg["content"] = nil
+				}
+			}
+			result := chatResult(msg, finish)
+			if chat.usage != nil {
+				result["usage"] = chat.usage.usage()
+			}
+			_ = json.NewEncoder(w).Encode(result)
 		}
 		return
 	}
@@ -312,7 +354,23 @@ func (b *bridge) compatible(w http.ResponseWriter, r *http.Request, generation i
 		send("response.output_item.done", event{"output_index": 0, "item": item("completed")})
 		send("response.completed", event{"response": response("completed")})
 	} else {
-		send("", chatResult(event{}, "stop"))
+		for index, call := range chat.calls {
+			delta := event{"index": index, "id": call.ID, "type": "function", "function": call.Function}
+			if !send("", chatResult(event{"tool_calls": []event{delta}}, nil)) {
+				return
+			}
+		}
+		if !send("", chatResult(event{}, finish)) {
+			return
+		}
+		if in.StreamOptions != nil && in.StreamOptions.IncludeUsage && chat.usage != nil {
+			usage := chatResult(nil, nil)
+			usage["choices"] = []event{}
+			usage["usage"] = chat.usage.usage()
+			if !send("", usage) {
+				return
+			}
+		}
 		fmt.Fprint(w, "data: [DONE]\n\n")
 	}
 }

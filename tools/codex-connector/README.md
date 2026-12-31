@@ -56,13 +56,23 @@
 
 窗口启动后自动读取模型，默认选中 Codex 推荐的型号。切换账号后点击“刷新”，选中型号并点击“复制模型 ID”，粘贴到客户端的 model 栏。若读取失败，先检查本机 Codex 登录再刷新。客户端会共用当前账号的额度。
 
-本机 Base URL 为 http://127.0.0.1:17653/v1。支持以下 OpenAI 文本接口子集，使用 Authorization 请求头中的 Bearer 访问码。服务不提供任意模型代理、网页业务技能或命令执行接口。第三方浏览器脚本不能使用兼容客户端接口。
+本机 Base URL 为 http://127.0.0.1:17653/v1。支持以下 OpenAI 兼容接口子集，使用 Authorization 请求头中的 Bearer 访问码。服务不提供任意模型代理、网页业务技能或命令执行接口。第三方浏览器脚本不能使用兼容客户端接口。
 - GET /v1/models 读取当前 Codex 可用型号，使用 data[].id 作为 model。
 - GET /v1/models/{id} 读取对应模型对象，未知或隐藏型号返回 404 model_not_found。可在客户端携带有效 Key 先列出模型，再用同一 ID 读取详情，核对两者内容一致。浏览器地址栏不带 Key，直接访问模型接口会返回 401。
 - POST /v1/chat/completions 支持 model、messages、stream 和可选 reasoning_effort。
 - POST /v1/responses 支持 model、input、instructions、stream、reasoning.effort。input 可以为字符串或文本消息数组。
-- stream=true 时返回 SSE。Chat Completions 以 [DONE] 结束，Responses 以 response.completed 结束。断开请求会取消对应任务。不支持外部工具、文件、图片、音频、服务端历史、完整用量统计和其他未声明的参数。部分第三方客户端可能默认附加参数，请以实际联调为准。
+- stream=true 时返回 SSE。Chat Completions 以 [DONE] 结束，Responses 以 response.completed 结束。断开请求会取消对应任务。仅 Chat Completions 支持下述客户端函数协议。Responses 继续只接收文本。不支持上传文件、图片、音频、服务端历史或在桥接器内执行工具。
 - 未授权返回 401，来源不符返回 403，参数不支持返回 400，等待队列已满返回 429。模型不可用时先检查本人登录和 CLI 版本。
+
+### DeepSeek Harness 和函数调用（1.0.3 起）
+
+1. 在“自定义模型 API”中选择 OpenAI Chat Completions。与连接助手同机运行时填写 `http://127.0.0.1:17653/v1`，使用连接助手为该客户端生成的独立 Key。点击“获取可用模型”，选择返回的 ID。使用私网 HTTPS 时，发出请求的运行环境须信任签发根证书。
+2. 先在新会话中要求回答一个简单问题，再让客户端只读一个放有随机值的测试文件。检查工具轨迹、返回值和上下文。只让可信客户端在已授权目录执行操作。文件内容、历史和工具声明可能作为请求上下文发送给 Codex，请排除敏感信息。
+3. 每轮提交完整 `messages`。使用 `tools` 声明至多 128 个 function，名称限 1–64 个字母、数字、下划线或短横线。支持 `tool_choice` 的 auto、none、required 和指定函数对象，以及 `parallel_tool_calls`。可传空工具列表。暂不支持 strict=true 或非函数工具。
+4. 当 `finish_reason` 为 `tool_calls`，客户端先保留 assistant 原消息，再校验每个函数的权限、参数和业务前置条件，按客户端规则确认、执行。每个结果用 role=tool、对应的 `tool_call_id` 和文本 content 回传。所有调用都需有结果，拒绝或失败也应明确返回。连接助手只校验函数名和参数的 JSON 对象格式，完整 Schema 校验及执行由客户端承担。
+5. 流式客户端按 index 合并 `delta.tool_calls`。普通无上限文本随模型增量返回。工具选择或输出上限需要完整校验，可能在生成结束后才收到内容。使用 `stream_options.include_usage=true` 时，若 Codex 报告用量，在结束标记前发送含 usage 和空 choices 的事件。用量来自 Codex 本轮统计，包含协议上下文，不是客户端计费承诺。
+6. 仅支持 n=1。temperature（0–2）和 top_p（0–1）作为提示偏好传入，响应头 `X-Levin-Sampling: prompt-hint` 表示无法直接调整底层采样器。max_tokens 和 max_completion_tokens 二选一，使用 o200k_base 限制可见输出（`X-Levin-Output-Limit: visible-o200k`），不限制上游内部推理消耗。达到上限返回 length，不发送残缺的工具调用。reasoning_effort 必须是当前型号实际支持的值。
+7. Chat Completions 请求限 8 MiB、4096 条消息，仍受上游模型上下文和桥接器运行限制约束。超出请求体限制返回 413。400 时请检查 error.param、error.code 和消息，修正未支持字段、错误数据类型或丢失的调用关联。不得在工单中粘贴 Key 或完整业务请求。
 
 ## 设计与实现
 
@@ -70,7 +80,7 @@
 - landing.go 在地址和设备校验后渲染静态说明。model_picker.go 在后台通过共享队列读取模型，由桌面线程更新列表。模型详情和列表共用鉴权及目录来源，接口格式见 [OpenAI 模型详情](https://developers.openai.com/api/reference/resources/models/methods/retrieve)。
 - main.go 处理网页协议、来源和配对，control.go 管理 HTTPS、地址及 IP 范围。只使用连接对端 IP，不采信转发头。
 - persistence.go 仅保存连接设置、限制及具名客户端 Key，先同步临时密文再替换文件。storage.go 使用 AES-256-GCM 随机 nonce，密钥丢失时拒绝覆盖已有密文。protect_darwin.go 和 protect_windows.go 分别限制目录权限及 Windows 用户访问控制列表。
-- sessions.go 管理内存中的网页会话、按名称区分的 Key、独立取消和 FIFO 排队。api.go 将文本请求映射到统一模型调用。每个请求单独创建只读临时线程。
+- sessions.go 管理内存中的网页会话、按名称区分的 Key、独立取消和 FIFO 排队。api.go 编码普通和流式响应，options.go 处理参数、输出限制及用量，functions.go 关联客户端调用、校验模型结构化输出。每个请求单独创建只读临时线程。
 - codex.go 使用官方 App Server 的 stdio 模式，检查 ChatGPT 登录、模型目录和线程限制，禁止网页传入可执行程序、文件、工具或 RPC。命令行版本变化时须复验。启动服务的操作系统用户和本机 Codex 安装必须受信。
 - window.go 是共享界面，window_darwin.go 和 ui_darwin.m 使用 AppKit，window_windows.go 使用 Win32。程序自身无需 Node.js。
 - 官方文档见 [Codex App Server](https://developers.openai.com/codex/app-server/)、[Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)、[Responses](https://developers.openai.com/api/reference/typescript/resources/responses/methods/create)。
@@ -83,7 +93,7 @@
 pnpm build:connector
 ```
 
-也可在本目录执行 `bash build.sh 1.0.1`，省略版本时使用 Info.plist 的短版本。新版本号必须唯一，不能覆盖已有版本目录。安装程序与清单输出到 `tools/codex-connector/build/connection-assistant/`，不提交生成文件。脚本沿用 Mac 本地临时签名，正式发布前由发布方完成适用的签名与公证。若签名改变了文件字节，请在签名后重新生成清单。使用已有三份成品时可直接执行 `node assets.mjs <成品目录> build/connection-assistant <版本> [HTTPS下载目录]`。
+也可在本目录执行 `bash build.sh 1.0.3`，省略版本时使用 Info.plist 的短版本。新版本号必须唯一，不能覆盖已有版本目录。安装程序与清单输出到 `tools/codex-connector/build/connection-assistant/`，不提交生成文件。脚本沿用 Mac 本地临时签名，正式发布前由发布方完成适用的签名与公证。若签名改变了文件字节，请在签名后重新生成清单。使用已有三份成品时可直接执行 `node assets.mjs <成品目录> build/connection-assistant <版本> [HTTPS下载目录]`。
 
 在当前目录运行 go test -race ./... 和 go vet ./...。标准客户端检查另外使用 Node 与官方 openai npm 包，安装在独立测试目录并复制 testdata/openai-check.mjs 到该目录，设置 LEVIN_SDK_TEST 为复制后的脚本绝对路径。运行 go test -count=1 -run TestOfficialClient -v。默认使用测试数据；显式设置 LEVIN_LIVE_CODEX=yes 才会发起真实推理并使用个人账号额度。程序的 --check 参数只检查登录和模型目录，不运行窗口。
 
