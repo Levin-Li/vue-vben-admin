@@ -291,7 +291,7 @@ export interface ReportPageDesign {
   components: ReportComponent[];
   datasets: ReportDataset[];
   filterLayout?: { cascades?:import('../views/report-center/report-cascade').ReportCascade[]; label: 'TITLE' | 'PLACEHOLDER'; direction: 'VERTICAL' | 'HORIZONTAL'; flow?: 'WRAP' | 'SCROLL'; queryMode?: 'AUTO' | 'MANUAL' };
-  styleDefaults?: { layout?: ReportSpacing; chart?: ReportSpacing };
+  styleDefaults?: { layout?: ReportSpacing; chart?: ReportSpacing; hideRestrictedCharts?: boolean };
   layout: 'CANVAS' | 'GRID';
   layoutRows?: ReportLayoutNode[];
   parameters: ReportParameter[];

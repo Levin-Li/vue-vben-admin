@@ -10,6 +10,7 @@ import type { UserOrgSelectorModelValue } from '@levin/admin-framework';
 
 import type { ReportReader, ReportFieldSelection, ReportSort, ReportRuntimePage, ReportRuntimeQuery } from './report-runtime';
 
+import { datasetPreviewPage } from './report-runtime';
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 
 import { UserOrgSelector } from '@levin/admin-framework';
@@ -332,7 +333,10 @@ const showDetail=ref(false);
 const tabIndex=ref(0);
 const surface=computed(()=>{
   const selected=tabSurface(props.page,tabIndex.value);
-  return {...selected,components:selected.components.filter(c=>!c.queryOnly)};
+  const components=selected.components.filter(c=>!c.queryOnly);
+  if (!props.page.styleDefaults?.hideRestrictedCharts) return {...selected,components};
+  const visible=components.filter(c=>!c.outputRestricted && !state.value.components[c.id]?.restricted);
+  return datasetPreviewPage(selected,visible.map(c=>({id:c.id,bindings:{}})));
 });
 const dashboardBusy=computed(()=>!!(dirty.value || loadingPreset.value || showDetail.value || state.value.linked || state.value.missingRequired || exportTarget.value || printJob.value || job.phase.value || Object.values(state.value.components).some(c=>c.loading||c.versionMismatch)));
 function refreshDashboard(){

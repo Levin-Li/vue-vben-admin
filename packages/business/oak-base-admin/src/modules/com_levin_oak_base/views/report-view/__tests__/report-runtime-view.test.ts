@@ -1038,3 +1038,29 @@ it('图表筛选只显示占位符并在有值时提供悬停和聚焦提示', a
     expect(group.find('[data-open="true"]').exists()).toBe(false);
   } finally { wrapper.unmount(); }
 });
+
+it('隐藏无权图表不发送请求，授权图表仍可见，无筛选不展示收藏',async()=>{
+  const definition:ReportRuntimePage={...page,parameters:[],styleDefaults:{hideRestrictedCharts:true},
+    components:[{...page.components[0]!,outputRestricted:true},{...page.components[1]!}]};
+  const query=vi.fn(async()=>({rows:[['允许查看']],hasMore:false}));
+  const wrapper=mount(ReportRuntimeView,{props:{page:definition,query,contextKey:'scope',favoriteKey:'empty'},global:{stubs}});
+  await flushPromises();
+  expect(query.mock.calls).toEqual([['two',{}]]);
+  expect(wrapper.find('.report-access-mask').exists()).toBe(false);
+  expect(wrapper.find('[aria-label="收藏查询条件"]').exists()).toBe(false);
+  expect(wrapper.text()).toContain('允许查看');
+  wrapper.unmount();
+});
+it('单图失败隔离内部异常，重试只重查当前图表',async()=>{
+  const query=vi.fn(async(id:string)=>({rows:[[id]],hasMore:false})).mockRejectedValueOnce(Error('internal sql'));
+  const wrapper=mount(ReportRuntimeView,{props:{page:{...page,parameters:[]},query,contextKey:'error'},global:{stubs}});
+  await flushPromises();
+  expect(wrapper.get('.report-query-mask').text()).toContain('请检查数据集是否正确');
+  expect(wrapper.text()).not.toContain('internal sql');
+  query.mockClear();
+  await wrapper.get('.report-query-mask button').trigger('click');
+  await flushPromises();
+  expect(query.mock.calls).toEqual([['one',{}]]);
+  expect(wrapper.find('.report-query-mask').exists()).toBe(false);
+  wrapper.unmount();
+});

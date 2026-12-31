@@ -510,3 +510,15 @@ it('旧页面缺少排序能力声明时不根据列标识猜测排序', async (
   expect(runtime.requestSelection('first')).toBeUndefined();
   runtime.dispose();
 });
+
+it('同一授权上下文中已知撤权不因刷新或翻页重新取数',async()=>{
+  const read=vi.fn(async()=>{throw {status:403}});
+  const runtime=createReportRuntime({...page,parameters:[],components:[page.components[0]!]},vi.fn(),{read,cancel:vi.fn()});
+  await runtime.refresh({});
+  await runtime.refreshComponent('first');
+  await runtime.turn('first',2,10);
+  await runtime.refresh({});
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(runtime.state.components.first?.restricted).toBe(true);
+  runtime.dispose();
+});
