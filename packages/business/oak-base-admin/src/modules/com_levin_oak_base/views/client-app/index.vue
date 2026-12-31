@@ -3,9 +3,11 @@ import type { ClientCredentials, Site } from './access-params';
 
 import { ref, shallowRef } from 'vue';
 
+import { IconifyIcon } from '@vben/runtime/icons';
 import { useUserStore } from '@vben/runtime/stores';
 
 import { rbacService } from '@levin/admin-framework/framework-commons/app/api/rbac-service';
+import { createPageDocumentDownloader } from '@levin/admin-framework/framework-commons/shared/page-document';
 import { Button, message, Modal, Select } from 'ant-design-vue';
 
 import { tenantSiteService } from '../../api/tenant-site-service';
@@ -13,6 +15,17 @@ import CrudPage from '../crud-page.vue';
 import PatternListFormField from '../pattern-list-form-field.vue';
 import { canCopy, siteOrigin } from './access-params';
 import { clientAppPageCrudConfig } from './config';
+
+const downloadPageDocument = createPageDocumentDownloader(
+  import.meta.glob<string>(
+    '../../../../../docs/pages/com_levin_oak_base/client-app/*.md',
+    {
+      eager: true,
+      import: 'default',
+      query: '?url&no-inline',
+    },
+  ),
+);
 
 const userStore = useUserStore();
 const loadingId = ref<string>();
@@ -92,6 +105,15 @@ async function copyParams(record: ClientCredentials) {
 
 <template>
   <CrudPage :config="clientAppPageCrudConfig">
+    <template #toolbar-extra="{ isListOperationVisible }">
+      <Button
+        v-if="isListOperationVisible('ClientApp:downloadGuide', true)"
+        @click="downloadPageDocument('第三方应用API接入指南.md')"
+      >
+        <IconifyIcon icon="lucide:file-down" />
+        下载对接文档
+      </Button>
+    </template>
     <template #row-actions="{ record }">
       <Button
         v-if="canCopy(userStore.userInfo, record)"

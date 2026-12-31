@@ -15,6 +15,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { verifyPageDocumentArchive } from './page-documents.mjs';
 import { isInternalProcessReference } from './sync-frontend-rule-docs.mjs';
 
 export function getDynamicRouteVueAssets(packageInfo) {
@@ -128,6 +129,7 @@ export function verifyTarballModuleDevelopmentStandard(
     encoding: 'utf8',
   });
 
+  verifyPageDocumentArchive(packageInfo.dir, tarballPath, entries);
   if (!entries.split(/\r?\n/).includes(standardPath)) {
     throw new Error(
       `${packageInfo.name} ${location}缺少模块使用与二次开发规范`,

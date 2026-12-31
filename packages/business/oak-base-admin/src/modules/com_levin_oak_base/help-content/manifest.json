@@ -624,7 +624,7 @@
         }
       ],
       "resource": "ClientApp",
-      "sha256": "c994d203e65b5bc8e045bd09225379cf8356c96e04cb40a7032001f696030435"
+      "sha256": "00ac2c08b6785967486c663dd857b4403846c6a9ee0992d217672df8c770b1bd"
     },
     {
       "id": "guide-client-app-dev",

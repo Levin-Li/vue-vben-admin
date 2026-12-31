@@ -53,6 +53,7 @@ function fixture() {
     );
   }
   put('docs/design.md', '# Design');
+  put('docs/第三方应用API接入指南.md', '# 第三方接入\r\n签名示例');
   put('docs/images/diagram.svg', '<svg/>');
   put('docs/migrations/20260908-change.sql', 'select 1;');
   put('docs/release/20260908-results.md', 'run output');
@@ -179,6 +180,20 @@ describe('published reference documents', () => {
     expect(
       readFileSync(join(options.packageRoot, 'AGENTS.md'), 'utf8'),
     ).toContain(`](docs/${guide})`);
+  });
+
+  it('对接指南原文进入页面目录，副本过期时拒绝通过检查', () => {
+    const options = fixture();
+    writeFileSync(
+      join(options.packageRoot, 'package.json'),
+      JSON.stringify({ name: '@levin/oak-base-admin', version: '1.0.0' }),
+    );
+    const file = 'docs/pages/com_levin_oak_base/client-app/第三方应用API接入指南.md';
+    syncPackageDocuments(options.packageRoot, options);
+    expect(readFileSync(join(options.packageRoot, file), 'utf8')).toBe('# 第三方接入\r\n签名示例');
+    expect(readFileSync(join(options.packageRoot, 'AGENTS.md'), 'utf8')).toContain(file);
+    writeFileSync(join(options.packageRoot, file), '旧版本');
+    expect(() => syncPackageDocuments(options.packageRoot, { ...options, checkOnly: true })).toThrow(/发布文档未同步/);
   });
 
   it('重建管理包入口后保留系统手册和菜单复制说明', () => {

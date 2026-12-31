@@ -1,6 +1,6 @@
 # Published Package AGENTS.md
 
-[客户端应用与对接参数复制](docs/modules/client-app-user.md) · [页面帮助](src/modules/com_levin_oak_base/help-content/guide-client-app-user.md)
+[客户端应用与对接参数复制](docs/modules/client-app-user.md) · [页面帮助](src/modules/com_levin_oak_base/help-content/guide-client-app-user.md) · [第三方应用 API 接入指南](docs/pages/com_levin_oak_base/client-app/第三方应用API接入指南.md)
 
 [组织机构操作](src/modules/com_levin_oak_base/help-content/guide-org-structure-user.md)和[开发说明](src/modules/com_levin_oak_base/help-content/guide-org-structure-dev.md)覆盖简版表单、组织归属和成员导航。
 

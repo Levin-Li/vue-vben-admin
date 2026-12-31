@@ -244,7 +244,8 @@ export function syncPackageDocuments(
     '';
   const manualEntry =
     manifest.name === '@levin/oak-base-admin'
-      ? '[组织机构操作](src/modules/com_levin_oak_base/help-content/guide-org-structure-user.md)和[开发说明](src/modules/com_levin_oak_base/help-content/guide-org-structure-dev.md)覆盖简版表单、组织归属和成员导航。\n\n' +
+      ? '[客户端应用与对接参数复制](docs/modules/client-app-user.md) · [页面帮助](src/modules/com_levin_oak_base/help-content/guide-client-app-user.md) · [第三方应用 API 接入指南](docs/pages/com_levin_oak_base/client-app/第三方应用API接入指南.md)\n\n' +
+        '[组织机构操作](src/modules/com_levin_oak_base/help-content/guide-org-structure-user.md)和[开发说明](src/modules/com_levin_oak_base/help-content/guide-org-structure-dev.md)覆盖简版表单、组织归属和成员导航。\n\n' +
         '报表前端必须遵守[统计计算边界](docs/report-center-development.md#统计计算边界强制)。\n\n' +
         '[服务插件配置和分步检查](docs/服务插件配置指南使用说明.md)\n\n' +
         '[工作流草稿、节点通知与审批](docs/ai-agent-business.md#用对话设计流程和节点通知)\n\n' +
@@ -301,6 +302,10 @@ export function syncPackageDocuments(
   if (!checkOnly) {
     rmSync(resolve(docs, 'frontend-rules'), { recursive: true, force: true });
     rmSync(reference, { recursive: true, force: true });
+  }
+  if (manifest.name === '@levin/oak-base-admin') {
+    // 保持对外原文，不改写代码块、签名样例或链接。
+    output(resolve(packageRoot, 'docs/pages/com_levin_oak_base/client-app/第三方应用API接入指南.md'), readFileSync(resolve(root, 'docs/第三方应用API接入指南.md')));
   }
   for (const file of kit) {
     output(
