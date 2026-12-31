@@ -71,10 +71,9 @@ export function installEnumSelectMetadata(component: any) {
     if (typeof render !== 'function') return render;
     return function (this: unknown, ...args: unknown[]) {
       const node = render.apply(this, args);
-      const values = (
-        Array.isArray(props.value) ? props.value : [props.value]
-      ).map((value) =>
-        value && typeof value === 'object' ? value.value : value,
+      const rawValues: unknown[] = Array.isArray(props.value) ? props.value : [props.value];
+      const values = rawValues.map((value) =>
+        value && typeof value === 'object' && 'value' in value ? value.value : value,
       );
       const options: SelectOption[] = props.options || [];
       const selected = options.filter(

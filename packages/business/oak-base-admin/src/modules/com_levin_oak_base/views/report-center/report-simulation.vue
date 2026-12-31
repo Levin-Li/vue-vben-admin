@@ -1,44 +1,33 @@
 <script setup lang="ts">
 import {ref,watch,onBeforeUnmount} from 'vue';
 import {Button,Modal} from 'ant-design-vue';
+import {simulate} from './report-simulation-engine';
 import {simulationPlan} from './report-simulation';
 import type {ReportDataset,ReportSourceCatalog} from '../../api/report-definition-management-service';
 import type {ExpressionVariable} from './report-query-expression';
 const props=defineProps<{dataset:ReportDataset;catalog:ReportSourceCatalog;variables:ExpressionVariable[];disabled?:boolean}>();
 const open=ref(false),busy=ref(false),sql=ref(''),error=ref(''),rows=ref<unknown[][]>([]);
-let worker:Worker|undefined,timer:number|undefined;
-// 关闭后清除数据和执行环境，避免后到结果覆盖新设计。
-function release(){
-  worker?.terminate();worker=undefined;window.clearTimeout(timer);busy.value=false;
-}
-function close(){release();open.value=false;rows.value=[];sql.value='';error.value=''}
+// 关闭窗口只释放本次结果，迟到的消息不能重新打开旧草稿。
+let revision=0;
+function close(){revision++;busy.value=false;open.value=false;rows.value=[];sql.value='';error.value=''}
 watch(()=>props.dataset,close,{deep:true});
-onBeforeUnmount(release);
-function run(){
+onBeforeUnmount(close);
+async function run(){
   close();open.value=true;
+  const current=revision;
   try{
     const plan=simulationPlan(props.dataset,props.catalog,props.variables);
     sql.value=plan.sql;busy.value=true;
-    const task=new Worker(new URL('./report-simulation.worker.ts',import.meta.url),{type:'module'});
-    worker=task;
-    task.onmessage=({data})=>{
-      if(worker!==task)return;
-      if(data.error){
-        const prefix=plan.sql.slice(0,data.position-1).split('\n');
-        error.value=(data.position?'第 '+prefix.length+' 行，第 '+(prefix.at(-1)!.length+1)+' 列 · ':'')+data.error;
-      }else rows.value=data.rows;
-      release();
-    };
-    task.onerror=()=>{error.value='模拟引擎加载失败，请重试';release()};
-    timer=window.setTimeout(()=>{error.value='模拟超时，请检查连接条件';release()},30000);
-    task.postMessage(plan);
-  }catch(e){error.value=(e as Error).message;release()}
+    const result=await simulate(plan);
+    if(current===revision)rows.value=result;
+  }catch(e){if(current===revision)error.value=(e as Error).message}
+  finally{if(current===revision)busy.value=false}
 }
 </script>
 <template>
   <Button :disabled="disabled" @click="run">模拟执行 SQL</Button>
   <!-- 与数据集使用同一弹窗容器，防止应用缩放层遮住结果。 -->
-  <Modal :get-container="false" :open="open" title="SQL 模拟 · 本地虚构数据" width="56rem" :footer="null" :z-index="1400" @cancel="close">
+  <Modal v-if="open" :get-container="false" :open="open" title="SQL 模拟 · 本地虚构数据" width="56rem" :footer="null" :z-index="1400" @cancel="close">
     <p v-if="busy">正在本地执行…</p>
     <p v-else-if="error" role="alert" class="text-destructive">{{error}}</p>
     <template v-else>

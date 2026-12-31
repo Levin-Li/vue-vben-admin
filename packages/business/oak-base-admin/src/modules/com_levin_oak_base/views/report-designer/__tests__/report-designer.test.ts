@@ -1,3 +1,4 @@
+vi.mock('../../report-center/report-simulation-engine',()=>({simulate:vi.fn(async()=>[])}));
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, KeepAlive, nextTick, reactive, ref } from 'vue';
 import { message } from 'ant-design-vue';
@@ -489,6 +490,7 @@ describe('独立报表设计页面', () => {
     try {
       await flushPromises();
       const pending = (wrapper.vm as unknown as { save: () => Promise<void> }).save();
+      await flushPromises();
       wrapper.getComponent(stubs.ReportDesignEditor).vm.$emit('update:modelValue', { ...old.draft, title: '保存期间的新标题' });
       await nextTick(); finish(); await pending; await flushPromises();
       const design = wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue');

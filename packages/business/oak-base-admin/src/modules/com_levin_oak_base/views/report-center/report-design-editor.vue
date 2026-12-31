@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {reportSourceLabel} from './report-source-label';
 import { tenantReportSource } from '../../report-agent-boundary';
 import { extendedPlots,allowsReference,isExtendedPlot } from './report-plot-modes';
 import ReportMetricEditor from './report-metric-editor.vue';
@@ -10,6 +11,7 @@ import type { ReportDatabaseType, ReportExternalMetadata } from '../../api/repor
 import { computed, provide, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { IconifyIcon } from '@vben/runtime/icons';
 import { Alert, Button, Input, InputNumber, message, Modal, Popconfirm, Popover, Select, Switch, Tag, Tooltip } from 'ant-design-vue';
+import ReportDatabaseIcon from './report-database-icon.vue';
 import ReportQueryDataset from './report-query-dataset.vue';
 import { reportQueryValidationKey, reportQueryDatasetScopeKey, type QueryEditorValidation } from './report-query-validation';
 import ReportHavingEditor from './report-having-editor.vue';
@@ -317,6 +319,15 @@ async function createForSource(id?:string) {
   } finally { sourceCreationBusy.value=false; }
 }
 function createDataset(){creationOpen.value=false;if(creationMode.value==='NEW')newDataset(false);else emit('copy-shared-dataset');}
+// 同一来源目录供卡片和弹窗复用，避免为每个数据集请求一次。
+function databaseTypeFor(dataset:ReportDataset){
+  return isExternalReportDataSource(dataset.dataSourceId)
+    ? sourceChoices.value.find(source=>source.id===dataset.dataSourceId)?.databaseType
+    : props.catalog.systemDatabaseType;
+}
+watch(()=>[externalEnabled.value,props.externalContextKey,design.value.datasets.some(d=>isExternalReportDataSource(d.dataSourceId))],
+  ([enabled,,external])=>{if(enabled&&external&&!props.legacyDatasetEditor&&!sourceChoices.value.length)void loadSourceChoices()},
+  {immediate:true});
 function datasetSourceTitle(dataset:ReportDataset) {
   if (!isExternalReportDataSource(dataset.dataSourceId)) return '系统数据源';
   return sourceChoices.value.find(source=>source.id===dataset.dataSourceId)?.name || '外部数据源 · '+dataset.dataSourceId;
@@ -632,7 +643,7 @@ function datasetName(id: string) {
   const index = design.value.datasets.findIndex((item) => item.id === id);
   if (index < 0) return '未选择报表数据';
   const dataset = design.value.datasets[index];
-  const source = catalogFor(dataset).sources.find((item) => item.id === dataset?.root)?.title || dataset?.root || '未选择数据源';
+  const source = reportSourceLabel(catalogFor(dataset).sources.find((item) => item.id === dataset?.root)) || dataset?.root || '未选择数据源';
   return dataset?.title?.trim()
     ? `报表数据 ${index + 1} · ${dataset.title.trim()}（${source}）`
     : `报表数据 ${index + 1} · ${source}`;
@@ -839,16 +850,17 @@ function copyDataset(index: number) {
         <strong>{{ datasetOnly ? '数据集' : '报表数据集' }}</strong>
         <Popover v-if="!datasetOnly" :open="sourceMenuOpen&&sourceMenuTarget==='REPORT'" trigger="hover" placement="bottomLeft" @open-change="open=>{sourceMenuTarget='REPORT';showSourceMenu(open)}">
           <template #content><div class="grid gap-1 min-w-52" aria-label="选择数据源">
-            <Button v-if="sources.length" type="text" @click="createForSource()">系统数据源</Button>
-            <Button v-for="source in sourceChoices" :key="source.id" type="text" @click="createForSource(source.id)">{{ source.name }}</Button>
+            <Button v-if="sources.length" type="text" @click="createForSource()" class="inline-flex items-center justify-start gap-2"><ReportDatabaseIcon :type="catalog.systemDatabaseType"/><span>系统数据源</span></Button>
+            <Button v-for="source in sourceChoices" :key="source.id" type="text" @click="createForSource(source.id)" class="inline-flex items-center justify-start gap-2"><ReportDatabaseIcon :type="source.databaseType"/><span>{{ source.name }}</span></Button>
             <span v-if="sourceMenuLoading" class="text-muted-foreground">正在读取数据源…</span>
-            <Button v-if="allowSharedDatasets" type="text" @click="sourceMenuOpen=false;emit('copy-shared-dataset')">引用或复制公共数据集</Button>
+            <Button v-if="allowSharedDatasets" type="text" @click="sourceMenuOpen=false;emit('copy-shared-dataset')" class="inline-flex items-center justify-start gap-2"><IconifyIcon icon="lucide:copy" aria-hidden="true"/><span>引用或复制公共数据集</span></Button>
           </div></template>
           <Button class="dataset-add-button" :disabled="disabled || (sources.length === 0 && !externalEnabled)" aria-label="添加数据集" v-local-editor="datasetCycle" @click="startNewDataset()"><IconifyIcon icon="lucide:plus" aria-hidden="true" /></Button>
         </Popover>
         <Button v-if="datasetOverflow" class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollLeft" aria-label="向左滚动数据集" @click="scrollDatasets(-1)"><IconifyIcon icon="lucide:chevron-left" aria-hidden="true" /></Button>
         <div ref="datasetScroll" class="dataset-scroll" tabindex="0" aria-label="数据集列表" @scroll="updateDatasetScroll">
         <div v-for="(dataset, index) in design.datasets" :key="dataset.id" class="dataset-card" :title="`${dataset.title || `报表数据 ${index + 1}`}\n${dataset.remark || '暂无备注'}`">
+          <ReportDatabaseIcon :type="databaseTypeFor(dataset)"/>
           <div class="dataset-card-copy"><strong>{{ dataset.title || `报表数据 ${index + 1}` }}</strong><span>{{ dataset.sharedDatasetId ? `引用 · 版本 ${dataset.sharedDatasetVersion}` : (dataset.remark || '暂无备注') }}</span></div>
           <div class="dataset-card-actions">
             <Tooltip :title="disabled || dataset.sharedDatasetId ? '查看' : '编辑'"><Button size="small" type="text" :aria-label="`${disabled || dataset.sharedDatasetId ? '查看' : '编辑'}数据集 ${index + 1}`" @click="openDataset(index)"><IconifyIcon :icon="disabled || dataset.sharedDatasetId ? 'lucide:eye' : 'lucide:pencil'" aria-hidden="true" /></Button></Tooltip>
@@ -859,10 +871,18 @@ function copyDataset(index: number) {
         <Button v-if="datasetOverflow" class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollRight" aria-label="向右滚动数据集" @click="scrollDatasets(1)"><IconifyIcon icon="lucide:chevron-right" aria-hidden="true" /></Button>
         </div>
       </div>
-      <Modal v-for="(dataset, index) in design.datasets" :key="dataset.id" :open="editingDataset === dataset.id" :title="`${dataset.sharedDatasetId ? '查看' : '编辑'}数据集 · ${dataset.title || index + 1} · 目标数据源：${datasetSourceTitle(dataset)}`" :width="designModalWidth('62.5rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="finishDataset(true)" @cancel="finishDataset(false)">
-      <template #title><span>{{ dataset.sharedDatasetId ? '查看' : '编辑' }}数据集 · {{ dataset.title || index + 1 }}</span><Tag class="ml-3" color="blue">目标数据源：{{ datasetSourceTitle(dataset) }}</Tag></template>
+      <Modal v-for="(dataset, index) in design.datasets" :key="dataset.id" :open="editingDataset === dataset.id" :width="designModalWidth('62.5rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="finishDataset(true)" @cancel="finishDataset(false)">
+      <template #title>
+        <div class="dataset-title-line">
+          <span>{{ dataset.sharedDatasetId ? '查看' : '编辑' }}数据集 · {{ dataset.title || index + 1 }}</span>
+          <span class="dataset-source-badge">
+            <ReportDatabaseIcon :type="databaseTypeFor(dataset)"/>
+            目标数据源：{{ datasetSourceTitle(dataset) }}
+          </span>
+        </div>
+      </template>
       <template #footer>
-        <span v-if="allowSavedDataPreview && !disabled" class="mr-3"><Button v-for="size in ([5,10] as const)" :key="size" size="small" :type="previewSize===size?'primary':'default'" @click="previewSize=size">{{ size }}条</Button></span>
+        <span v-if="allowSavedDataPreview && !disabled" class="mr-3">预览行数 <Button v-for="size in ([5,10] as const)" :key="size" size="small" :type="previewSize===size?'primary':'default'" @click="previewSize=size">{{ size }}条</Button></span>
         <Button @click="finishDataset(false)">取消</Button>
         <Button v-if="allowSavedDataPreview && !disabled" :disabled="externalPending>0" @click="savePreviewDataset(dataset.id)">保存草稿并预览</Button>
         <Button type="primary" @click="finishDataset(true)">完成</Button>
@@ -1292,10 +1312,10 @@ function copyDataset(index: number) {
         <label>报表数据集<Select v-bind="selectViewport.select" v-model:value="associatedDataset" show-search :filter-option="filterCatalogOption" :disabled="disabled" placeholder="选择本报表数据集" aria-label="关联报表数据集" :options="design.datasets.map(item => ({value:item.id,label:datasetName(item.id)}))" /></label>
         <Popover :open="sourceMenuOpen&&sourceMenuTarget==='ASSOCIATION'" trigger="hover" placement="bottomLeft" @open-change="open=>{sourceMenuTarget='ASSOCIATION';showSourceMenu(open)}">
           <template #content><div class="grid gap-1 min-w-52" aria-label="选择新数据集来源">
-            <Button v-if="sources.length" type="text" @click="associationCreating=true;createForSource()">系统数据源</Button>
-            <Button v-for="source in sourceChoices" :key="source.id" type="text" @click="associationCreating=true;createForSource(source.id)">{{source.name}}</Button>
+            <Button v-if="sources.length" type="text" @click="associationCreating=true;createForSource()" class="inline-flex items-center justify-start gap-2"><ReportDatabaseIcon :type="catalog.systemDatabaseType"/><span>系统数据源</span></Button>
+            <Button v-for="source in sourceChoices" :key="source.id" type="text" @click="associationCreating=true;createForSource(source.id)" class="inline-flex items-center justify-start gap-2"><ReportDatabaseIcon :type="source.databaseType"/><span>{{source.name}}</span></Button>
             <span v-if="sourceMenuLoading" class="text-muted-foreground">正在读取数据源…</span>
-            <Button v-if="allowSharedDatasets" type="text" @click="associationCreating=true;sourceMenuOpen=false;emit('copy-shared-dataset')">引用或复制公共数据集</Button>
+            <Button v-if="allowSharedDatasets" type="text" @click="associationCreating=true;sourceMenuOpen=false;emit('copy-shared-dataset')" class="inline-flex items-center justify-start gap-2"><IconifyIcon icon="lucide:copy" aria-hidden="true"/><span>引用或复制公共数据集</span></Button>
           </div></template>
           <Button :disabled="disabled" @click="createAssociationDataset">＋ 创建新数据集</Button>
         </Popover>
@@ -1441,7 +1461,7 @@ function copyDataset(index: number) {
           <div class="legacy-canvas-content" :style="{ width: `${Math.max(800, ...visibleCharts.map((item) => item.position.x + item.position.width))}px`, height: `${Math.max(384, ...visibleCharts.map((item) => item.position.y + item.position.height))}px` }">
             <div v-for="component in visibleCharts" :key="component.id" class="legacy-canvas-chart" :style="{ left: `${component.position.x}px`, top: `${component.position.y}px`, width: `${component.position.width}px`, height: `${component.position.height}px` }">
               <ReportDesignPreviewCard :spacing-defaults="design.styleDefaults?.chart" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" />
-              <div class="legacy-chart-actions"><Tooltip title="图表样式设置：调整当前图表的宽度、边距、颜色、字号和展示样式"><Button size="small" :disabled="disabled" @click="openChartStyle(component.id)">设置图表样式</Button></Tooltip><Button v-if="component.type !== 'DECORATION'" size="small" :disabled="disabled" @click="openChartAssociation(component.id)">关联数据集</Button></div>
+              <div class="legacy-chart-actions"><Tooltip title="设置图表样式"><Button size="small" aria-label="设置图表样式" :disabled="disabled" @click="openChartStyle(component.id)"><IconifyIcon icon="lucide:paintbrush" aria-hidden="true"/></Button></Tooltip><Tooltip v-if="component.type !== 'DECORATION'" title="关联数据集"><Button aria-label="关联数据集" size="small" :disabled="disabled" @click="openChartAssociation(component.id)"><IconifyIcon icon="lucide:database" aria-hidden="true"/></Button></Tooltip></div>
             </div>
           </div>
         </div>
@@ -1500,6 +1520,10 @@ function copyDataset(index: number) {
 </template>
 
 <style scoped>
+/* 数据源独立靠右，预留关闭按钮宽度。 */
+.dataset-title-line{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;padding-inline-end:2rem;overflow-wrap:anywhere}
+.dataset-source-badge{margin-inline-start:auto;display:inline-flex;align-items:center;gap:.375rem;background:hsl(var(--primary)/.1);color:hsl(var(--primary));border:1px solid hsl(var(--primary)/.25);border-radius:.4rem;font-size:.875rem;padding:.25rem .625rem}
+
 .report-design-workspace { display: grid; gap: 1rem; align-items: start; }
 .report-design-controls, .report-design-preview { min-width: 0; }
 .report-background-upload { position: relative; display: inline-grid; place-items: center; width: 2rem; height: 2rem; border: 1px dashed #aebbd0; border-radius: 0.375rem; color: #6258eb; cursor: pointer; }
@@ -1531,8 +1555,9 @@ function copyDataset(index: number) {
 .legacy-canvas { overflow: auto; max-height: 43.75rem; border: 1px dashed #d5ddef; }
 .legacy-canvas-content { position: relative; }
 .legacy-canvas-chart { position: absolute; overflow: hidden; }
-.legacy-chart-actions { position: absolute; top: 0.5rem; right: 0.5rem; display: flex; opacity: 0; }
-.legacy-canvas-chart:hover .legacy-chart-actions, .legacy-canvas-chart:focus-within .legacy-chart-actions { opacity: 1; }
+/* 移出后短暂停留，重新悬停立即取消隐藏。 */
+.legacy-chart-actions { transition: opacity 0s .7s; position: absolute; top: 0.5rem; right: 0.5rem; display: flex; opacity: 0; }
+.legacy-canvas-chart:hover .legacy-chart-actions, .legacy-canvas-chart:focus-within .legacy-chart-actions { transition-delay: 0s; opacity: 1; }
 @media (hover: none) { .legacy-chart-actions { opacity: 1; } }
 .design-help { display: inline-grid; place-items: center; width: 1.125rem; height: 1.125rem; border: 1px solid #aebbd0; border-radius: 50%; color: #70819a; font-size: 0.75rem; }
 .report-design-controls > section { box-shadow: 0 1px 0.1875rem rgb(15 23 42 / 4%); }

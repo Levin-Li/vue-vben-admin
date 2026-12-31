@@ -14,7 +14,7 @@ export interface SharedDatasetDraft {
 export interface SharedDatasetAction {
   id: string; expectedLock: number; expectedDefinitionVersion: number; remark?: string; tenantId?: null | string;
 }
-export type SharedDatasetSummary = Omit<SharedDatasetDraft, 'definition' | 'supportEvents'> & { enable?: boolean; editable?: boolean };
+export type SharedDatasetSummary = Omit<SharedDatasetDraft, 'definition' | 'supportEvents'> & { databaseType?:string|null; enable?: boolean; editable?: boolean };
 export interface SharedDatasetPage { items: SharedDatasetSummary[]; totals: number; pageIndex: number; pageSize: number }
 
 @Service({ basePath: '/ReportDataset', controllerClass: 'com.levin.oak.base.controller.BizReportSharedDatasetController', title: '共享报表数据集', type: '平台数据-报表数据集' })

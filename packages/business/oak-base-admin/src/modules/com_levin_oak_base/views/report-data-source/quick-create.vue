@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
+import DatabaseTypeField from './database-type-field.vue';
 import DynamicCrudPage from '@levin/admin-framework/framework-commons/shared/dynamic-crud-page.vue';
 import type { ReportDatabaseType } from '../../api/report-data-source-service';
 import { dataSourceCrudConfig } from './crud-config';
@@ -44,5 +45,8 @@ watch(() => page.value?.isFormOpen(), (open, previous) => {
 
 <template>
   <!-- 公共 CRUD 的表单通过 Teleport 显示；列表仅为宿主，不请求实际管理列表。 -->
-  <div v-if="open" :key="session" style="display: none"><DynamicCrudPage ref="page" :config="config" /></div>
+  <div v-if="open" :key="session" style="display: none"><DynamicCrudPage ref="page" :config="config"><template #form-field-databaseType="{field,formState,disabled}">
+      <DatabaseTypeField :field="field" :form-state="formState" :disabled="disabled"/>
+    </template>
+  </DynamicCrudPage></div>
 </template>

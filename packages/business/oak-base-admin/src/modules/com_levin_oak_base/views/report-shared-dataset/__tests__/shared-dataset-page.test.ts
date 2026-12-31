@@ -1,3 +1,4 @@
+vi.mock('../../report-center/report-save-simulation',()=>({checkBeforeSave:vi.fn(async()=>true)}));
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, KeepAlive, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -268,12 +269,12 @@ describe('共享数据集管理页面', () => {
     await vm.openDesign({ id: 'd1' }); await flushPromises();
     let finish!: () => void;
     api.save.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
-    const pending = vm.saveDraft(); setCurrentGlobalOrgId('new-org'); finish(); await pending; await flushPromises();
+    const pending = vm.saveDraft(); await flushPromises(); setCurrentGlobalOrgId('new-org'); finish(); await pending; await flushPromises();
     expect(api.draft).toHaveBeenCalledTimes(1); expect(vm.selected).toBeUndefined(); expect(success).not.toHaveBeenCalled();
     await vm.openDesign({ id: 'd1' }); await flushPromises();
     let reject!: (reason: Error) => void;
     api.save.mockReturnValueOnce(new Promise<void>((_resolve, fail) => { reject = fail; }));
-    const failing = vm.saveDraft(); setCurrentGlobalOrgId('newer-org'); reject(new Error('late')); await failing; await flushPromises();
+    const failing = vm.saveDraft(); await flushPromises(); setCurrentGlobalOrgId('newer-org'); reject(new Error('late')); await failing; await flushPromises();
     expect(errors).not.toHaveBeenCalled(); wrapper.unmount(); errors.mockRestore(); success.mockRestore();
   });
   it('关闭编辑或选择其他草稿后不应用迟到的保存结果', async () => {
@@ -287,11 +288,11 @@ describe('共享数据集管理页面', () => {
       saveDraft: () => Promise<void>; closeEditor: () => void; selected: { id: string } };
     await vm.openDesign({ id: 'd1' }); await flushPromises();
     let finish!: () => void; api.save.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
-    const closed = vm.saveDraft(); vm.closeEditor(); finish(); await closed;
+    const closed = vm.saveDraft(); await flushPromises(); vm.closeEditor(); finish(); await closed;
     expect(api.draft).toHaveBeenCalledTimes(1); expect(success).not.toHaveBeenCalled();
     await vm.openDesign({ id: 'd1' }); await flushPromises();
     api.save.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
-    const switched = vm.saveDraft(); await vm.detail({ id: 'd2' }); finish(); await switched;
+    const switched = vm.saveDraft(); await flushPromises(); await vm.detail({ id: 'd2' }); finish(); await switched;
     expect(vm.selected.id).toBe('d2'); expect(success).not.toHaveBeenCalled();
     wrapper.unmount(); success.mockRestore();
   });

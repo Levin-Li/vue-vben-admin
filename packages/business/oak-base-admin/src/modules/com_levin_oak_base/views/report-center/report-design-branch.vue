@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {reportSourceLabel} from './report-source-label';
 import ReportDesignLength from './report-design-length.vue';
 import { toDesignRem } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { layoutPadding } from '../report-center/report-spacing';
@@ -62,7 +63,7 @@ const datasetLabel = computed(() => {
   const index = props.datasets.findIndex((item) => item.id === chart.value?.dataset);
   if (index < 0) return '未选择报表数据';
   const dataset = props.datasets[index]!;
-  const source = chartCatalog.value.sources.find((item) => item.id === dataset.root)?.title || dataset.root;
+  const source = reportSourceLabel(chartCatalog.value.sources.find((item) => item.id === dataset.root)) || dataset.root;
   return dataset.title?.trim() ? `报表数据 ${index + 1} · ${dataset.title.trim()}（${source}）` : `报表数据 ${index + 1} · ${source}`;
 });
 const {bindContainer,rule}=useColumnRule(()=>props.node);
@@ -72,13 +73,13 @@ const {bindContainer,rule}=useColumnRule(()=>props.node);
     <ReportDesignPreviewCard v-if="chart" :component="chart" :dataset="chartDataset" :local-parameters="parameters.filter((item) => item.owner === chart!.id)" :catalog="chartCatalog" :spacing-defaults="chartDefaults" />
     <span class="design-dataset-label" :title="datasetLabel">{{ datasetLabel }}</span>
     <div class="design-chart-actions">
-      <Tooltip title="图表样式设置：调整当前图表的宽度、边距、颜色、字号和展示样式">
-        <Button size="small" :disabled="disabled" :aria-label="`设置${chart?.title || '图表'}样式`" @click="emit('editStyle', node.componentId)">设置图表样式</Button>
+      <Tooltip title="设置图表样式">
+        <Button size="small" :disabled="disabled" :aria-label="`设置${chart?.title || '图表'}样式`" @click="emit('editStyle', node.componentId)"><IconifyIcon icon="lucide:paintbrush" aria-hidden="true"/></Button>
       </Tooltip>
-      <Tooltip v-if="chart?.type !== 'DECORATION'" title="关联数据集：选择当前图表引用的报表数据集">
-        <Button size="small" :disabled="disabled" :aria-label="`关联${chart?.title || '图表'}的数据集`" @click="emit('editDataset', node.componentId)">关联数据集</Button>
+      <Tooltip v-if="chart?.type !== 'DECORATION'" title="关联数据集">
+        <Button size="small" :disabled="disabled" :aria-label="`关联${chart?.title || '图表'}的数据集`" @click="emit('editDataset', node.componentId)"><IconifyIcon icon="lucide:database" aria-hidden="true"/></Button>
       </Tooltip>
-      <Popconfirm title="删除这张图表？报表数据会保留。" @confirm="emit('remove', node)"><Button danger size="small" :disabled="disabled" :aria-label="`删除${chart?.title || '图表'}`">删除</Button></Popconfirm>
+      <Popconfirm title="删除这张图表？报表数据会保留。" @confirm="emit('remove', node)"><Tooltip title="删除图表"><Button danger size="small" :disabled="disabled" :aria-label="`删除${chart?.title || '图表'}`"><IconifyIcon icon="lucide:trash-2" aria-hidden="true"/></Button></Tooltip></Popconfirm>
     </div>
   </div>
   <div v-else class="design-group" :class="[node.type === 'HORIZONTAL' ? 'is-horizontal' : 'is-vertical', { 'is-root': root }]" :style="{ ...reportBackground(node.background), ...cellStyle(node,parent), borderRadius: toDesignRem(node.radius ?? layoutDefaults?.radius ?? 9) }" :data-layout-group="node.id">
@@ -106,6 +107,7 @@ const {bindContainer,rule}=useColumnRule(()=>props.node);
 .design-group { min-width: 0; padding: 0.5rem; border: 1px dashed #d5ddef; border-radius: 0.5625rem; background: rgb(249 250 255 / 70%); }
 .design-group-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; color: #77849a; font-size: 0.75rem; }
 .design-group-toolbar > div { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.layout-direction {display:inline-flex;align-items:center;gap:.75rem;flex-wrap:wrap}
 .layout-direction :deep(.ant-radio-group-solid .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled)) { color: hsl(var(--primary-foreground, 0 0% 100%)); border-color: hsl(var(--primary, 245 82% 67%)); background: hsl(var(--primary, 245 82% 67%)); }
 .layout-style-settings { display: grid; grid-template-columns: repeat(2, minmax(7.5rem, auto)); gap: 0.5rem; margin-bottom: 0.625rem; }
 .layout-style-settings label { display: flex; align-items: center; gap: 0.375rem; }
@@ -118,9 +120,10 @@ const {bindContainer,rule}=useColumnRule(()=>props.node);
 .design-group-children.is-vertical { flex-direction: column; }
 .design-chart { position: relative; min-width: 0; }
 .design-chart :deep(.design-preview-card) { min-height: 11.25rem; }
-.design-chart-actions { position: absolute; top: 0.625rem; right: 0.625rem; display: flex; gap: 0.25rem; opacity: 0; }
+/* 移出后短暂停留，重新悬停立即取消隐藏。 */
+.design-chart-actions { transition: opacity 0s .7s; position: absolute; top: 0.625rem; right: 0.625rem; display: flex; gap: 0.25rem; opacity: 0; }
 .design-dataset-label { position: absolute; left: 0.75rem; bottom: 0.3125rem; max-width: calc(100% - 1.5rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8190a5; font-size: 0.6875rem; opacity: 0; pointer-events: none; }
-.design-chart:hover .design-chart-actions, .design-chart:focus-within .design-chart-actions { opacity: 1; }
+.design-chart:hover .design-chart-actions, .design-chart:focus-within .design-chart-actions { transition-delay: 0s; opacity: 1; }
 .design-chart:hover .design-dataset-label, .design-chart:focus-within .design-dataset-label { opacity: 1; }
 .design-empty { padding: 1.5rem; color: #8d9aac; font-size: 0.8125rem; }
 @media (hover: none) { .design-chart-actions { opacity: 1; } }

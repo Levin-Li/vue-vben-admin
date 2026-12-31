@@ -70,6 +70,7 @@ export interface SelectedTenantOperations {
 }
 
 export interface ReportSourceCatalog {
+  systemDatabaseType?:string|null;
   conditionSources?: ReportSource[];
   scopeConditionPermissions?: { canDisableTenant: boolean; canDisableOrganization: boolean; canDisablePersonal?: boolean; canDisableConfidential?: boolean };
   filterVariables?: Array<{ id:string; title:string; description:string; type:ReportFieldType; operator:ReportDatasetFilter['operator']; groupable:boolean }>;

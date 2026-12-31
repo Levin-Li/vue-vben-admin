@@ -1,11 +1,12 @@
 import type {ReportSource} from '../../api/report-definition-management-service';
-import {oakBusinessGroup} from '../../business-groups';
-/** 展示名称包含模块与分类，真正引用仍使用服务端稳定来源标识。 */
+// 所属模块由后端提供，菜单分组不参与业务对象命名。
 export function reportSourceLabel(source:ReportSource|undefined):string{
   if(!source)return '';
-  const group=source.modelKey?'领域模型':source.entityName?oakBusinessGroup(source.entityName):undefined;
-  const module=source.moduleId==='com.levin.oak.base'?'基础模块':source.moduleName||source.moduleId;
-  return [...new Set([businessName(source.title,source.description),module,group&&!['其他','未分组'].includes(group)?group:undefined].filter((value):value is string=>!!value))].join(' / ');
+  const module=source.moduleName||source.moduleId;
+  const label=module==='com.levin.oak.base'?'基础模块':module;
+  const title=businessName(source.title,source.description);
+  const suffix=source.modelKey&&!/[（(]动态模型[）)]$/.test(title)?'（动态模型）':'';
+  return [label,title+suffix].filter(Boolean).join(' / ');
 }
 
 /** 别名只取业务对象名称，模块与包名仍在展示标签中保留。 */

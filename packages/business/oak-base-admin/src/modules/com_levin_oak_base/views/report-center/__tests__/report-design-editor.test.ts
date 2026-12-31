@@ -56,7 +56,7 @@ describe('报表可视化设计器', () => {
     const provider={list:vi.fn().mockResolvedValue([{id:'external',name:'测试外部库',databaseType:'PostgreSQL'}]),metadata:vi.fn().mockResolvedValue(metadata)};
     const wrapper=mount(ReportDesignEditor,{props:{modelValue:design,catalog,allowExternalDataSources:true,externalContextKey:'actor',externalDatabaseTypes:['PostgreSQL'],externalSourceProvider:provider},global:{stubs:{...stubs,
       APopover:{template:'<div><slot/><slot name="content"/></div>'},
-      AModal:{props:['open','title'],emits:['cancel'],template:'<section v-if="open"><h2>{{title}}</h2><slot/><slot name="footer"/></section>'}}}});
+      AModal:{props:['open','title'],emits:['cancel'],template:'<section v-if="open"><h2><slot name="title">{{title}}</slot></h2><slot/><slot name="footer"/></section>'}}}});
     try{
       await wrapper.get('[aria-label="添加数据集"]').trigger('click');await flushPromises();
       expect(provider.list).toHaveBeenCalledOnce();
@@ -733,7 +733,7 @@ describe('报表可视化设计器', () => {
       editor.beginAddChart(); await flushPromises(); editor.closeChart(true); await flushPromises();
       expect(design.components).toHaveLength(1); expect(design.datasets).toHaveLength(0);
       expect(design.components[0]?.dataset).toBe('');
-      expect(wrapper.findAll('button').some(button=>button.text()==='关联数据集')).toBe(true);
+      expect(wrapper.findAll('button').some(button=>button.attributes('aria-label')?.startsWith('关联'))).toBe(true);
     } finally { wrapper.unmount(); }
   });
 

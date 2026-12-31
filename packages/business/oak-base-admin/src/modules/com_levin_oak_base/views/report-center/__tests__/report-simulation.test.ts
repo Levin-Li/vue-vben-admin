@@ -8,7 +8,8 @@ it('只模拟引用列并用参数执行关联、筛选和汇总后过滤',async
   const db=new PGlite();
   try{
     const sources=['users','orgs'].map(id=>({id,title:id,moduleName:'基础模块',description:'业务对象',fields:[{id:'name',title:'名称',type:'STRING' as const},{id:'unused',title:'其他列',type:'INTEGER' as const}]}));
-    expect(reportSourceLabel(sources[0])).toContain('业务对象 / 基础模块');
+    expect(reportSourceLabel(sources[0])).toBe('基础模块 / 业务对象');
+    expect(reportSourceLabel({...sources[0]!,modelKey:'demo'})).toBe('基础模块 / 业务对象（动态模型）');
     expect(externalLabel({name:'orders',description:'销售订单'})).toBe('销售订单（orders）');
     const plan=simulationPlan({id:'ds',root:'users',fields:[{name:'name',fieldId:'total',source:'users',aggregation:'COUNT'}],filters:[],relations:['related'],whereExpression:{op:'CONTAINS',args:[{op:'FIELD',name:'users:name'},{op:'TEXT',value:'示例'}]},havingExpression:{op:'GE',args:[{op:'FIELD',name:'total'},{op:'NUMBER',value:'1'}]}},{sources,relations:[{id:'related',leftSource:'users',leftField:'name',rightSource:'orgs',rightField:'name',multipliesLeft:false}]},[]);
     expect(plan.sql).not.toMatch(/unused|users|orgs|c1/);

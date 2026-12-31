@@ -9,6 +9,8 @@ import { watchReportAccessContext } from '../../report-access-context';
 import { usePermission } from '@levin/admin-framework/framework-commons/permission';
 import { providePageUserOrgSummaryCache } from '@levin/admin-framework/framework-commons/shared/page-user-org-summary';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
+import ReportDatabaseIcon from '../report-center/report-database-icon.vue';
+import DatabaseTypeField from './database-type-field.vue';
 import DynamicCrudPage from '@levin/admin-framework/framework-commons/shared/dynamic-crud-page.vue';
 import { reportDataSourceService as service } from '../../api/report-data-source-service';
 import { filterCatalogOption } from '../report-center/report-projection';
@@ -279,7 +281,14 @@ const config = computed(() => {
 
 <template>
   <Alert v-if="reportTenantView" type="info" show-icon message="当前站点租户视角暂不支持数据源管理，请关闭本页面后切回平台公共视角。" />
-  <DynamicCrudPage v-else :key="crudRevision" ref="crud" :config="config" />
+  <DynamicCrudPage v-else :key="crudRevision" ref="crud" :config="config">
+    <template #table-cell-databaseType="cell">
+      <span class="inline-flex items-center gap-2"><ReportDatabaseIcon :type="(cell as any).value"/>{{(cell as any).value||'—'}}</span>
+    </template>
+  <template #form-field-databaseType="{field,formState,disabled}">
+      <DatabaseTypeField :field="field" :form-state="formState" :disabled="disabled"/>
+    </template>
+  </DynamicCrudPage>
   <Modal v-if="model" open title="查看库表" :footer="null" :width="designModalWidth('47.5rem')" @cancel="clearModel">
     <input v-model="keyword" type="search" class="bg-background mb-3 w-full rounded border px-3 py-2"
       aria-label="搜索表和字段" placeholder="搜索表名、字段名、说明或拼音" />

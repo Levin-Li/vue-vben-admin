@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import {checkBeforeSave} from '../report-center/report-save-simulation';
+import ReportDatabaseIcon from '../report-center/report-database-icon.vue';
+import {IconifyIcon} from '@vben/runtime/icons';
 import type { ReportDataset, ReportManagementInfo, ReportPageDesign, ReportSourceCatalog, ReportVersion } from '../../api/report-definition-management-service';
 import type { ReportRuntimePage, ReportRuntimeQuery } from '../report-view/report-runtime';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from '../report-center/report-source-kind';
@@ -371,6 +374,15 @@ async function save() {
   saveRejected.value = false;
   let written = false;
   try {
+    // 等待本地试算和用户选择时，草稿或租约发生变化就放弃旧请求。
+    const valid=()=>serial===generation&&!inactive&&held===lease&&!readonly.value&&!blocked.value
+      && JSON.stringify(design.value)===snapshot;
+    const proposed:ReportPageDesign=JSON.parse(snapshot);
+    if (proposed.datasets?.length && snapshot!==savedSnapshot.value) {
+      const accepted=await checkBeforeSave(proposed,savedSnapshot.value?JSON.parse(savedSnapshot.value):undefined,
+        item=>designEditor.value?.catalogFor?.(item)??catalog.value,valid);
+      if(!accepted||!valid())return;
+    }
     await service.saveDraft({ reportId: draft.reportId, leaseId: held.id, expectedLock: draft.optimisticLock,
       expectedDefinitionVersion: draft.definitionVersion, name: draft.name, menuId: draft.menuId || null,
       design: JSON.parse(snapshot) as ReportPageDesign, ...(held.tenantId ? { tenantId: held.tenantId } : {}) });
@@ -548,7 +560,7 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
   <Page>
     <div class="report-designer-shell">
       <div class="report-designer-toolbar">
-        <Button @click="router.push('/clob/V1/ReportDefinition')">返回报表管理</Button>
+        <Button @click="router.push('/clob/V1/ReportDefinition')"><template #icon><IconifyIcon icon="lucide:arrow-left" aria-hidden="true"/></template>返回报表管理</Button>
         <strong v-if="current">{{ current.name }}</strong>
         <Alert v-if="error" class="report-designer-notice" type="error" show-icon :message="error" />
         <Alert v-if="current && readonly && !blocked" class="report-designer-notice" type="warning" show-icon :message="readonlyNotice" />
@@ -591,7 +603,7 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
       <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" :simulation-owner="String(user.userInfo?.id||'')" simulation-source="已保存草稿 · 真实数据" :target-tenant-id="previewVersion?.tenantId" :page="previewPage" :query="queryPreview" :reader="previewReader" :context-key="context" /></Spin>
     </Modal>
     <Modal width="32.5rem" :open="sharedOpen" title="选择数据集" :footer="null" @cancel="sharedOpen = false">
-      <div v-for="item in sharedList" :key="item.id" class="flex items-center justify-between py-2"><span>{{ item.name }}</span><span class="flex gap-2"><Button :disabled="externalMetadataLoading" @click="copyShared(item.id, true)">引用数据集</Button><Button :disabled="externalMetadataLoading" @click="copyShared(item.id)">复制为本报表数据集</Button></span></div>
+      <div v-for="item in sharedList" :key="item.id" class="flex items-center justify-between py-2"><span class="inline-flex items-center gap-2"><ReportDatabaseIcon :type="item.databaseType"/>{{ item.name }}</span><span class="flex gap-2"><Button :disabled="externalMetadataLoading" @click="copyShared(item.id, true)">引用数据集</Button><Button :disabled="externalMetadataLoading" @click="copyShared(item.id)">复制为本报表数据集</Button></span></div>
       <p v-if="!sharedList.length">暂无可用的已发布数据集</p>
       <div v-if="sharedTotal > 20" class="flex items-center justify-end gap-2 pt-3"><Button :disabled="sharedPage <= 1" @click="openShared(sharedPage - 1)">上一页</Button><span>{{ sharedPage }} / {{ Math.ceil(sharedTotal / 20) }}</span><Button :disabled="sharedPage * 20 >= sharedTotal" @click="openShared(sharedPage + 1)">下一页</Button></div>
     </Modal>

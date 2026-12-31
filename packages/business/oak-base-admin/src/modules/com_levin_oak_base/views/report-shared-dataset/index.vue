@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {checkBeforeSave} from '../report-center/report-save-simulation';
 import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { isPlatformUser } from '@levin/admin-framework/framework-commons/shared/user-identity';
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref, watch } from 'vue';
@@ -22,6 +23,7 @@ import { cloneReportDatasetDefinition, renewSharedDatasetFields, sharedDatasetPa
 import { reportDataSourceService } from '../../api/report-data-source-service';
 import type { ReportExternalSourceProvider } from '../report-center/report-external-provider';
 import { moduleFetchEnumOptions, buildEnumOptionsLoader, tenantOptionsLoader } from '../api-module';
+import ReportDatabaseIcon from '../report-center/report-database-icon.vue';
 import DynamicCrudPage from '@levin/admin-framework/framework-commons/shared/dynamic-crud-page.vue';
 import type { CrudPageConfig } from '@levin/admin-framework/framework-commons/shared/types';
 import { fixedCrudDataAttrTargets } from '../../api/standard-crud-data-attr-targets';
@@ -60,7 +62,8 @@ const deleting = ref(false);
 const editName = ref('');
 const editDesign = ref<ReportPageDesign>();
 const editCatalog = ref<ReportSourceCatalog>({ sources: [], conditionSources: [], relations: [] });
-const editor = ref<{ openDataset: (index: number) => void; isDatasetEditing: () => boolean }>();
+const checkingSave=ref(false);
+const editor = ref<{ catalogFor?: (dataset:ReportPageDesign['datasets'][number])=>ReportSourceCatalog; openDataset: (index: number) => void; isDatasetEditing: () => boolean }>();
 let generation = 0;
 let editRequest = 0;
 let historyRequest = 0;
@@ -304,6 +307,7 @@ async function editDraft(draft: SharedDatasetDraft) {
   } catch { if (serial === generation && request === editRequest && revision === selectionRevision) message.error('无法打开数据集编辑器'); }
 }
 async function saveDraft() {
+  if(checkingSave.value)return;
   if (externalMetadataLoading.value) return;
   if (reportTenantView.value && !selected.value?.supportEvents?.includes('编辑')) return;
   if (!hasSharedOperationPermission()) return;
@@ -322,12 +326,18 @@ async function saveDraft() {
   renewSharedDatasetFields(draft.definition??undefined,definition);
   if (editDesign.value) ensureFieldIds(editDesign.value, definition);
   try {
+    // 公共数据集独立检查，引用方不重复试算。
+    const snapshot=JSON.stringify(editDesign.value);
+    const valid=()=>current()&&editing.value&&editName.value.trim()===name&&JSON.stringify(editDesign.value)===snapshot;
+    checkingSave.value=true;
+    if(!await checkBeforeSave(JSON.parse(snapshot),undefined,
+      item=>editor.value?.catalogFor?.(item)??editCatalog.value,valid)||!valid())return;
     await service.save({ id: draft.id, expectedLock: draft.optimisticLock, expectedDefinitionVersion: draft.definitionVersion, name, definition, tenantId: draft.tenantId });
     if (!current()) return;
     const latest = await service.draft(draft.id, draft.tenantId); if (!current()) return;
     selected.value = latest; revision = selectionRevision;
     editing.value = false; await load(); if (current()) message.success('草稿已保存');
-  } catch { if (current()) message.error('保存失败，请检查配置并刷新后重试'); }
+  } catch { if (current()) message.error('保存失败，请检查配置并刷新后重试'); } finally {checkingSave.value=false}
 }
 async function run(action: 'submit' | 'approve' | 'reject' | 'offline' | 'online', draft: SharedDatasetDraft) {
   const event = { submit: '提交审核', approve: '审核通过', reject: '审核拒绝', offline: '下线', online: '发布' }[action];
@@ -476,7 +486,11 @@ watchReportAccessContext(() => {
 <template>
   <div>
   <section>
-    <DynamicCrudPage :key="crudRevision" ref="crud" :config="crudConfig" />
+    <DynamicCrudPage :key="crudRevision" ref="crud" :config="crudConfig">
+      <template #table-cell-name="cell">
+        <span class="inline-flex items-center gap-2"><ReportDatabaseIcon :type="(cell as any).record.databaseType"/>{{(cell as any).value}}</span>
+      </template>
+    </DynamicCrudPage>
     <Modal width="32.5rem" :open="!!selected && !historyOpen && !editing" title="数据集流程" :footer="null" @cancel="selected = undefined">
       <template v-if="selected"><p>名称：{{ selected.name }}</p><p>审核状态：{{ statusLabel(selected.draftReviewStatus) }}</p><p>发布版本：{{ selected.publishedVersion ?? '暂无' }}</p>
         <div v-if="reportTenantView" aria-label="数据集配置摘要">

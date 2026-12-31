@@ -527,7 +527,7 @@ export function buildMenuRoutes(
         menu && baseMapping && menuPath && menuPath !== normalizePath(baseMapping.path) && menuPath !== baseMapping.previousPath
         && (menu.displaySettings !== undefined && menu.displaySettings !== null),
       );
-      if (menu && derived) {
+      if (menu && derived && route.meta) {
         route.meta = {
           ...route.meta,
           displayBaseSettingCode: baseMapping?.path,

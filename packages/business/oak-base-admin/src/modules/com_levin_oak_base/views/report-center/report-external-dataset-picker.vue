@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReportDatabaseIcon from './report-database-icon.vue';
 import {externalLabel} from './report-source-label';
 import { externalDesignType } from './report-source-kind';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
@@ -152,7 +153,9 @@ watch([() => props.open, () => props.currentSourceId, () => props.currentRoot, (
         <span>数据源</span>
         <Select v-bind="selectViewport.select" :value="selected" :loading="loading" class="min-w-0 flex-1" aria-label="外部数据源"
           show-search :filter-option="matchLabel" :options="sourceOptions" placeholder="搜索并选择数据源"
-          @change="(value) => selectSource(String(value))" />
+          @change="(value) => selectSource(String(value))">
+          <template #option="{value,label}"><span class="inline-flex items-center gap-2"><ReportDatabaseIcon :type="sources.find(s=>s.id===value)?.databaseType"/>{{label}}</span></template>
+        </Select>
         <Button v-if="allowCreate" @click="openCreate">新增数据源</Button>
       </div>
       <div class="flex items-center gap-2">
