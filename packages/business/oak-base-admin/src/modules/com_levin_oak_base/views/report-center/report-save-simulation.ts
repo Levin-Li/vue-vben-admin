@@ -15,7 +15,7 @@ export async function checkBeforeSave(design:ReportPageDesign,previous:ReportPag
     try{
       const catalog=catalogFor(dataset);
       const variables=[...(catalog.filterVariables??[]).map(v=>({...v,type:['AUTHORIZED_ORG_IDS','AUTHORIZED_USER_IDS'].includes(v.id)?'LIST:'+v.type:v.type})),
-        ...(design.parameters??[]).filter(v=>!v.owner).map(v=>({id:v.key,title:v.title||v.key,type:v.type,page:true}))];
+        ...(design.parameters??[]).filter(v=>!v.owner||design.components.some(c=>c.id===v.owner&&c.dataset===dataset.id)).map(v=>({id:v.key,title:v.title||v.key,type:v.type,page:true}))];
       await simulate(simulationPlan(dataset,catalog,variables));
     }catch(error){
       failures.push((dataset.title||dataset.id)+' · '+(error as Error).message);

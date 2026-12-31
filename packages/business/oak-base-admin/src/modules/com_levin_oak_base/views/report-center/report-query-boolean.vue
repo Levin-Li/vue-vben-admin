@@ -48,7 +48,7 @@ function cancel(){editing.value=undefined;rollback?.();rollback=undefined;target
 function save(){try{if(editing.value){const info=queryExpressionInfo(editing.value,props.fields,props.variables);if(info.type!=='BOOLEAN')throw new Error('请检查比较条件');if(choices.value?.length&&editing.value.args?.[1]?.op==='TEXT'&&!choices.value.some(choice=>choice.value===editing.value!.args![1]!.value))throw new Error('请选择有效枚举值');}}catch(error){message.warning((error as Error).message);return;}if(targetIndex>=0&&rows.value[targetIndex]&&editing.value){rows.value[targetIndex]!.condition=editing.value;}else if(target&&editing.value)target.condition=editing.value;editing.value=undefined;rollback=undefined;changed();}
 </script>
 <template>
-  <ReportConditionTreeEditor :rows="rows" :comparison="comparison" :create="create" :summary="row=>expressionTitle((row as ExpressionCondition).condition,fields,variables)" :disabled="disabled" :scope="scope" @change="changed" @edit="edit" />
+  <ReportConditionTreeEditor :activation="variables??[]" :rows="rows" :comparison="comparison" :create="create" :summary="row=>expressionTitle((row as ExpressionCondition).condition,fields,variables)" :disabled="disabled" :scope="scope" @change="changed" @edit="edit" />
   <Modal :open="!!editing" title="编辑条件" :width="designModalWidth('88rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="save" @cancel="cancel">
     <div v-if="editing" class="query-comparison">
       <section class="comparison-panel"><h3>比较对象</h3><ReportQueryValue v-model="editing.args![0]!" expanded :fields="fields" :variables="variables" :depth="depth" /></section>

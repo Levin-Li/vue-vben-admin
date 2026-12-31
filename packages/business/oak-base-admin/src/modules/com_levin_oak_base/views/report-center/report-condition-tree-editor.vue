@@ -4,7 +4,7 @@ import { inject, onBeforeUnmount, ref, watch } from 'vue';
 import { conditionGroup, conditionLeaf, findConditionGroup, readConditionTree, removeConditionNode, writeConditionTree } from './report-condition-tree';
 import { reportQueryValidationKey, reportQueryDatasetScopeKey } from './report-query-validation';
 import ReportConditionTreeNode from './report-condition-tree-node.vue';
-const props = defineProps<{ rows: ConditionRow[]; any?: boolean; disabled?: boolean; scope?: string; create: () => ConditionRow | undefined; summary: (row: ConditionRow) => string; comparison?:(row:ConditionRow)=>{left:string;operator:string;right:string}|undefined }>();
+const props = defineProps<{ activation?:import('./report-query-expression').ExpressionVariable[]; rows: ConditionRow[]; any?: boolean; disabled?: boolean; scope?: string; create: () => ConditionRow | undefined; summary: (row: ConditionRow) => string; comparison?:(row:ConditionRow)=>{left:string;operator:string;right:string}|undefined }>();
 const emit = defineEmits<{ edit: [ConditionRow, (()=>void)?]; change: [] }>();
 const tree = ref<ConditionGroup>(readConditionTree(props.rows, props.any));
 const error = ref('');
@@ -55,7 +55,7 @@ onBeforeUnmount(()=>validations?.delete(validationId));
 defineExpose({validate});
 </script>
 <template>
-  <div class="condition-tree-scroll" data-condition-tree><ReportConditionTreeNode :node="tree" root :disabled="disabled" :summary="summary" :comparison="comparison" @change="changed" @add="add" @remove="remove" @edit="row=>emit('edit',row)" /></div>
+  <div class="condition-tree-scroll" data-condition-tree><ReportConditionTreeNode :node="tree" :activation="activation" root :disabled="disabled" :summary="summary" :comparison="comparison" @change="changed" @add="add" @remove="remove" @edit="row=>emit('edit',row)" /></div>
   <p v-if="error" role="alert" class="text-destructive text-sm">{{ error }}</p>
 </template>
 <style scoped>

@@ -1,10 +1,11 @@
 /** 条件树与旧 groupPath 相互转换，组和叶子均拥有独立取反状态。 */
-export interface ConditionRow { groupPath?: string }
+import type { ReportFormula } from '../../api/report-definition-management-service';
+export interface ConditionRow { groupPath?: string; activationPath?: Record<string,ReportFormula> }
 export interface ConditionLeaf<T extends ConditionRow = ConditionRow> {
-  id: string; kind: 'condition'; not: boolean; row: T;
+  enabledWhen?: ReportFormula; id: string; kind: 'condition'; not: boolean; row: T;
 }
 export interface ConditionGroup<T extends ConditionRow = ConditionRow> {
-  id: string; kind: 'group'; not: boolean; logic: 'AND' | 'OR'; children: ConditionNode<T>[];
+  enabledWhen?: ReportFormula; id: string; kind: 'group'; not: boolean; logic: 'AND' | 'OR'; children: ConditionNode<T>[];
 }
 export type ConditionNode<T extends ConditionRow = ConditionRow> = ConditionGroup<T> | ConditionLeaf<T>;
 let sequence = 0;
@@ -37,11 +38,14 @@ export function readConditionTree<T extends ConditionRow>(rows: T[], any = false
       const segment = parts[index]!;
       const group = conditionGroup<T>([], segment.startsWith('O') ? 'OR' : 'AND');
       group.id = segment;
+      group.enabledWhen=row.activationPath?.[segment];
       group.not = segment.startsWith('N');
       stack[index]!.children.push(group);
       stack.push(group);
     }
-    stack[parts.length]!.children.push(conditionLeaf(row));
+    const leaf=conditionLeaf(row);
+    leaf.enabledWhen=row.activationPath?.leaf;
+    stack[parts.length]!.children.push(leaf);
     previous = parts;
   }
   root.children = root.children.map(decode);
@@ -53,11 +57,19 @@ export function writeConditionTree<T extends ConditionRow>(root: ConditionGroup<
   const rows: T[] = [];
   const paths: Array<[T,string]> = [];
   let ordinal = 0;
+  const rules=new Map<string,ReportFormula>();
   function visit(node: ConditionNode<T>, path: string[], depth: number) {
     if (depth > 16) throw new Error('条件嵌套过深，请减少层级');
     let next = path;
     if (node.not) next = [...next, `N${++ordinal}`];
     if (node.kind === 'condition') {
+      if(applyPaths){
+        const active:Record<string,ReportFormula>={};
+        for(const id of next)if(rules.has(id))active[id]=rules.get(id)!;
+        if(node.enabledWhen)active.leaf=node.enabledWhen;
+        if(Object.keys(active).length)node.row.activationPath=active;
+        else delete node.row.activationPath;
+      }
       paths.push([node.row,next.join('/')]);
       rows.push(node.row);
       return;
@@ -65,6 +77,7 @@ export function writeConditionTree<T extends ConditionRow>(root: ConditionGroup<
     // 空组仅保留在编辑树，不能生成空括号或取反谓词。
     if (!node.children.length) return;
     next = [...next, `${node.logic === 'OR' ? 'O' : 'A'}${++ordinal}`];
+    if(node.enabledWhen)rules.set(next.at(-1)!,node.enabledWhen);
     node.children.forEach(child => visit(child, next, depth + 1));
   }
   visit(root, [], 0);

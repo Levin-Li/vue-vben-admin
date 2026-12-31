@@ -583,6 +583,7 @@ export function buildCharts(
     chart.selectedFields = [...dimensions, ...metrics];
     if (type !== 'TABLE' && dimensions.length > 1) {
       chart.chartSelection = {
+        allowMetricSelection: false,
         multiDimension: true,
         dimensionCandidates: dimensions,
         metricCandidates: metrics,

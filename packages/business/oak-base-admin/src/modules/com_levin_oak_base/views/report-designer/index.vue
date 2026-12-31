@@ -589,6 +589,9 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
           <Button type="primary" :loading="saving" :disabled="readonly || blocked || imagePending || externalMetadataLoading" @click="save">{{ externalMetadataLoading ? '正在读取外部目录' : '保存设计' }}</Button>
         </div>
       </div>
+      <details v-if="current?.activationExpressions?.length"><summary>已保存的生效规则 · JS 只读预览</summary>
+        <pre v-for="(expression,i) in current.activationExpressions" :key="i" class="whitespace-pre-wrap break-all">{{ expression }}</pre>
+      </details>
       <Spin :spinning="loading || saving">
         <template v-if="current">
           <QuickChartPanel v-if="!readonly && !catalogUnavailable" :draft="current" :design="design" :catalog="catalog"

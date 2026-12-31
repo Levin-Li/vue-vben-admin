@@ -185,3 +185,15 @@ quick-edit 在副本上验证批次。新增条件以 AND 连接原条件整体�
 `report-query-value-picker.vue`提供展开的字段、固定值、变量及分支/函数分区，复用`filterCatalogOption`公共拼音匹配。条件对比使用`report-query-boolean.vue`，所有调用方共享字段类型、中文操作符、取反与嵌套树语义。新增调用方不得复制一套条件编辑器。
 
 `save-preview-dataset`事件携带数据集ID和5/10条数，由报表设计页保存、回读并绑定版本查询。禁止在编辑器内直接调用未保存定义的取数接口。新版默认隐藏旧编辑器代码；`legacyDatasetEditor`仅供兼容入口验证，不用于正常新版页面。
+
+## 条件生效规则与交互投影
+
+结构化 SQL 布尔节点可附加 enabledWhen。条件组使用 AND、OR 和单子项 NOT。比较节点首项只能是 PARAM 或 ENV，name 必须为声明的参数键或受信环境变量标识。其余参数是 TEXT 常量，由变量类型解释。NOT_NULL、IS_NULL 不带常量；EQ、NE、GT、GE、LT、LE、CONTAINS、PREFIX、SUFFIX 使用一个常量；BETWEEN、NOT_BETWEEN 使用两个；ONE_OF、NOT_IN 支持多值。日期范围变量整体支持有值和无值。字段、脚本、任意函数及递归 enabledWhen 禁用。旧定义缺省始终生效。
+
+```json
+{"op":"GE","args":[{"op":"FIELD","name":"orders:amount"},{"op":"PARAM","name":"minimum","value":"NUMBER"}],"enabledWhen":{"op":"NOT_NULL","args":[{"op":"PARAM","name":"minimum","value":"NUMBER"}]}}
+```
+
+前端只发送结构。后端 ReportActivation 按规则及实现版本缓存不可变谓词和展示文本，常量按声明类型复用。缓存上限 512 项，每条规则限制 8192 个序列化字符、12 层嵌套、128 个判断或逻辑节点，每组最多 64 项。请求变量仅在本次上下文缓存。ReportManagementInfo.activationExpressions 为只读调试文本，rule 表示受控比较操作，前端不执行文本。模拟按结构求值。保存校验覆盖未生效节点，业务 SQL 绑定前按请求裁剪。无有效关联时拒绝查询。
+
+chartSelection.allowMetricSelection=false 固定 defaultMetrics 的顺序和成员。交互查询必须在选定维度和指标内投影，不能复用不同粒度的数据。固定组件仍保留原投影。配置变更应覆盖内置编译、外部查询、共享引用、导出、权限撤销和异常分支。使用 ReportActivationTest 及独立回环 PostgreSQL 的 ReportQueryDesignerPostgresTest 回归。不要将业务 SQL 或运行参数日志写进产品接口。

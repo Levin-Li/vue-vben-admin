@@ -30,7 +30,7 @@ export function reportDatasetCatalog(dataset: ReportDataset, local: ReportSource
   if (!isExternalReportDataSource(dataset.dataSourceId)) return dataset.queryRelations?.length?{...local,relations:[...local.relations,...dataset.queryRelations.map(relation=>({...relation,multipliesLeft:true}))]}:local;
   const source = metadata[dataset.dataSourceId!];
   if (!source) return { sources: [], relations: [] };
-  try { return externalCatalog(source, dataset); } catch { return { sources: [], relations: [] }; }
+  try { const catalog=externalCatalog(source, dataset); return local.filterVariables ? {...catalog, filterVariables:local.filterVariables} : catalog; } catch { return { sources: [], relations: [] }; }
 }
 
 /** 草稿只用于确定编辑依赖。外部目录失效时仍能移除损坏分支，不据此授权查询。 */

@@ -2,7 +2,7 @@ import type { ReportDataset, ReportFormula, ReportParameter, ReportSourceCatalog
 import { conditionGroup, conditionLeaf, readConditionTree, writeConditionTree, type ConditionNode, type ConditionRow } from './report-condition-tree';
 
 export interface ExpressionField { key: string; title: string; type: string; code?: string; hidden?:boolean; choices?: Array<{label:string;value:string}> }
-export interface ExpressionVariable { id: string; title: string; type: string; page?: boolean }
+export interface ExpressionVariable { id: string; title: string; type: string; local?: boolean; page?: boolean }
 export interface ExpressionCondition extends ConditionRow { condition: ReportFormula }
 export const expressionOperators: Record<string, string> = {
   EQ:'等于',NE:'不等于',GT:'大于',GE:'大于等于',LT:'小于',LE:'小于等于',
@@ -137,16 +137,19 @@ export function queryExpressionInfo(root:ReportFormula,fields:ExpressionField[],
 /** 同一条件树既用于筛选，又用于 CASE 的 WHEN。 */
 export function conditionRowsFromExpression(expression:ReportFormula):ExpressionCondition[] {
   function convert(node:ReportFormula):ConditionNode<ExpressionCondition>{
-    if(node.op==='NOT'){const child=convert(node.args?.[0]??{op:'AND',args:[]});child.not=!child.not;return child;}
-    if(node.op==='AND'||node.op==='OR')return conditionGroup((node.args??[]).map(convert),node.op);
-    return conditionLeaf<ExpressionCondition>({condition:node});
+    const {enabledWhen,...condition}=node;
+    if(node.op==='NOT'){const child=convert(node.args?.[0]??{op:'AND',args:[]});child.not=!child.not;if(enabledWhen)child.enabledWhen=enabledWhen;return child;}
+    const item=node.op==='AND'||node.op==='OR'?conditionGroup((node.args??[]).map(convert),node.op):conditionLeaf<ExpressionCondition>({condition});
+    item.enabledWhen=enabledWhen;
+    return item;
   }
   const tree=convert(expression);return writeConditionTree(tree.kind==='group'?tree:conditionGroup([tree]));
 }
 export function conditionExpressionFromRows(rows:ExpressionCondition[]):ReportFormula {
   function convert(node:ConditionNode<ExpressionCondition>):ReportFormula {
     const value=node.kind==='condition'?node.row.condition:{op:node.logic,args:node.children.map(convert)};
-    return node.not?{op:'NOT',args:[value]}:value;
+    const result:ReportFormula=node.not?{op:'NOT',args:[value]}:value;
+    return node.enabledWhen?{...result,enabledWhen:node.enabledWhen}:result;
   }
   return convert(readConditionTree(rows));
 }
@@ -154,12 +157,12 @@ export function conditionExpressionFromRows(rows:ExpressionCondition[]):ReportFo
 /** 直接参数引用与原有绑定同时参与必填检查。 */
 export function expressionParameters(dataset:ReportDataset):string[]{
   const result=new Set<string>();
-  function visit(node?:ReportFormula){if(!node)return;if(node.op==='PARAM'&&node.name)result.add(node.name);node.args?.forEach(visit);}
+  function visit(node?:ReportFormula){if(!node)return;if(node.op==='PARAM'&&node.name)result.add(node.name);if(node.enabledWhen)visit(node.enabledWhen);node.args?.forEach(visit);}
   visit(dataset.whereExpression);visit(dataset.havingExpression);dataset.fields.forEach(field=>visit(field.formula));Object.values(dataset.joinRules??{}).forEach(rule=>visit(rule.expression));return [...result];
 }
 
 export function expressionParameterHints(dataset:ReportDataset):Record<string,string>{
-  const result:Record<string,string>=Object.create(null);function visit(node?:ReportFormula){if(!node)return;if(node.op==='PARAM'&&node.name&&node.value){const type=node.value.split(':')[0]!;if(result[node.name]&&result[node.name]!==type)throw new Error('页面变量类型不一致');result[node.name]=type;}node.args?.forEach(visit);}visit(dataset.whereExpression);visit(dataset.havingExpression);dataset.fields.forEach(field=>visit(field.formula));Object.values(dataset.joinRules??{}).forEach(rule=>visit(rule.expression));return result;
+  const result:Record<string,string>=Object.create(null);function visit(node?:ReportFormula){if(!node)return;if(node.op==='PARAM'&&node.name&&node.value){const type=node.value.split(':')[0]!;if(result[node.name]&&result[node.name]!==type)throw new Error('页面变量类型不一致');result[node.name]=type;}if(node.enabledWhen)visit(node.enabledWhen);node.args?.forEach(visit);}visit(dataset.whereExpression);visit(dataset.havingExpression);dataset.fields.forEach(field=>visit(field.formula));Object.values(dataset.joinRules??{}).forEach(rule=>visit(rule.expression));return result;
 }
 
 /** 页面枚举选项来自比较字段的目录，不能由表达式提供任意标签。 */
