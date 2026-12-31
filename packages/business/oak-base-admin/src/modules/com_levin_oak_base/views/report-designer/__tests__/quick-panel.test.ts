@@ -98,12 +98,13 @@ it('摘要不重复完整设计，指定图只调用该图，缓存明确标记�
     await action('chart')!.run('component2');
     expect(surface()?.feedback).toContain('AVG');
     await action('working')!.run();
-    expect(viewer.workingPage).toHaveBeenCalledTimes(1);
+    expect(viewer.workingPage).not.toHaveBeenCalled();
+    expect(viewer.previewSlice).not.toHaveBeenCalled();
     expect(action('cached')).toBeUndefined();
     await action('results')!.run();
     expect(surface()?.feedback).toContain('第二组');
     expect(surface()?.feedback).not.toContain('第一组');
-    expect(viewer.previewSlice).toHaveBeenCalledTimes(2);
+    expect(viewer.previewSlice).toHaveBeenCalledTimes(1);
     expect(viewer.previewSlice).toHaveBeenLastCalledWith(
       expect.anything(),
       undefined,
@@ -113,7 +114,7 @@ it('摘要不重复完整设计，指定图只调用该图，缓存明确标记�
     await action('cached')!.run();
     expect(surface()?.feedback).toContain('历史快照');
     await action('results')!.run();
-    expect(viewer.previewSlice).toHaveBeenCalledTimes(3);
+    expect(viewer.previewSlice).toHaveBeenCalledTimes(2);
     await wrapper.setProps({ canRead: false });
     expect(action('cached')).toBeUndefined();
     expect(surface()?.feedback).not.toContain('东');

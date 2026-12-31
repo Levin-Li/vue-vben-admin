@@ -39,6 +39,10 @@ export interface ReportSourceField {
 }
 
 export interface ReportSource {
+  modelKey?:null|string;
+  modelVersion?:null|number;
+  moduleId?: null | string;
+  moduleName?: null | string;
   entityName?: null | string;
   scopeCapabilities?: { tenant: boolean; organization: boolean; personal?: boolean; confidential?: boolean; defaultKinds?: Array<NonNullable<ReportDataset['scopeConditions']>[number]['kind']> };
   description?: null | string;
@@ -160,6 +164,8 @@ export interface ReportDataset {
   having?: ReportHaving[];
   havingMatch?: 'ALL' | 'ANY';
   dataSourceId?: string;
+  modelSources?:Array<{id:string;key:string;version:number}>;
+  queryRelations?: Array<{id:string;leftSource:string;rightSource:string;leftField:string;rightField:string}>;
   externalRelations?: Array<{ id: string; leftSource: string; leftField: string; rightSource: string; rightField: string }>;
   scopeConditions?: Array<{ source: string; kind: 'TENANT' | 'ORGANIZATION' | 'ORG_ACCESS' | 'PERSONAL' | 'CONFIDENTIAL'; enabled: boolean }>;
   sharedDatasetId?: string;

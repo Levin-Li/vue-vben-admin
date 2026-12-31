@@ -147,6 +147,7 @@
     "vue-router": "catalog:"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@levin/bpm-designer": "workspace:~6.1.13",
     "@levin/bpm-runtime-ui": "workspace:~6.1.14",
     "@yudaocode/univer-pdf-fonts": "1.0.0",

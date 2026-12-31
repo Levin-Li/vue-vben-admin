@@ -343,12 +343,14 @@ async function preview(
       }
     }
     if (!design || tenantReportSource(design)) throw Error('不可用');
-    if (checkOnly)
-      design = JSON.parse(JSON.stringify(design)) as ReportPageDesign;
-    const request = { ...version, design };
-    const page = checkOnly
-      ? await props.viewer.workingPage(request)
-      : await props.viewer.page(version);
+    // 未保存的工作副本只在本地检查。实际 SQL 试算从数据集编辑器打开。
+    if (checkOnly) {
+      const targets = working ? selectedCharts(design) : design.components;
+      if (!targets.length) throw Error('无可核对图表');
+      status.value = '已检查本地配置，打开数据集可模拟执行 SQL。真实数据请先保存。';
+      return true;
+    }
+    const page = await props.viewer.page(version);
     check();
     if (page.agentRestricted !== false) throw Error('来源受限');
     if (
@@ -418,7 +420,7 @@ async function preview(
           ...stats
         } = await props.viewer.previewSlice(
           version,
-          checkOnly ? design : undefined,
+          undefined,
           {
             componentId: c.id,
             parameters: {},
@@ -574,7 +576,7 @@ usePageOperations(() => {
     if (props.canRead)
       actions.push({
         key: 'working',
-        label: '试算当前工作副本',
+        label: '检查当前工作副本',
         composable: true,
         readOnly: true,
         run: (_, guard) => preview(true, guard, true),
@@ -602,7 +604,7 @@ usePageOperations(() => {
       actions.push({
         key: 'trial',
         composable: true,
-        label: '独立试算配置（不保存）',
+        label: '检查配置（不保存）',
         readOnly: true,
         run: (_, guard) => preview(true, guard),
       });
@@ -678,7 +680,7 @@ usePageOperations(() => {
         :disabled="!available() || !json || !canRead"
         @click="preview(true)"
       >
-        独立试算配置（不保存）
+        检查配置（不保存）
       </button>
       <button
         type="button"
@@ -700,7 +702,7 @@ usePageOperations(() => {
         :disabled="!available() || !canRead"
         @click="preview(true, undefined, true)"
       >
-        试算当前工作副本
+        检查当前工作副本
       </button>
       <button
         v-if="cached && canRead && !dirty"

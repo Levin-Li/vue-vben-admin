@@ -1,3 +1,4 @@
+import {businessName} from './report-source-label';
 import type { ReportDataset, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import { isExternalReportDataSource } from './report-source-kind';
 import type { ReportExternalMetadata } from '../../api/report-data-source-service';
@@ -10,11 +11,11 @@ export function externalCatalog(metadata: ReportExternalMetadata, dataset: Repor
     if (!table.id || sourceIds.has(table.id)) throw new Error('表目录不可用');
     sourceIds.add(table.id);
     const fieldIds = new Set<string>();
-    return { id: table.id, title: table.name, description: table.description,
+    return { id: table.id, title: businessName(table.name,table.description), entityName:table.name, description: table.description,
       fields: table.fields.map((field) => {
         if (!field.id || fieldIds.has(field.id) || !['STRING', 'INTEGER', 'DECIMAL', 'DATE', 'DATETIME', 'BOOLEAN'].includes(field.type)) throw new Error('字段目录不可用');
         fieldIds.add(field.id);
-        return { id: field.id, title: field.name, description: field.description, type: field.type };
+        return { id: field.id, title: businessName(field.name,field.description), description: field.description, type: field.type };
       }) };
   });
   const relationIds = new Set<string>();

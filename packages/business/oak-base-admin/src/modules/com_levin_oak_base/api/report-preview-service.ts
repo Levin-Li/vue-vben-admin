@@ -78,9 +78,9 @@ export class ReportPreviewService extends ReportRequestService {
   @ResAuthorize({
     domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '查看详情',
   })
-  async datasetQuery(data: ReportVersion, datasetId: string, parameters: Readonly<Record<string, string>>): Promise<ReportRuntimeResult> {
+  async datasetQuery(data: ReportVersion, datasetId: string, parameters: Readonly<Record<string, string>>, previewSize?: 5 | 10): Promise<ReportRuntimeResult> {
     return this.post('previewDatasetQuery', {
-      ...(this.silentErrors ? { __silentError: true } : {}), data: { ...data, datasetId, parameters },
+      ...(this.silentErrors ? { __silentError: true } : {}), data: { ...data, datasetId, parameters, ...(previewSize ? {previewSize} : {}) },
     });
   }
 }

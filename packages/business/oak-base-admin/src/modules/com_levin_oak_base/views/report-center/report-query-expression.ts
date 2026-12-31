@@ -12,7 +12,8 @@ export const expressionOperators: Record<string, string> = {
 export const expressionFunctions: Record<string,string> = {
   SUM:'求和',AVG:'平均值',COUNT:'计数',UNIQUE:'去重计数',MIN:'最小值',MAX:'最大值',
   ADD:'加',SUB:'减',MUL:'乘',DIV:'除',ABS:'绝对值',ROUND:'四舍五入',CONCAT:'拼接',SUBSTR:'截取',
-  DAYS:'日期差',NULLIF:'相等时返回空',COALESCE:'首个非空值',MEDIAN:'中位数',PERCENTILE:'连续分位数',
+  YEAR:'年份',MONTH:'月份',DAY:'日期中的日',HOUR:'小时',MINUTE:'分钟',SECOND:'秒',CURRENT_DATE:'当前日期',CURRENT_TIMESTAMP:'当前时间',
+  LENGTH:'长度',TRIM:'去除两端空格',UPPER:'转大写',LOWER:'转小写',DAYS:'日期差',NULLIF:'相等时返回空',COALESCE:'首个非空值',MEDIAN:'中位数',PERCENTILE:'连续分位数',
   VAR_POP:'总体方差',STDDEV_POP:'总体标准差',WEIGHTED_AVG:'加权平均',
 };
 export const scalarFunctions = ['SUM','AVG','COUNT','UNIQUE','MIN','MAX'];
@@ -99,9 +100,12 @@ export function queryExpressionInfo(root:ReportFormula,fields:ExpressionField[],
       if(type.endsWith('_RANGE')){if(!node.value?.endsWith(':START')&&!node.value?.endsWith(':END'))throw new Error('请选择范围开始或结束');return simple(type.replace(/_RANGE$/,''));}
       return simple(type);
     }
+    if(node.op==='CURRENT_DATE'||node.op==='CURRENT_TIMESTAMP'){if(args.length)throw new Error('此函数不需要参数');return simple(node.op==='CURRENT_DATE'?'DATE':'DATETIME');}
     const children=args.map(arg=>visit(arg,depth+1));
     const first=children[0];
     const combined=(type:string):Info=>({type,row:children.some(child=>child.row),aggregate:children.some(child=>child.aggregate),label:expressionTitle(node,fields,variables)});
+    if(['YEAR','MONTH','DAY','HOUR','MINUTE','SECOND'].includes(node.op)){if(children.length!==1||!['DATE','DATETIME'].includes(first?.type??'')||['HOUR','MINUTE','SECOND'].includes(node.op)&&first?.type!=='DATETIME')throw new Error('请选择日期或日期时间参数');return combined('DECIMAL');}
+    if(['LENGTH','TRIM','UPPER','LOWER'].includes(node.op)){if(children.length!==1||first?.type!=='STRING')throw new Error('请选择文本参数');return combined(node.op==='LENGTH'?'DECIMAL':'STRING');}
     if(node.op==='LIST') {if(!children.length||children.length>100)throw new Error('请填写集合值');return combined('LIST:'+children.reduce((type,child)=>compatible(type,child.type),'NULL'));}
     if(node.op==='CASE') {
       if(args.length<3||args.length%2!==1)throw new Error('分支至少需要一个条件、返回值及否则值');
@@ -123,8 +127,9 @@ export function queryExpressionInfo(root:ReportFormula,fields:ExpressionField[],
     }
     if(!expressionFunctions[node.op]||!first)throw new Error('请选择有效函数');
     if(children.some(child=>child.aggregate)&&children.some(child=>child.row))throw new Error('统计结果不能与未分组明细直接运算');
-    for(const child of children.slice(1))compatible(first.type,child.type);
-    return combined(node.op==='DAYS'?'DECIMAL':first.type);
+    let resultType=first.type;
+    for(const child of children.slice(1))resultType=compatible(resultType,child.type);
+    return combined(node.op==='DAYS'?'DECIMAL':resultType);
   }
   const result=visit(root);if(result.aggregate&&result.row)throw new Error('请检查统计结果与未分组明细混用');return result;
 }

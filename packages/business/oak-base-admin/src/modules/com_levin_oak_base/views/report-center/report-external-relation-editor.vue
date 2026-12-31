@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {externalLabel} from './report-source-label';
 import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { computed, ref, watch } from 'vue';
 import { matchesPinyinFuzzySearch } from '@levin/admin-framework';
@@ -24,7 +25,7 @@ const included = computed(() => {
 const repeat=ref(false);
 const strategy=ref<'JOIN'|'SUMMARY'|'EXISTS'|'NOT_EXISTS'>('JOIN');
 const tableOptions = (connected: boolean) => props.metadata.tables.filter((table) => connected?included.value.has(table.id):(repeat.value?included.value.has(table.id)&&table.id!==props.dataset.root&&table.id!==leftSource.value:!included.value.has(table.id)))
-  .map((table) => ({ value: table.id, label: `${table.name}${table.description ? `（${table.description}）` : ''}` }));
+  .map((table) => ({ value: table.id, label: externalLabel(table) }));
 // 已有汇总指标时仅允许右表使用服务端明确标记的字段。
 const aggregated = computed(() => props.dataset.fields.some((field) => field.aggregation !== 'NONE'));
 function fieldOptions(source?: string, right = false, direct=true) {
@@ -33,7 +34,7 @@ function fieldOptions(source?: string, right = false, direct=true) {
   return table.fields.map((field) => ({
     value: field.id,
     disabled: direct && right && aggregated.value && field.id !== table.aggregateJoinFieldId,
-    label: field.name + (field.description ? `（${field.description}）` : '')
+    label: externalLabel(field)
       + (right && field.id === table.aggregateJoinFieldId ? ' · 关联汇总键' : ''),
   }));
 }

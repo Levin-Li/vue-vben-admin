@@ -452,7 +452,9 @@ export function validateReportDesign(
         break;
       }
       included.add(relation.rightSource);
-      if (relation.multipliesLeft && modeOf(dataset,relation.id)==='JOIN') multiplying.push(relation);
+      // 私有关系的唯一性依赖实际主键及完整条件，由服务端核验。
+      if (relation.multipliesLeft && modeOf(dataset,relation.id)==='JOIN'
+          && !dataset.queryRelations?.some(edge=>edge.id===relation.id)) multiplying.push(relation);
     }
     if (dataset.fields.length === 0)
       errors.push(`数据集 ${dataset.id} 尚未选择字段`);
