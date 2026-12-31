@@ -351,6 +351,7 @@ export function definitionCrudConfig(options: {
     })),
     rowActions: options.rowActions,
     initialQuery: {},
+    resetQueryInputsOnly: true,
     defaultQuery: { pageSize: 20 },
   };
 }

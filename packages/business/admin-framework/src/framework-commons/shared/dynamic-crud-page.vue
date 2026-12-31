@@ -7417,8 +7417,10 @@ async function handleSubmit(approval?:SubmitGuard) {
 
 function resetSearch() {
   suppressAutoSearch = true;
+  clearSingleTextQueryAutoSearchTimer();
+  const inputsOnly = !cursorMode.value && props.config.resetQueryInputsOnly;
   const hadSort = Boolean(tableSorterState.order);
-  resetReactiveRecord(tableSorterState);
+  if (!inputsOnly) resetReactiveRecord(tableSorterState);
   for (const field of submittableSearchFields.value)
     searchState[field.key] = undefined;
   for (const item of searchFieldItems.value) {
@@ -7436,8 +7438,10 @@ function resetSearch() {
   for (const field of searchFields.value)
     void hydrateInitialChoiceValue(field, searchState);
 
-  resetCursorPage();
-  if (hadSort || (!cursorMode.value && !props.config.initialQuery)) void loadList();
+  if (!inputsOnly) {
+    resetCursorPage();
+    if (hadSort || (!cursorMode.value && !props.config.initialQuery)) void loadList();
+  }
   void nextTick(() => {
     suppressAutoSearch = false;
   });

@@ -102,6 +102,7 @@ beforeEach(() => {
         pathPatterns: [],
         restricted: false,
         groups: [],
+        sortFields: { title: { stringLength: 128 } },
         nodes: { value: { kind: 'value' } },
         requestRoots: [
           { location: 'body', parameterIndex: 0, nodeId: 'value' },
@@ -145,8 +146,15 @@ describe('模型管理真实公共查询链路', () => {
     const vm = (wrapper.vm.$ as unknown as { setupState: Record<string, any> })
       .setupState;
     expect(vm.dataSource).toHaveLength(1);
+    // 自动查询由响应式监听器发起，不能再手工开启第二次加载。
+    const beforeSearch = mocks.queryModels.mock.calls.length;
     vm.searchState.key = 'no_match_model';
-    await vm.loadList();
+    await flushPromises();
+    expect(mocks.queryModels).toHaveBeenCalledTimes(beforeSearch + 1);
+    expect(mocks.queryModels.mock.calls.at(-1)?.[0]).toMatchObject({
+      key: 'no_match_model',
+      page: 0,
+    });
     expect(vm.dataSource).toEqual([]);
     expect(vm.loading).toBe(false);
     vm.searchExpanded = true;
@@ -158,11 +166,44 @@ describe('模型管理真实公共查询链路', () => {
     expect(vm.searchExpanded).toBe(true);
     expect(vm.dataSource).toEqual([]);
     await vm.refreshTable();
+    expect(mocks.queryModels).toHaveBeenCalledTimes(beforeReset + 1);
     await flushPromises();
     expect(vm.loading).toBe(false);
     expect(vm.dataSource).toHaveLength(1);
     expect(mocks.queryModels.mock.calls.at(-1)?.[0]).not.toHaveProperty('key');
     expect(mocks.error).not.toHaveBeenCalled();
+
+    vm.searchState.key = 'no_match_model';
+    await flushPromises();
+    const column = vm.tableColumns.find(
+      (item: { key: string }) => item.key === 'title',
+    );
+    vm.handleTableChange(
+      {},
+      {},
+      { column, columnKey: 'title', order: 'descend' },
+      { action: 'sort' },
+    );
+    await flushPromises();
+    expect(mocks.queryModels.mock.calls.at(-1)?.[0]).toMatchObject({
+      sortBy: 'title',
+      sortDirection: 'DESC',
+    });
+    const sortedCount = mocks.queryModels.mock.calls.length;
+    vm.resetSearch();
+    await flushPromises();
+    expect(vm.searchState.key).toBeUndefined();
+    expect(mocks.queryModels).toHaveBeenCalledTimes(sortedCount);
+    expect(vm.dataSource).toEqual([]);
+    expect(vm.searchExpanded).toBe(true);
+    await vm.refreshTable();
+    expect(mocks.queryModels).toHaveBeenCalledTimes(sortedCount + 1);
+    expect(mocks.queryModels.mock.calls.at(-1)?.[0]).not.toHaveProperty('key');
+    expect(mocks.queryModels.mock.calls.at(-1)?.[0]).toMatchObject({
+      sortBy: 'title',
+    });
+    expect(vm.dataSource).toHaveLength(1);
+    expect(vm.loading).toBe(false);
   });
   it('运行页打开新增不改变查询字段，正常记录有内置编辑删除入口', async () => {
     const parameters = [

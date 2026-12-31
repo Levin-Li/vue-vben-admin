@@ -186,3 +186,7 @@ const dates = ref<string[]>();
 ## 列选择与排序
 
 从 `@levin/admin-framework/framework-commons/shared/crud-column-list.vue` 导入 CrudColumnList。传入 `items`，每个字段提供稳定的字符串 key、显示名称 label、勾选状态 checked。父级响应 toggle、move、shift 事件分别设置勾选、移动到目标列位置和上下移动一位。关闭弹层时将 active 设为 false 以终止拖动，保存中设置 disabled。组件不自行获取字段或保存数据，父级只传入已获授权列。验证时拖动首列到第二列，再点上移，应恢复原顺序且不改变勾选。
+
+### 仅重置查询输入
+
+普通分页页可在 CrudPageConfig 中配置 `resetQueryInputsOnly: true`。点击重置会清除待触发的自动查询并恢复默认筛选，不发起请求，保留当前结果、页码、排序和面板展开状态。点击刷新按当前页重新取数，显式查询回到第一页。未配置的页面和游标分页维持原有重置行为。验证时可先排序再查询一个不存在的编号，重置后应保持空结果，刷新时请求不再包含旧编号。权限校验与固定条件一直生效。

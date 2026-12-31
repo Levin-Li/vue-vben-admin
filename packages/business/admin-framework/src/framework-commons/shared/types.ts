@@ -721,6 +721,8 @@ export interface CrudPageConfig {
   formMaxColumns?: number;
   /** 可清空的初始查询模型；不会作为隐藏固定参数反复合并进请求。 */
   initialQuery?: Record<string, any>;
+  /** 普通分页列表仅重置查询输入，保留当前结果、排序和页码，等待显式查询或刷新。 */
+  resetQueryInputsOnly?: boolean;
   listPath?: string;
   listTables?: CrudListTableConfig[];
   /** 编辑前读取完整且已授权的对象，返回值替代列表行而非与其合并。 */
