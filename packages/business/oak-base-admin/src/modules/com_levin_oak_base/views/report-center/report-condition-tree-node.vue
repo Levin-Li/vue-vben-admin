@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import type { ConditionNode, ConditionRow } from './report-condition-tree';
-import { ref } from 'vue';
+import ReportComparison from './report-comparison.vue';
+import { computed, ref } from 'vue';
 import { Dropdown, Menu, MenuItem } from 'ant-design-vue';
 import { queryMenuPopupContainer } from './report-query-validation';
 defineOptions({ name: 'ReportConditionTreeNode' });
-const props = defineProps<{ node: ConditionNode; root?: boolean; disabled?: boolean; summary: (row: ConditionRow) => string }>();
+const props = defineProps<{ node: ConditionNode; root?: boolean; disabled?: boolean; summary: (row: ConditionRow) => string; comparison?:(row:ConditionRow)=>{left:string;operator:string;right:string}|undefined }>();
 const emit = defineEmits<{ change: []; add: [string, boolean]; remove: [string, boolean]; edit: [ConditionRow] }>();
+const parts=computed(()=>props.node.kind==='condition'?props.comparison?.(props.node.row):undefined);
 const collapsed = ref(false);
 const adding = ref(false);
 const removing = ref(false);
 function toggleLogic() { if (!props.disabled && props.node.kind === 'group') { props.node.logic = props.node.logic === 'AND' ? 'OR' : 'AND'; emit('change'); } }
-function addCondition(group: boolean) { adding.value = false; emit('add', props.node.id, group); }
+function addCondition(group: boolean) { adding.value = false; collapsed.value=false; emit('add', props.node.id, group); }
 function removeGroup(keepChildren: boolean) { removing.value = false; emit('remove', props.node.id, keepChildren); }
 function negate() { if (!props.disabled) { props.node.not = !props.node.not; emit('change'); } }
 </script>
@@ -18,7 +20,7 @@ function negate() { if (!props.disabled) { props.node.not = !props.node.not; emi
 <template>
   <section v-if="node.kind === 'group'" class="condition-node" :class="node.logic === 'OR' ? 'or-group' : 'and-group'">
     <div class="condition-group-header">
-      <button type="button" class="negate-button" :class="{selected:node.not}" :disabled="disabled||!node.children.length" :aria-pressed="node.not" aria-label="条件组取反" @click="negate">{{ node.not ? '✓ ' : '' }}取反</button>
+      <button type="button" class="negate-button" :class="{selected:node.not}" :disabled="disabled" :aria-pressed="node.not" aria-label="条件组取反" @click="negate">{{ node.not ? '✓ ' : '' }}取反</button>
       <button type="button" class="collapse-button" :aria-expanded="!collapsed" aria-label="展开或收起条件组" @click="collapsed = !collapsed">{{ collapsed ? '▸' : '▾' }}</button>
       <button type="button" class="logic-toggle" :disabled="disabled" aria-label="切换条件组逻辑" @click="toggleLogic">{{ node.logic === 'AND' ? '全部满足' : '任一满足' }}</button>
       <Dropdown v-if="!disabled" v-model:open="adding" :trigger="['hover']" :get-popup-container="queryMenuPopupContainer" destroy-popup-on-hide>
@@ -30,11 +32,11 @@ function negate() { if (!props.disabled) { props.node.not = !props.node.not; emi
         <template #overlay><Menu :selectable="false"><MenuItem key="all" @click="removeGroup(false)">删除整组</MenuItem><MenuItem key="self" @click="removeGroup(true)">仅删除此组<small class="menu-caption">子项向上挂载</small></MenuItem></Menu></template>
       </Dropdown>
     </div>
-    <ul v-if="!collapsed" class="condition-children"><li v-for="child in node.children" :key="child.id"><ReportConditionTreeNode :node="child" :disabled="disabled" :summary="summary" @change="emit('change')" @add="(id,group)=>emit('add',id,group)" @remove="(id,keep)=>emit('remove',id,keep)" @edit="row=>emit('edit',row)" /></li><li v-if="!node.children.length"><span class="empty-node">尚无条件</span></li></ul>
+    <ul v-if="!collapsed" class="condition-children"><li v-for="child in node.children" :key="child.id"><ReportConditionTreeNode :node="child" :disabled="disabled" :summary="summary" :comparison="comparison" @change="emit('change')" @add="(id,group)=>emit('add',id,group)" @remove="(id,keep)=>emit('remove',id,keep)" @edit="row=>emit('edit',row)" /></li><li v-if="!node.children.length"><span class="empty-node">尚无条件</span></li></ul>
   </section>
   <div v-else class="condition-leaf">
     <button type="button" class="negate-button" :class="{selected:node.not}" :disabled="disabled" :aria-pressed="node.not" aria-label="单条条件取反" @click="negate">{{ node.not ? '✓ ' : '' }}取反</button>
-    <button type="button" class="condition-sentence" :disabled="disabled" @click="emit('edit',node.row)">{{ summary(node.row) }}</button>
+    <button type="button" class="condition-sentence" :disabled="disabled" @click="emit('edit',node.row)"><ReportComparison v-if="parts" v-bind="parts"/><template v-else>{{ summary(node.row) }}</template></button>
     <button v-if="!disabled" type="button" class="leaf-edit" aria-label="编辑条件" @click="emit('edit',node.row)">编辑</button>
     <button v-if="!disabled" type="button" class="leaf-remove" aria-label="删除单条条件" @click="emit('remove',node.id,false)">×</button>
   </div>

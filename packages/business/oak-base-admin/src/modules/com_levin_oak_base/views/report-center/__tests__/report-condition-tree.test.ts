@@ -22,9 +22,9 @@ describe('统一条件树', () => {
     expect(root.children).toEqual([a, b, tail]); expect(b.not).toBe(true); expect(a.not).toBe(false);
     expect(removeConditionNode(root, root.id, true)).toBe(false);
   });
-  it('真实空子组不能被静默忽略，空根表示没有筛选', () => {
+  it('空组和取反的空组均不生成条件', () => {
     expect(writeConditionTree(conditionGroup())).toEqual([]);
-    expect(() => writeConditionTree(conditionGroup([conditionGroup()]))).toThrow('不能为空');
+    const empty=conditionGroup();empty.not=true;expect(writeConditionTree(conditionGroup([empty]))).toEqual([]);
   });
   it('读取旧的并且或路径，保留原始行对象', () => {
     const a = { groupPath: 'A1/O2', key: 'a' }; const b = { groupPath: 'A1/O2', key: 'b' };

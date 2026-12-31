@@ -2,7 +2,7 @@
 import type { ReportFormula } from '../../api/report-definition-management-service';
 import type { ConditionRow } from './report-condition-tree';
 import type { ExpressionCondition, ExpressionField, ExpressionVariable } from './report-query-expression';
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, toRaw } from 'vue';
 import { Modal, message } from 'ant-design-vue';
 import { designModalWidth } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import ReportConditionTreeEditor from './report-condition-tree-editor.vue';
@@ -34,14 +34,21 @@ watch(expression,()=>{
   rows.value=conditionRowsFromExpression(expression.value);editing.value=undefined;target=undefined;rollback=undefined;
 },{deep:true,flush:'sync'});
 function changed(){updating=true;const next=conditionExpressionFromRows(rows.value);emittedExpression=JSON.stringify(next);expression.value=next;updating=false;}
+function comparison(row:ConditionRow){
+  const node=(row as ExpressionCondition).condition;
+  const operator=expressionOperators[node.op];
+  if(!operator||!node.args?.[0])return;
+  const titles=node.args.map(arg=>expressionTitle(arg,props.fields,props.variables));
+  return {left:titles[0]!,operator,right:titles.slice(1).join(' 至 ')};
+}
 function create():ExpressionCondition {const row:ExpressionCondition={groupPath:undefined,condition:{op:'EQ',args:[{op:'FIELD',name:props.fields[0]?.key??''},{op:'TEXT',value:''}]}};return row;}
-function edit(row:ConditionRow,undo?:(()=>void)){rollback=undo;target=row as ExpressionCondition;targetIndex=rows.value.indexOf(target);editing.value=JSON.parse(JSON.stringify(target.condition));}
+function edit(row:ConditionRow,undo?:(()=>void)){rollback=undo;target=row as ExpressionCondition;targetIndex=rows.value.findIndex(item=>toRaw(item)===toRaw(target));editing.value=JSON.parse(JSON.stringify(target.condition));}
 function setOperator(op:string){const previous=editing.value?.args??[];const length=['IS_NULL','NOT_NULL'].includes(op)?1:['BETWEEN','NOT_BETWEEN'].includes(op)?3:2;editing.value={op,args:Array.from({length},(_,index)=>previous[index]??{op:'TEXT',value:''})};if(['IN','ONE_OF','NOT_IN'].includes(op)&&editing.value.args?.[1]?.op!=='LIST')editing.value.args![1]={op:'LIST',args:[{op:'TEXT',value:''}]};}
 function cancel(){editing.value=undefined;rollback?.();rollback=undefined;target=undefined;}
-function save(){try{if(editing.value){const info=queryExpressionInfo(editing.value,props.fields,props.variables);if(info.type!=='BOOLEAN')throw new Error('请检查比较条件');if(choices.value?.length&&editing.value.args?.[1]?.op==='TEXT'&&!choices.value.some(choice=>choice.value===editing.value!.args![1]!.value))throw new Error('请选择有效枚举值');}}catch(error){message.warning((error as Error).message);return;}if(targetIndex>=0&&rows.value[targetIndex]&&editing.value){rows.value=rows.value.map((row,index)=>index===targetIndex?{...row,condition:editing.value!}:row);}else if(target&&editing.value)target.condition=editing.value;editing.value=undefined;rollback=undefined;changed();}
+function save(){try{if(editing.value){const info=queryExpressionInfo(editing.value,props.fields,props.variables);if(info.type!=='BOOLEAN')throw new Error('请检查比较条件');if(choices.value?.length&&editing.value.args?.[1]?.op==='TEXT'&&!choices.value.some(choice=>choice.value===editing.value!.args![1]!.value))throw new Error('请选择有效枚举值');}}catch(error){message.warning((error as Error).message);return;}if(targetIndex>=0&&rows.value[targetIndex]&&editing.value){rows.value[targetIndex]!.condition=editing.value;}else if(target&&editing.value)target.condition=editing.value;editing.value=undefined;rollback=undefined;changed();}
 </script>
 <template>
-  <ReportConditionTreeEditor :rows="rows" :create="create" :summary="row=>expressionTitle((row as ExpressionCondition).condition,fields,variables)" :disabled="disabled" :scope="scope" @change="changed" @edit="edit" />
+  <ReportConditionTreeEditor :rows="rows" :comparison="comparison" :create="create" :summary="row=>expressionTitle((row as ExpressionCondition).condition,fields,variables)" :disabled="disabled" :scope="scope" @change="changed" @edit="edit" />
   <Modal :open="!!editing" title="编辑条件" :width="designModalWidth('88rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="save" @cancel="cancel">
     <div v-if="editing" class="query-comparison">
       <section class="comparison-panel"><h3>比较对象</h3><ReportQueryValue v-model="editing.args![0]!" expanded :fields="fields" :variables="variables" :depth="depth" /></section>

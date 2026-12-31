@@ -17,6 +17,9 @@ describe('共用条件树的实际编辑操作',()=>{
     const {wrapper,expression}=editor();
     for(const index of [0,1]){
       await wrapper.get('.node-action').trigger('click');await flushPromises();await new DOMWrapper(document.body).findAll('[role="menuitem"]')[index]!.trigger('click');
+      if(index===1){expect(wrapper.find('[data-modal]').exists()).toBe(false);await flushPromises();
+    await wrapper.get('.condition-children .node-action').trigger('click');await flushPromises();
+    await new DOMWrapper(document.body).findAll('[role="menuitem"]').find(item=>item.text()==='添加单个条件')!.trigger('click');}
       expect(wrapper.find('[data-modal]').exists()).toBe(true);
       await wrapper.findAll('[data-modal] button').find(button=>button.text()==='取消编辑')!.trigger('click');
       expect(wrapper.findAll('.condition-sentence')).toHaveLength(0);expect(expression.value).toEqual({op:'AND',args:[]});
@@ -27,6 +30,10 @@ describe('共用条件树的实际编辑操作',()=>{
     const {wrapper,expression}=editor();
     await wrapper.get('.node-action').trigger('click');await flushPromises();
     await new DOMWrapper(document.body).findAll('[role="menuitem"]')[1]!.trigger('click');
+    expect(wrapper.find('[data-modal]').exists()).toBe(false);
+    await flushPromises();
+    await wrapper.get('.condition-children .node-action').trigger('click');await flushPromises();
+    await new DOMWrapper(document.body).findAll('[role="menuitem"]').find(item=>item.text()==='添加单个条件')!.trigger('click');
     expect(wrapper.findAll('.condition-node')).toHaveLength(2);
     // 新增时已打开编辑窗，必须直接保存，不能靠重新点叶子刷新引用。
     await wrapper.findAll('[aria-label="比较方式"] button').find(button=>button.text()==='包含')!.trigger('click');

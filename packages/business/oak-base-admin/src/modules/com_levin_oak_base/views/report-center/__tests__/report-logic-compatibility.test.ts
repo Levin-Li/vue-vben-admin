@@ -15,6 +15,10 @@ describe('原有条件复用公共树',()=>{
     const wrapper=mount(Host,{attachTo:document.body});
     await wrapper.get('.node-action').trigger('click');await flushPromises();
     await new DOMWrapper(document.body).findAll('[role="menuitem"]')[1]!.trigger('click');
+    expect(wrapper.find('[data-modal]').exists()).toBe(false);
+    await flushPromises();
+    await wrapper.get('.condition-children .node-action').trigger('click');await flushPromises();
+    await new DOMWrapper(document.body).findAll('[role="menuitem"]').find(item=>item.text()==='添加单个条件')!.trigger('click');
     expect(rows.value).toHaveLength(2);
     expect(wrapper.findAll('.condition-node')).toHaveLength(2);
     expect(rows.value[0]!.context).toBe('CURRENT_USER_ID');

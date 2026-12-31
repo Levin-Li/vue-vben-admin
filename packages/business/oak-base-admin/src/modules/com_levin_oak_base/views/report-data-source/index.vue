@@ -277,11 +277,21 @@ const config = computed(() => {
   },
   });
 });
+// 本地演示卡片不进入真实连接列表、导出或可查询的数据源目录。
+const samples = import.meta.env.DEV && ['localhost','127.0.0.1','[::1]'].includes(location.hostname)
+  ? [['MySQL','电商交易库'],['MariaDB','会员管理库'],['Oracle','财务核算库'],['SQL Server','仓储管理库'],['ClickHouse','日志分析库']] as const
+  : [];
 </script>
 
 <template>
   <Alert v-if="reportTenantView" type="info" show-icon message="当前站点租户视角暂不支持数据源管理，请关闭本页面后切回平台公共视角。" />
-  <DynamicCrudPage v-else :key="crudRevision" ref="crud" :config="config">
+  <section v-if="!reportTenantView && samples.length && permission.canCall(service,'list') && isPlatformUser(user.userInfo)" class="flex flex-wrap items-center gap-3 bg-card px-4 py-3" aria-label="本地数据源样例">
+    <strong>本地样例 · 仅展示</strong>
+    <span v-for="[type,name] in samples" :key="type" class="inline-flex items-center gap-2 rounded-md border px-3 py-1">
+      <ReportDatabaseIcon :type="type"/>{{name}} <small class="text-muted-foreground">{{type}}</small>
+    </span>
+  </section>
+  <DynamicCrudPage v-if="!reportTenantView" :key="crudRevision" ref="crud" :config="config">
     <template #table-cell-databaseType="cell">
       <span class="inline-flex items-center gap-2"><ReportDatabaseIcon :type="(cell as any).value"/>{{(cell as any).value||'—'}}</span>
     </template>

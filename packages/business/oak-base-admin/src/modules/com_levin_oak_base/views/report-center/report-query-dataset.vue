@@ -11,10 +11,11 @@ import { uniqueQueryAliases } from './report-condition-tree';
 import { expressionPreview, expressionTitle, queryExpressionInfo, expressionParameters, expressionFields } from './report-query-expression';
 import { reportQueryValidationKey, reportQueryVariablesEditorKey, queryPopupContainer } from './report-query-validation';
 import { resultType } from './report-result-rules';
-import { canDisableScope, scopeNames, syncScopeConditions } from './report-scope-conditions';
+import { canDisableScope, scopeComparison, syncScopeConditions } from './report-scope-conditions';
 import {syncModelSources} from './report-dataset-catalog';
 import {businessName,reportSourceAliasName,reportSourceLabel} from './report-source-label';
 import ReportSimulation from './report-simulation.vue';
+import ReportComparison from './report-comparison.vue';
 import ReportQueryBoolean from './report-query-boolean.vue';
 import ReportLogicEditor from './report-logic-editor.vue';
 import ReportQueryCase from './report-query-case.vue';
@@ -191,7 +192,7 @@ const queryPreview=computed(()=>{const name=(id:string)=>source(id)?.entityName?
       </div>
     </section>
     <section v-show="tab==='筛选条件'">
-      <div v-if="dataset.scopeConditions?.length" class="query-fixed" aria-label="固定过滤条件"><strong>固定过滤条件</strong><Tag v-for="condition in activeScopes" :key="condition.source+condition.kind" :closable="!readonly&&canDisableScope(condition.kind,catalog)" @close="event=>removeScope(condition,event)">{{readonly||!canDisableScope(condition.kind,catalog)?'🔒 ':''}}{{reportSourceLabel(source(condition.source))}} · {{scopeNames[condition.kind]}}</Tag><details v-if="removedScopes.length" class="query-removed-scopes"><summary>恢复条件（{{removedScopes.length}}）</summary><div class="flex flex-wrap gap-2 pt-2"><Button v-for="condition in removedScopes" :key="condition.source+condition.kind" size="small" :disabled="readonly" @click="restoreScope(condition)">恢复 {{reportSourceLabel(source(condition.source))}} · {{scopeNames[condition.kind]}}</Button></div></details></div>
+      <div v-if="dataset.scopeConditions?.length" class="query-fixed" aria-label="固定过滤条件"><strong>固定过滤条件</strong><Tag v-for="condition in activeScopes" :key="condition.source+condition.kind" :closable="!readonly&&canDisableScope(condition.kind,catalog)" @close="event=>removeScope(condition,event)">{{readonly||!canDisableScope(condition.kind,catalog)?'🔒 ':''}}<ReportComparison v-bind="scopeComparison(source(condition.source)?.title||condition.source,condition.kind)"/></Tag><details v-if="removedScopes.length" class="query-removed-scopes"><summary>恢复条件（{{removedScopes.length}}）</summary><div class="flex flex-wrap gap-2 pt-2"><Button v-for="condition in removedScopes" :key="condition.source+condition.kind" size="small" :disabled="readonly" @click="restoreScope(condition)">恢复 <ReportComparison v-bind="scopeComparison(source(condition.source)?.title||condition.source,condition.kind)"/></Button></div></details></div>
       <ReportQueryBoolean v-if="dataset.whereExpression" v-model="dataset.whereExpression" :fields="conditionFields" :variables="variables" :disabled="readonly" :scope="dataset.id"/>
       <div v-if="dataset.filters.length" class="grid gap-2"><div class="flex items-center justify-between"><strong class="text-sm">已有筛选条件</strong><Tag>旧版条件 · 只读</Tag></div><ReportLogicEditor :rows="dataset.filters" :any="dataset.filterMatch==='ANY'" :labels="dataset.filters.map(row=>(source(row.source)?.title??row.source)+' / '+(source(row.source)?.fields.find(field=>field.id===row.name)?.title??row.name))" disabled/><Tag v-for="(row,index) in dataset.filters.filter(row=>row.context&&!row.groupPath)" :key="index">{{row.name}} · {{variables.find(variable=>variable.id===row.context)?.title??row.context}}</Tag></div><slot name="legacy-filters" />
     </section>

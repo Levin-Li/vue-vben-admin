@@ -6,6 +6,18 @@ export const scopeNames:Record<Kind,string>={
   TENANT:'当前租户', ORGANIZATION:'我的组织（仅所属组织）', ORG_ACCESS:'我有权限的组织',
   PERSONAL:'我的个人数据权限', CONFIDENTIAL:'我的机密访问等级',
 };
+// 固定范围与普通条件使用相同的字段、比较和值布局。
+const comparisons:Record<Kind,[string,string,string,string?]>={
+  TENANT:['租户','等于','用户租户','平台没有当前租户时匹配租户为空的记录'],
+  ORGANIZATION:['组织','等于','用户所属组织','用户没有所属组织时匹配组织为空的记录'],
+  ORG_ACCESS:['组织','在集合内','用户有权限的组织','具有全部组织权限时不额外限制'],
+  PERSONAL:['所属人','等于','用户本人','具有全部个人数据权限时不额外限制'],
+  CONFIDENTIAL:['机密等级','小于等于','用户机密访问等级','机密等级为空也满足；未设置访问等级时仅匹配空值'],
+};
+export function scopeComparison(object:string,kind:Kind){
+  const [field,operator,right,title]=comparisons[kind];
+  return {left:object+'.'+field,operator,right,title};
+}
 export const scopeShort:Record<Kind,string>={
   TENANT:'租户', ORGANIZATION:'组织', ORG_ACCESS:'组织', PERSONAL:'个人', CONFIDENTIAL:'机密等级',
 };

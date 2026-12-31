@@ -4,7 +4,7 @@ import { inject, onBeforeUnmount, ref, watch } from 'vue';
 import { conditionGroup, conditionLeaf, findConditionGroup, readConditionTree, removeConditionNode, writeConditionTree } from './report-condition-tree';
 import { reportQueryValidationKey, reportQueryDatasetScopeKey } from './report-query-validation';
 import ReportConditionTreeNode from './report-condition-tree-node.vue';
-const props = defineProps<{ rows: ConditionRow[]; any?: boolean; disabled?: boolean; scope?: string; create: () => ConditionRow | undefined; summary: (row: ConditionRow) => string }>();
+const props = defineProps<{ rows: ConditionRow[]; any?: boolean; disabled?: boolean; scope?: string; create: () => ConditionRow | undefined; summary: (row: ConditionRow) => string; comparison?:(row:ConditionRow)=>{left:string;operator:string;right:string}|undefined }>();
 const emit = defineEmits<{ edit: [ConditionRow, (()=>void)?]; change: [] }>();
 const tree = ref<ConditionGroup>(readConditionTree(props.rows, props.any));
 const error = ref('');
@@ -25,18 +25,22 @@ function changed() {
 }
 function add(id: string, asGroup: boolean) {
   if (props.disabled) return;
-  const snapshot=JSON.parse(JSON.stringify(props.rows)) as ConditionRow[];
+
   const parent = findConditionGroup(tree.value,id);
+  if(!parent)return;
+  if(asGroup){
+    parent.children.push(conditionGroup());
+    return;
+  }
   creating=true;
   let row:ConditionRow|undefined;
   try {row=props.create();}finally {creating=false;}
   if (!parent || !row) return;
   const leaf = conditionLeaf(row);
-  parent.children.push(asGroup ? conditionGroup([leaf]) : leaf);
+  parent.children.push(leaf);
   changed();
-  const added=parent.children.at(-1)!;
-  const selected=added.kind==='group'?added.children[0]!:added;
-  emit('edit',selected.kind==='condition'?selected.row:row,()=>{if(props.disabled)return;syncing=true;props.rows.splice(0,props.rows.length,...snapshot);tree.value=readConditionTree(props.rows,props.any);syncing=false;error.value='';emit('change');});
+  // 取消新建只移除这一条，保留同级尚未填写的组。
+  emit('edit',row,()=>{if(!props.disabled)remove(leaf.id,false)});
 }
 function remove(id: string, keep: boolean) {
   if (props.disabled) return;
@@ -51,7 +55,7 @@ onBeforeUnmount(()=>validations?.delete(validationId));
 defineExpose({validate});
 </script>
 <template>
-  <div class="condition-tree-scroll" data-condition-tree><ReportConditionTreeNode :node="tree" root :disabled="disabled" :summary="summary" @change="changed" @add="add" @remove="remove" @edit="row=>emit('edit',row)" /></div>
+  <div class="condition-tree-scroll" data-condition-tree><ReportConditionTreeNode :node="tree" root :disabled="disabled" :summary="summary" :comparison="comparison" @change="changed" @add="add" @remove="remove" @edit="row=>emit('edit',row)" /></div>
   <p v-if="error" role="alert" class="text-destructive text-sm">{{ error }}</p>
 </template>
 <style scoped>

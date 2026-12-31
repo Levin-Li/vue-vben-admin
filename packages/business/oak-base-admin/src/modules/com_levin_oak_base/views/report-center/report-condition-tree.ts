@@ -62,10 +62,8 @@ export function writeConditionTree<T extends ConditionRow>(root: ConditionGroup<
       rows.push(node.row);
       return;
     }
-    if (!node.children.length) {
-      if (node === root) return;
-      throw new Error('条件组不能为空，请添加条件或删除该组');
-    }
+    // 空组仅保留在编辑树，不能生成空括号或取反谓词。
+    if (!node.children.length) return;
     next = [...next, `${node.logic === 'OR' ? 'O' : 'A'}${++ordinal}`];
     node.children.forEach(child => visit(child, next, depth + 1));
   }

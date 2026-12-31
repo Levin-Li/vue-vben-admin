@@ -26,10 +26,12 @@ describe('独立数据集编辑的回滚与无限制',()=>{
     expect(wrapper.findAll('[aria-label="删除默认条件"]')).toHaveLength(0);
     await wrapper.setProps({catalog:{...catalog,scopeConditionPermissions:{canDisableTenant:true,canDisableOrganization:true,canDisableConfidential:true,canDisablePersonal:true}}});
     expect(wrapper.findAll('[aria-label="删除默认条件"]')).toHaveLength(4);
+    expect(wrapper.get('.query-fixed').text()).toContain('用户.租户 等于 用户租户');
+    expect(wrapper.findAll('.query-fixed .report-operator')).toHaveLength(4);
     await wrapper.get('[aria-label="删除默认条件"]').trigger('click');expect(dataset.scopeConditions[0]?.enabled).toBe(false);
-    expect(wrapper.get('.query-fixed').text()).not.toContain('🔒 用户 · 当前租户');
+    expect(wrapper.findAll('[data-scope-tag]').map(tag=>tag.text()).join('')).not.toContain('用户.租户 等于 用户租户');
     await wrapper.get('.query-removed-scopes summary').trigger('click');
-    await wrapper.findAll('.query-removed-scopes button').find(button=>button.text().startsWith('恢复 用户')&&button.text().endsWith(' · 当前租户'))!.trigger('click');
+    await wrapper.findAll('.query-removed-scopes button').find(button=>button.text().startsWith('恢复 用户')&&button.text().endsWith('等于 用户租户'))!.trigger('click');
     expect(dataset.scopeConditions[0]?.enabled).toBe(true);
     await wrapper.setProps({disabled:true});expect(wrapper.findAll('[aria-label="删除默认条件"]')).toHaveLength(0);wrapper.unmount();
   });
