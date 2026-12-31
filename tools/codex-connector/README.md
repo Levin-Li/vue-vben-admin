@@ -45,8 +45,13 @@
 
 使用其他兼容客户端时，输入该客户端的名称，选择“新增独立 API Key”。选择对应名称后点击“复制 Key”和“复制接口地址”，分别填入客户端的 API Key 和 Base URL。访问码仅用于本助手，不能登录 ChatGPT。不要把它放入网页链接、日志、源码或工单。复制操作会写入系统剪贴板。重置或停用当前客户端只影响该客户端，退出程序或重新应用连接范围会使所有 Key 失效。
 
+在浏览器打开服务根地址、/v1 或 /v1/ 可查看接入步骤。显示“服务运行中”仅表示当前地址可达，页面不会查询账号和模型。其他设备使用连接助手显示的私网 HTTPS 地址，并先核对、信任导出的公开根证书。127.0.0.1 只能用于运行连接助手的电脑。
+
+窗口启动后自动读取模型，默认选中 Codex 推荐的型号。切换账号后点击“刷新”，选中型号并点击“复制模型 ID”，粘贴到客户端的 model 栏。若读取失败，先检查本机 Codex 登录再刷新。客户端会共用当前账号的额度。
+
 本机 Base URL 为 http://127.0.0.1:17653/v1。支持以下 OpenAI 文本接口子集，使用 Authorization 请求头中的 Bearer 访问码。服务不提供任意模型代理、网页业务技能或命令执行接口。第三方浏览器脚本不能使用兼容客户端接口。
-- GET /v1/models 读取当前 Codex 可用型号。
+- GET /v1/models 读取当前 Codex 可用型号，使用 data[].id 作为 model。
+- GET /v1/models/{id} 读取对应模型对象，未知或隐藏型号返回 404 model_not_found。可在客户端携带有效 Key 先列出模型，再用同一 ID 读取详情，核对两者内容一致。浏览器地址栏不带 Key，直接访问模型接口会返回 401。
 - POST /v1/chat/completions 支持 model、messages、stream 和可选 reasoning_effort。
 - POST /v1/responses 支持 model、input、instructions、stream、reasoning.effort。input 可以为字符串或文本消息数组。
 - stream=true 时返回 SSE。Chat Completions 以 [DONE] 结束，Responses 以 response.completed 结束。断开请求会取消对应任务。不支持外部工具、文件、图片、音频、服务端历史、完整用量统计和其他未声明的参数。部分第三方客户端可能默认附加参数，请以实际联调为准。
@@ -55,6 +60,7 @@
 ## 设计与实现
 
 - certificates.go 使用 Go crypto/x509 和 ECDSA P-256 生成含单个 IP 的服务器证书。按地址保存完整版本后再切换当前版本。证书包通过 [go-pkcs12](https://pkg.go.dev/software.sslmate.com/src/go-pkcs12) 的 Modern2023 编码及随机导出口令保护，签发根私钥不参与导出。连接助手不会通过网络提供证书签发或私钥下载接口。
+- landing.go 在地址和设备校验后渲染静态说明。model_picker.go 在后台通过共享队列读取模型，由桌面线程更新列表。模型详情和列表共用鉴权及目录来源，接口格式见 [OpenAI 模型详情](https://developers.openai.com/api/reference/resources/models/methods/retrieve)。
 - main.go 处理网页协议、来源和配对，control.go 管理 HTTPS、地址及 IP 范围。只使用连接对端 IP，不采信转发头。
 - sessions.go 管理内存中的网页会话、按名称区分的 Key、独立取消和 FIFO 排队。api.go 将文本请求映射到统一模型调用。每个请求单独创建只读临时线程。
 - codex.go 使用官方 App Server 的 stdio 模式，检查 ChatGPT 登录、模型目录和线程限制，禁止网页传入可执行程序、文件、工具或 RPC。命令行版本变化时须复验。启动服务的操作系统用户和本机 Codex 安装必须受信。

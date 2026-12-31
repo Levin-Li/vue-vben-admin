@@ -5,6 +5,7 @@ const [baseURL,apiKey]=readFileSync(0,'utf8').split('\n')
 const sdk=new OpenAI({baseURL,apiKey,maxRetries:0,timeout:115000})
 const models=await sdk.models.list()
 const model=models.data[0].id
+assert.deepEqual(await sdk.models.retrieve(model),models.data[0])
 console.log('SDK models:',models.data.length)
 const content='Reply with exactly the word OK.'
 for(const stream of [false,true]){

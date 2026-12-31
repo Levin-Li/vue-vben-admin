@@ -11,8 +11,39 @@ import (
 	"time"
 )
 
+func isModelPath(path string) bool {
+	return path == "/v1/models" || strings.HasPrefix(path, "/v1/models/")
+}
+
+func apiMessage(code string) string {
+	switch code {
+	case "invalid_api_key", "revoked":
+		return "请在连接助手中复制当前客户端的有效 API Key，使用 Authorization: Bearer <key>。"
+	case "origin":
+		return "兼容接口仅供不携带 Origin 或 Cookie 的客户端使用。管理网页请使用配对连接。"
+	case "model_not_found":
+		return "未找到该模型，请从 GET /v1/models 返回的 data[].id 选择。"
+	case "models":
+		return "请检查当前 Codex 账号的可用模型 ID 和推理强度。"
+	case "login", "cli":
+		return "请在运行连接助手的电脑上安装 Codex 并使用 ChatGPT 登录。"
+	case "method":
+		return "查询模型请用 GET，发送对话请用 POST。"
+	case "unsupported_parameter":
+		return "请检查 JSON 格式、请求大小和参数，仅支持文本对话参数。"
+	case "text_only":
+		return "请填写 model，并为 Chat Completions 提供文本 messages 或为 Responses 提供文本 input。"
+	case "busy":
+		return "连接助手队列已满，请稍后重试。"
+	case "cancelled", "stopped":
+		return "请求已取消或超时，请检查连接和授权。"
+	default:
+		return "Codex 请求失败，请检查登录状态、网络和 CLI 版本。"
+	}
+}
+
 func isAPI(path string) bool {
-	return path == "/v1/models" || path == "/v1/chat/completions" || path == "/v1/responses"
+	return isModelPath(path) || path == "/v1/chat/completions" || path == "/v1/responses"
 }
 
 type textPart struct{ Type, Text string }
@@ -98,7 +129,7 @@ func (b *bridge) compatible(w http.ResponseWriter, r *http.Request, generation i
 	w.Header().Set("Content-Type", "application/json")
 	fail := func(status int, code string) {
 		w.WriteHeader(status)
-		_ = json.NewEncoder(w).Encode(event{"error": event{"type": "invalid_request_error", "message": code, "code": code}})
+		_ = json.NewEncoder(w).Encode(event{"error": event{"type": "invalid_request_error", "message": apiMessage(code), "code": code}})
 	}
 	b.mu.Lock()
 	identity := b.apiIdentity(r.Header.Get("Authorization"))
@@ -112,7 +143,7 @@ func (b *bridge) compatible(w http.ResponseWriter, r *http.Request, generation i
 		fail(403, "origin")
 		return
 	}
-	list := r.URL.Path == "/v1/models"
+	list := isModelPath(r.URL.Path)
 	resp := r.URL.Path == "/v1/responses"
 	if list && r.Method != "GET" || !list && r.Method != "POST" {
 		fail(405, "method")
@@ -238,9 +269,9 @@ func (b *bridge) compatible(w http.ResponseWriter, r *http.Request, generation i
 	if code != "" {
 		if started {
 			if resp {
-				send("error", event{"message": code, "code": code})
+				send("error", event{"message": apiMessage(code), "code": code})
 			} else {
-				send("", event{"error": event{"message": code, "code": code}})
+				send("", event{"error": event{"message": apiMessage(code), "code": code}})
 			}
 		} else if code == "models" {
 			fail(400, code)
@@ -250,9 +281,19 @@ func (b *bridge) compatible(w http.ResponseWriter, r *http.Request, generation i
 		return
 	}
 	if list {
+		id, detail := strings.CutPrefix(r.URL.Path, "/v1/models/")
 		data := []event{}
 		for _, m := range models {
-			data = append(data, event{"id": m.ID, "object": "model", "owned_by": "openai", "created": 0})
+			item := event{"id": m.ID, "object": "model", "owned_by": "openai", "created": 0}
+			if detail && m.ID == id && !strings.Contains(id, "/") {
+				_ = json.NewEncoder(w).Encode(item)
+				return
+			}
+			data = append(data, item)
+		}
+		if detail && id != "" {
+			fail(404, "model_not_found")
+			return
 		}
 		_ = json.NewEncoder(w).Encode(event{"object": "list", "data": data})
 		return

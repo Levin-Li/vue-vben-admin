@@ -90,8 +90,9 @@ func installIfNeeded() bool {
 func procedure(hwnd, msg, w, l uintptr) uintptr {
 	switch msg {
 	case 0x111:
-		if w&65535 > 0 && w&65535 <= backToSettings {
-			pendingAction = int(w & 65535)
+		id := int(w & 65535)
+		if (id > 0 && id <= backToSettings) || id == refreshModels || id == copyModel {
+			pendingAction = id
 		}
 		return 0
 	case 0x10, 2:

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>连接助手 · 接入说明</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7fa;color:#142b43;font:16px/1.7 system-ui,sans-serif}
+main{width:min(680px,92%);margin:7vh auto;padding:clamp(20px,5vw,44px);border:1px solid #dce4eb;background:white;border-radius:18px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font-size:25px;margin:0}
+span{background:#ddf7ed;color:#096249;border-radius:24px;font-weight:600;padding:4px 13px;font-size:14px}
+h2{font-size:17px;margin:26px 0 9px}
+code{font: .94em/1.6 ui-monospace,monospace;overflow-wrap:anywhere;color:#174d86}
+div{background:#eff5fd;border-radius:9px;padding:13px 16px;user-select:all}
+ol{padding-left:1.5em}li{margin:9px 0}
+footer{color:#496277;border-top:1px solid #dde6ef;padding-top:16px;margin-top:24px;font-size:14px}
+</style>
+<main>
+<header><h1>Codex 连接助手</h1><span>● 服务运行中</span></header>
+<h2>OpenAI 兼容地址 · Base URL</h2>
+<div><code>{{.}}</code></div>
+<ol>
+<li>在连接助手窗口填写客户端名称，点击「新增独立 API Key」，再点击「复制 Key」。</li>
+<li>在客户端选择 OpenAI 兼容接口，填写上方地址和 Key。</li>
+<li>在助手窗口选择模型，点击「复制模型 ID」，粘贴到客户端的模型栏。</li>
+</ol>
+<h2>开发者接入</h2>
+请求头使用 <code>Authorization: Bearer &lt;API Key&gt;</code>。<br>
+<code>GET /v1/models</code> 获取列表，<code>GET /v1/models/{id}</code> 查看详情。<br>
+文本对话支持 <code>POST /v1/chat/completions</code> 和 <code>POST /v1/responses</code>。
+<footer>本页仅表示连接助手可达。请在本机登录 Codex。管理网页使用配对连接，无需填写 Key。请勿将 Key 放入网址或分享给他人。</footer>
+</main>
+</html>

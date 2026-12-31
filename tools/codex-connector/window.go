@@ -42,6 +42,9 @@ const (
 	certStatusID
 	certRootID
 	certPasswordID
+	modelListID
+	refreshModels
+	copyModel
 )
 
 func initWindow(lan string) {
@@ -85,8 +88,12 @@ func initWindow(lan string) {
 	widget(button, copyKey, 315, 534, 108, 33, "复制 Key")
 	widget(button, resetKey, 426, 534, 106, 33, "重置 Key")
 	widget(button, revoke, 535, 534, 113, 33, "停用 Key")
-	widget(muted, 0, 22, 577, 624, 42, "网页无需 API Key。每个客户端使用独立的 Key，退出后失效。所有请求共用你的 ChatGPT 额度。")
-	widget(label, hintID, 22, 625, 624, 56, "")
+	widget(label, 0, 22, 582, 78, 26, "模型 ID")
+	widget(combo, modelListID, 101, 576, 295, 32, "")
+	widget(button, refreshModels, 401, 574, 90, 33, "刷新")
+	widget(button, copyModel, 495, 574, 153, 33, "复制模型 ID")
+	widget(muted, 0, 22, 611, 625, 24, "网页无需 Key。独立 Key 退出后失效，所有客户端共用你的 ChatGPT 额度。")
+	widget(label, hintID, 22, 640, 624, 47, "")
 	initCertificatePanel()
 	showWindow()
 }
@@ -140,11 +147,14 @@ func setChoices(id int, ids []string, labels map[string]string, prev []string, e
 
 func (b *bridge) runWindow() {
 	initWindow(suggestion())
+	var picker modelPicker
+	picker.refresh(b)
 	var certUI certificatePanel
 	var previous, hint string
 	var shownDecision chan bool
 	var pageIDs, keys []string
 	for b.root.Err() == nil {
+		picker.update()
 		b.mu.Lock()
 		b.prune()
 		status := "等待网页连接"
@@ -194,7 +204,7 @@ func (b *bridge) runWindow() {
 			enable(refuse, prompt != "")
 			enable(dropPage, len(pages) > 0)
 			enable(save, prompt == "")
-			for _, id := range []int{copyKey, resetKey, revoke, copyAPI} {
+			for _, id := range []int{copyKey, resetKey, revoke} {
 				enable(id, len(keys) > 0)
 			}
 			previous = state
@@ -247,6 +257,14 @@ func (b *bridge) runWindow() {
 		case copyAddress:
 			copyText(endpoint)
 			hint = "已复制连接地址"
+		case refreshModels:
+			picker.refresh(b)
+			hint = ""
+		case copyModel:
+			if id := selectedID(picker.ids, selection(modelListID)); id != "" && picker.pending == nil {
+				copyText(id)
+				hint = "已复制模型 ID：" + id
+			}
 		case copyAPI:
 			copyText(endpoint + "/v1")
 			hint = "已复制 OpenAI 兼容地址"

@@ -95,6 +95,10 @@ func (b *bridge) serve(w http.ResponseWriter, r *http.Request, host string) {
 		fail(403, "origin")
 		return
 	}
+	if (r.Method == http.MethodGet || r.Method == http.MethodHead) && (r.URL.Path == "/" || r.URL.Path == "/v1" || r.URL.Path == "/v1/") {
+		serveLanding(w, r, host)
+		return
+	}
 	if isAPI(r.URL.Path) {
 		b.compatible(w, r, generation)
 		return
