@@ -257,6 +257,7 @@ onBeforeUnmount(() => {
         :page="page"
         :query="query" :reader="reader"
         :export-component="exportComponent"
+        :favorite-key="!reportTenantView && reportId && (user.userInfo?.userId || user.userInfo?.id) ? 'report.favorites.v1.' + copyKey : undefined"
         :preset-code="!reportTenantView && reportId ? 'report.filters.v1.'+reportId : undefined"
         :print-user="String(user.userInfo?.realName||user.userInfo?.name||user.userInfo?.username||'')"
          :print-org="String(user.userInfo?.orgName||user.userInfo?.organizationName||'')" :print-org-id="String(user.userInfo?.orgId||'')"
@@ -265,7 +266,7 @@ onBeforeUnmount(() => {
         <template #actions>
           <Button v-if="canCopy" @click="openCopy">复制为租户报表</Button>
           <button type="button" class="report-tool" :disabled="copying" aria-label="重新加载报表"
-            title="按最新权限和发布版本重新加载，并重置筛选和图表选择" @click="reopenReport">
+            title="按最新权限和发布版本重新加载，恢复上次点选的收藏或初始条件" @click="reopenReport">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>
           </button>
         </template>

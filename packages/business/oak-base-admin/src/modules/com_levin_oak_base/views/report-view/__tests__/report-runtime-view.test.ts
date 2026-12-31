@@ -932,7 +932,7 @@ it('指标卡使用原始数值判断并显示图标、文字和背景',async()=
  wrapper.unmount();
 });
 
-it('手动查询只在应用时提交完整筛选，离开页面丢弃待执行输入',async()=>{
+it('旧版手动查询设置自动按依赖刷新，不显示手动开关',async()=>{
   const config:ReportRuntimePage={...page,filterLayout:{direction:'VERTICAL',label:'TITLE',queryMode:'MANUAL'},
     parameters:[{key:'key',title:'关键字',type:'TEXT',required:false,requiredForAll:false}]};
   const query=vi.fn(async()=>({rows:[],hasMore:false}));
@@ -940,7 +940,8 @@ it('手动查询只在应用时提交完整筛选，离开页面丢弃待执行�
   await flushPromises();query.mockClear();
   await wrapper.get('input[aria-label="关键字"]').setValue('华东');
   expect(query).not.toHaveBeenCalled();
-  await wrapper.get('[data-apply-filters]').trigger('click');await flushPromises();
+  expect(wrapper.find('[data-apply-filters]').exists()).toBe(false);
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledTimes(2));
   expect(query).toHaveBeenCalledTimes(2);
   expect(query).toHaveBeenLastCalledWith('two',{key:'华东'});
   wrapper.unmount();

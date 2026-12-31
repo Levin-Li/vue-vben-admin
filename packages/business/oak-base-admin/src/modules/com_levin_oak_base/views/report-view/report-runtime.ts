@@ -405,14 +405,20 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   }
   async function applyFilters(changes:Record<string,string>){
     if(disposed)return;
-    const affected=state.linked?restoreLinks():new Set<string>();
+    const keys = Object.keys(changes);
+    const touchesLink = [state.linked, ...state.history].some(link => link && (
+      link.values.some(v => keys.includes(v.key)) ||
+      page.components.some(c => c.id===link.source && keys.some(key =>
+        c.localParameters?.some(p => p.key===key) || (allowed.has(key) && (c.parameterKeys==null || c.parameterKeys.includes(key)))))
+    ));
+    const affected=touchesLink ? restoreLinks() : new Set<string>();
     const shared={...state.parameters};
     let global=false;
     for(const [key,value] of Object.entries(changes)){
       if(allowed.has(key)){
         shared[key]=value;
-        if(globalKeys.has(key)||page.components.some(c=>c.parameterKeys==null))global=true;
-        for(const c of page.components)if(c.parameterKeys?.includes(key))affected.add(c.id);
+        if(globalKeys.has(key))global=true;
+        for(const c of page.components)if(c.parameterKeys==null||c.parameterKeys.includes(key))affected.add(c.id);
       }else{
         const owner=page.components.find(c=>c.localParameters?.some(p=>p.key===key));
         if(!owner)continue;

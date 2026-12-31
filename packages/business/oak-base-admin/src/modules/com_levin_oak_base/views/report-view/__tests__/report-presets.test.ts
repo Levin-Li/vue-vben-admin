@@ -132,3 +132,18 @@ it('应用收藏的图表字段时检查所有可选项，拒绝撤权的字段�
   page.components[0]!.chartSelection!.metrics.pop();
   expect(() => resolvePreset(page, saved)).toThrow();
 });
+
+it('浏览器收藏不包含固定日期，七天相对范围在应用时跨月滚动', async () => {
+  const p: ReportRuntimePage = {title:'渠道', layout:'GRID', background:{}, snapshotId:'v1',components:[],
+    parameters:[{key:'when',title:'时间',type:'DATE_RANGE',required:false,requiredForAll:false},
+      {key:'channel',title:'渠道',type:'TEXT',required:false,requiredForAll:false}]};
+  const runtime=createReportRuntime(p,async()=>({rows:[],hasMore:false}));
+  await runtime.refresh({when:'2026-01-01/2026-01-07',channel:'线上'});
+  const fixed=capturePreset(p,runtime.state,{},false,true);
+  expect(fixed.values).toEqual({channel:'线上'});
+  const saved=capturePreset(p,runtime.state,{when:{kind:'DAYS',n:7}},false,true);
+  expect(JSON.stringify(saved)).not.toContain('2026-01-01');
+  expect(resolvePreset(p,saved,new Date(2026,1,3)).shared.when).toBe('2026-01-28/2026-02-03');
+  expect(resolvePreset(p,saved,new Date(2026,1,4)).shared.when).toBe('2026-01-29/2026-02-04');
+  runtime.dispose();
+});

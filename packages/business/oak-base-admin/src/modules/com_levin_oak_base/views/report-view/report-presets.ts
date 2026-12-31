@@ -135,6 +135,7 @@ export function capturePreset(
   state: State,
   dynamic: Dynamic,
   layout: boolean,
+  omitFixedDates = false,
 ): Snapshot {
   const values: Record<string, string> = { ...state.parameters };
   for (const local of Object.values(state.localParameters))
@@ -142,6 +143,9 @@ export function capturePreset(
   for (const item of state.linked?.values ?? []) {
     if (item.previous === undefined) delete values[item.key];
     else values[item.key] = item.previous;
+  }
+  if (omitFixedDates) {
+    for (const p of parameters(page)) if (p.type.startsWith('DATE')) delete values[p.key];
   }
   for (const key of Object.keys(dynamic)) delete values[key];
   const snapshot: Snapshot = {
@@ -154,7 +158,7 @@ export function capturePreset(
     snapshot.selections = clone(state.selections);
     snapshot.pivots = clone(state.pivots);
   }
-  resolvePreset(page, snapshot);
+  resolvePreset(page, omitFixedDates ? withDateDefaults(page, snapshot) : snapshot);
   return snapshot;
 }
 function valid(p: ReportParameter, value: string) {
@@ -284,4 +288,16 @@ export function resolvePreset(
     selections: clone(s.selections ?? {}),
     pivots: clone(s.pivots ?? {}),
   };
+}
+
+
+// 补入本次打开时的日期初值，绝不从本地记录读取固定日期、图表布局或排序。
+export function withDateDefaults(page: ReportRuntimePage, snapshot: Snapshot): Snapshot {
+  const values = { ...snapshot.values };
+  for (const p of parameters(page)) {
+    if (!p.type.startsWith('DATE')) continue;
+    delete values[p.key];
+    if (!Object.hasOwn(snapshot.dynamic, p.key) && p.defaultValue) values[p.key] = p.defaultValue;
+  }
+  return { signature:snapshot.signature, version:snapshot.version, values, dynamic:snapshot.dynamic };
 }

@@ -56,6 +56,7 @@ const props = defineProps<{
   simulationSource?:string;
   simulationOwner?:string;
   presetCode?:string;
+  favoriteKey?:string;
   targetTenantId?: string;
   page: ReportRuntimePage;
   query: ReportRuntimeQuery;
@@ -118,8 +119,6 @@ const runtime = shallowRef(createReportRuntime(props.page, props.query,props.rea
 const state = computed(() => ({...runtime.value.state,components:runtime.value.displayComponents.value}));
 const draft=ref<Record<string,string>>({});
 const dirty=computed(()=>Object.keys(draft.value).length>0);
-const personalMode=ref<'AUTO'|'MANUAL'>();
-const manual=computed(()=>(personalMode.value??props.page.filterLayout?.queryMode)==='MANUAL');
 const sharedValues=computed(()=>({...state.value.parameters,...draft.value}));
 const localValues=(id:string)=>({...state.value.localParameters[id],...draft.value});
 let delay:ReturnType<typeof setTimeout>|undefined;
@@ -134,12 +133,9 @@ function stage(key:string,value:string,type?:string){
   job.stop();cancelExport();printJob.value=undefined;
   draft.value[key]=value;
   clearTimeout(delay);
-  if(!manual.value){
-    if(type==='TEXT'||type==='NUMBER')delay=setTimeout(applyFilters,500);
-    else applyFilters();
-  }
+  if(type==='TEXT'||type==='NUMBER')delay=setTimeout(applyFilters,500);
+  else applyFilters();
 }
-watch(manual,enabled=>{clearTimeout(delay);if(!enabled&&dirty.value)applyFilters();});
 const PrintPanel=defineAsyncComponent(()=>import('./printing/print-panel.vue'));
 const printJob=shallowRef<{sources:import('./printing/print-types').PrintSource[];target?:string;pdf:boolean}>();
 const canPrint=computed(()=>props.page.components.every(c=>c.queryOnly||!props.page.combinations?.[c.id]||runtime.value.canQuery(c.id))&&!dirty.value&&!!props.reader && !!props.exportComponent && !!props.page.snapshotId && !state.value.missingRequired);
@@ -305,10 +301,24 @@ function refresh(parameters: Readonly<Record<string, string>>) {
 const presetGeneration=ref(0);
 const loadingPreset=ref(false);
 function applyPreset(snapshot?:Snapshot) {
+  const initialLoad=loadingPreset.value;
   const value=snapshot?resolvePreset(props.page,snapshot):undefined;
   discard();
   job.stop();cancelExport();showDetail.value=false;loadingPreset.value=false;
-  void runtime.value.applyPreset(value);
+  if (value && !initialLoad && !state.value.linked && Object.keys(state.value.components).length) {
+    const changes: Record<string,string> = {};
+    for (const p of props.page.parameters) {
+      const next = value.shared[p.key] ?? '';
+      if (next !== (state.value.parameters[p.key] ?? '')) changes[p.key] = next;
+    }
+    for (const component of props.page.components) {
+      for (const p of component.localParameters ?? []) {
+        const next = value.locals[component.id]?.[p.key] ?? '';
+        if (next !== (state.value.localParameters[component.id]?.[p.key] ?? '')) changes[p.key] = next;
+      }
+    }
+    if (Object.keys(changes).length) void runtime.value.applyFilters(changes);
+  } else void runtime.value.applyPreset(value);
 }
 const showDetail=ref(false);
 const tabIndex=ref(0);
@@ -327,7 +337,7 @@ function previousLevel(){
 }
 const detail=computed(()=>componentById.value[state.value.linked?.detail??'']);
 function interact(id:string,row:unknown[]) {
-  if(dirty.value)return void message.warning("请先应用筛选条件");
+  if(dirty.value)return void message.warning("筛选更新中，请稍后再试");
   if(!runtime.value.interact(id,row)) {
     message.warning('当前分组值为空、字段已切换或目标不可用，请重新选择');
     return;
@@ -359,16 +369,16 @@ function changeLocal(id:string,key:string,value:string){
 }
 function turnPage(...args:Parameters<typeof runtime.value.turn>){
   if(!dirty.value)void runtime.value.turn(...args);
-  else message.warning('请先应用筛选条件');
+  else message.warning('筛选更新中，请稍后再试');
 }
 function changeSort(id: string, sorting?: ReportSort) {
-  if (dirty.value) return void message.warning('请先应用筛选条件');
+  if (dirty.value) return void message.warning('筛选更新中，请稍后再试');
   job.stop();
   exportGeneration += 1; exporting.value = false; exportTarget.value = undefined;
   void runtime.value.changeSort(id, sorting);
 }
 function changeSelection(id: string, selection: ReportFieldSelection) {
-  if(dirty.value)return void message.warning('请先应用筛选条件');
+  if(dirty.value)return void message.warning('筛选更新中，请稍后再试');
   job.stop();
   exportGeneration += 1; exporting.value = false; exportTarget.value = undefined;
   void runtime.value.changeSelection(id, selection);
@@ -404,10 +414,10 @@ watch(
     const initial = !initialized && props.initialContextKey === props.contextKey
       ? { ...defaults, ...props.initialParameters } : defaults;
     initialized = true;
-    discard(); personalMode.value=undefined;
+    discard();
     presetGeneration.value++;
-    loadingPreset.value=!!props.presetCode;
-    if(!props.presetCode)void runtime.value.refresh(initial);
+    loadingPreset.value=!!props.favoriteKey;
+    if(!props.favoriteKey)void runtime.value.refresh(initial);
   },
   { immediate: true },
 );
@@ -442,15 +452,10 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
         </button>
       </template>
-    <ReportPresets @mode="personalMode=$event" :pending="dirty" v-if="presetCode" :key="presetGeneration" :code="presetCode" :page="page" :state="state" :apply="applyPreset" />
+    <ReportPresets :pending="dirty" v-if="favoriteKey" :key="favoriteKey + presetGeneration" :code="favoriteKey" :page="page" :state="state" :apply="applyPreset" />
     </div>
     <ReportDashboardToolbar v-if="page.dashboard" :key="presetGeneration" :board="page.dashboard" :busy="dashboardBusy" :index="tabIndex" :allow-links="!!presetCode && !targetTenantId" @tab="tabIndex=$event" @refresh="refreshDashboard" />
     <template v-if="!loadingPreset">
-    <div v-if="manual||dirty" class="flex items-center gap-2 py-2">
-      <Button type="primary" data-apply-filters :disabled="!dirty" @click="applyFilters">应用筛选</Button>
-      <Button v-if="dirty" @click="discard">撤销修改</Button>
-      <span v-if="dirty" role="status">筛选待应用，当前仍显示上次结果</span>
-    </div>
     <div v-if="page.parameters.length" :key="String(!!screenTarget)" class="report-parameters" :class="{ 'is-scroll': page.filterLayout?.flow === 'SCROLL' }" :style="{ '--report-parameter-min-width': reportParameterMinWidth }">
       <label v-for="(parameter,index) in page.parameters" v-show="expandedFilters || parameter.required || index<filterCapacity || page.filterLayout?.flow==='SCROLL' " :key="parameter.key" :class="{ 'is-horizontal': page.filterLayout?.direction === 'HORIZONTAL' && page.filterLayout?.label !== 'PLACEHOLDER', 'is-range': parameter.type === 'DATE_RANGE' || parameter.type === 'DATETIME_RANGE' }">
         <span
@@ -543,7 +548,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
         />
       </label>
       <div class="flex items-center gap-2">
-        <Button v-if="!manual" class="report-refresh" @click="dirty?applyFilters():refresh(state.parameters)">查询</Button>
+        <Button class="report-refresh" @click="dirty?applyFilters():refresh(state.parameters)">查询</Button>
         <Button @click="applyPreset()">重置</Button>
       </div>
     </div>
