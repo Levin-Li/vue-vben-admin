@@ -1,3 +1,4 @@
+import { MenuFailure } from './page';
 import { runtimeDirectory, searchMenus } from './runtime-directory';
 import { captureEditorOpen } from '../../shared/ui-semantics';
 import {structuredDrafts} from './structured-draft';
@@ -392,6 +393,10 @@ export function operationTools(ctx: Context) {
           : '请核对页面、权限或当前目标',
       );
       ctx.signal()?.throwIfAborted();
+      if (error instanceof MenuFailure && !journal.unknown()) {
+        ctx.measure?.({kind:'diagnostic',stage:'control',code:error.code});
+        return JSON.stringify({success:false,error:error.code,reason:error.message,arrived:error.code === 'page_not_ready' ? true : undefined});
+      }
       if(error instanceof AwaitingDecision && !journal.unknown()){
         return ctx.redact(JSON.stringify({success:false,executed:false,...error.result,reason:error.message,
           completed:actions.slice(0,-1),retryAllowed:false,otherActionsAllowed:true}));
@@ -465,7 +470,7 @@ export function operationTools(ctx: Context) {
     const nav = authorized() ?? fail('当前页未授权，请从菜单进入','permission');
     const deadline = Date.now() + 12000;
     while (pageLoading(nav.path)) {
-      if (Date.now() > deadline) fail('列表尚未就绪，无法判断记录数，请复查');
+      if (Date.now() > deadline) throw new MenuFailure('page_not_ready');
       await pause(100);
       const live = authorized();
       if (live?.path !== nav.path || live.viewKey !== nav.viewKey)
@@ -911,6 +916,8 @@ export function operationTools(ctx: Context) {
       checkpoint,
     );
 
+    const nav = authorized() ?? fail('页面授权已变化','permission');
+    const destination = nav.path, destinationView = nav.viewKey;
     await settle();
     let page = await snapshot();
     for (
@@ -924,6 +931,11 @@ export function operationTools(ctx: Context) {
       await pause(160);
       page = await snapshot();
     }
+    const active = authorized();
+    if (!active || active.path !== destination || active.viewKey !== destinationView)
+      throw new MenuFailure('navigation_unverified');
+    if (page.summary === '加载中' || pageLoading(nav.path))
+      throw new MenuFailure('page_not_ready');
     const proof = lastVerified?.evaluate('打开菜单',receipts!.read(),page as ObservedPage,title);
     return { result, page, verified: proof?.verified || undefined };
   }

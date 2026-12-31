@@ -69,6 +69,8 @@ export function discoverCapabilities(pages: BusinessPage[], query: string) {
           matchedBy: reasons,
           exact,
           actions: page.actions.slice(0, 8),
+          moreActions: page.actions.length > 8,
+          actionScope: '登记能力不代表当前可用，未列出不能证明无权限',
           help: docs.slice(0, 3),
           notes: operations
             .filter((op) =>

@@ -406,7 +406,7 @@ function getActivePaths() {
 async function clickVisible(path:string,check:()=>Promise<void>){
   await nextTick();
   const item=items.value[path];
-  if(!item || props.mode!=='vertical'||props.collapse)throw Error('当前侧栏不可用');
+  if(!item || props.mode!=='vertical'||props.collapse)throw Object.assign(Error('当前侧栏不可用'), { menuFailure: 'menu_not_ready' });
   for(const ancestor of item.parentPaths){
     const group=subMenus.value[ancestor];
     if(group)openMenu(ancestor,group.parentPaths);
@@ -415,14 +415,14 @@ async function clickVisible(path:string,check:()=>Promise<void>){
   const locate=()=>{
     const matches=[...(menu.value?.querySelectorAll<HTMLElement>('li[role="menuitem"]')??[])].filter(el=>el.dataset.menuPath===path);
     const el=matches[0];
-    if(matches.length!==1||!el||!el.isConnected||el.closest('.is-disabled,[inert],[aria-disabled=true],[hidden]'))throw Error('没有唯一的可用菜单项');
+    if(matches.length!==1||!el||!el.isConnected||el.closest('.is-disabled,[inert],[aria-disabled=true],[hidden]'))throw Object.assign(Error('没有唯一的可用菜单项'), { menuFailure: 'menu_unavailable' });
     return el;
   };
   const el=locate();
   await Promise.all(el.getAnimations?.().map(a=>a.finished.catch(()=>{}))??[]);
   el.scrollIntoView?.({block:'nearest',inline:'nearest'});
   await check();
-  if(locate()!==el||items.value[path]!==item||!el.getClientRects().length||getComputedStyle(el).visibility==='hidden')throw Error('菜单已变化');
+  if(locate()!==el||items.value[path]!==item||!el.getClientRects().length||getComputedStyle(el).visibility==='hidden')throw Object.assign(Error('菜单已变化'), { menuFailure: 'menu_changed' });
   el.click();
 }
 defineExpose({clickVisible});

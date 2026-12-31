@@ -138,6 +138,7 @@
 ## 页面操作
 
 业务页面只需正常编写控件、事件和权限，不手写助手标记或注册业务工具。参阅[共用界面操作](packages/business/admin-framework/docs/ai-agent.md#共用界面操作)及[覆盖检查](scripts/check-shared-actions.mjs)。 下游无插件验证见[独立消费者检查](scripts/verify-agent-consumer.mjs)及[停止与恢复离线检查](scripts/verify-agent-stop.mjs)，仅由框架维护者执行。
+[真实布局和页面执行器验收](scripts/verify-agent-layout.mjs) 加载[隔离测试宿主](scripts/agent-replay/real-layout.mjs)。在前端仓库运行 `node scripts/verify-agent-layout.mjs`，需要 Chrome。使用真实组件和内存数据，不连接线上模型。
 
 ## 独立 SDK 兼容资料（助手面板不加载）
 

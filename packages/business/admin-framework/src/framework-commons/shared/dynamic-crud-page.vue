@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import { captureWriteEvidence } from '../agent-operation-policy';
+import { createdRowVersion } from './created-row-version';
 import CrudHeaderLabel from './crud-header-label.vue';
 import { useCrudRowBackground } from './crud-row-background';
 import { surfaceGradientValue, surfaceBackgroundImage } from '@vben-core/foundation/preferences';
@@ -6832,6 +6834,7 @@ function requestFormClose() {
     content: '关闭将放弃本次未保存的修改。',
     okText: '放弃修改并关闭',
     okType: 'danger',
+    okButtonProps: { type: 'primary', danger: true },
     title: '确认关闭表单？',
     onOk() {
       if (!submitting.value) modalOpen.value = false;
@@ -7411,6 +7414,9 @@ async function handleSubmit(approval?:SubmitGuard) {
       approval.verify(finalPayload);
       approval.attempted = true;
     }
+    const confirmCreated = isCreating ? captureWriteEvidence(false) : undefined;
+    const savingTable = activeListTableStateKey.value;
+    const savedKey = recordKey.value;
     let savedId = String(editingRecord.value?.[recordKey.value] ?? '');
     if (isCreating) {
       const created = await (props.config.apiService?.create &&
@@ -7477,7 +7483,16 @@ async function handleSubmit(approval?:SubmitGuard) {
     else message.success(isCreating ? '创建成功' : '更新成功');
 
     modalOpen.value = false;
+    const priorList = dataSource.value;
     await loadList();
+    // 仅关联本次提交后同一页面实际取得的新列表，不使用陈旧行或仅凭名称确认。
+    if (confirmCreated && savedId && canQuery.value &&
+        pageActive.value && !listError.value && !loading.value && priorList !== dataSource.value &&
+        savingTable === activeListTableStateKey.value && savedKey === recordKey.value) {
+      dataAttrAccess.assertCheckpoint(assignmentCheckpoint);
+      const version = createdRowVersion(dataSource.value, savedKey, savedId, finalPayload);
+      if (version) confirmCreated(savedId, version);
+    }
   } catch (error) {
     if (approval?.attempted) approval.onFailure?.(error);
     showCrudError(error, '保存失败');

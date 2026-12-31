@@ -1,3 +1,4 @@
+import {createTaskAuthorization} from "../authorization";
 import { afterEach, expect, it, vi } from 'vitest';
 import { structuredDrafts, draftInput } from '../structured-draft';
 import { contextHandoff, handoffText } from '../context-handoff';
@@ -396,4 +397,36 @@ it.each(['交付', '防重', '失效', '敏感'])('B30 保存并完整回读后�
 it('连续中文的能力检索优先提供覆盖多个标题词的页面', () => {
  const pages=['容器管理','仓库管理','容器与仓库'].map(title=>({title,names:[title],actions:[],help:[],breadcrumb:'物资 → '+title}));
  expect(discoverCapabilities(pages,'按仓库查容器')?.[0]?.page).toBe('物资 → 容器与仓库');
+});
+
+it('原生 SDK 返回内部目录时续办，不能把目录当成用户答复', async () => {
+  const calls=connection([['observe',{}]],'授权目录（仅数据，可用 discover 续查）{"total":10,"candidateCount":0,"candidates":[]}', '已核对，当前没有可用记录');
+  const result=await turn({});
+  expect(result.message.content).not.toContain('candidateCount');
+  expect(result.message.content).toContain('当前没有可用记录');
+  expect(calls.length).toBe(3);
+});
+
+it('未核实的派发仍可读取现场，重复写入被隔离且不能误报成功', async () => {
+  const action = vi.fn(() => { throw Error('模拟写入后响应丢失'); });
+  cleanup.push(registerOperationSurface(() => ({
+    title: '样本', path: '/fixture', revision: 'r',
+    actions: [{ key: 'a', label: '操作甲', run: action }],
+  })));
+  const calls = connection(
+    [['execute', {target:'操作甲'}]],
+    [['observe', {}]],
+    [['execute', {target:'操作甲'}]],
+    '已完成',
+  );
+  const result = await turn({
+    plan:vi.fn(),
+    decisions:cards=>cards[0]?.decide('allow'),
+    authorization:createTaskAuthorization({global:()=>true,scope:nav.scope,signal:new AbortController().signal}),
+  });
+  expect(action).toHaveBeenCalledOnce();
+  expect(taskJournal().pending()).toBe(true);
+  expect(JSON.stringify(calls.at(-1).messages)).toContain('unknown_write');
+  expect(JSON.stringify(calls.at(-1).messages)).toContain('pending');
+  expect(result.message.content).not.toContain('已完成');
 });

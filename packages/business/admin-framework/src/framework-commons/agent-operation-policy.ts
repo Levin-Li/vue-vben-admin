@@ -55,10 +55,10 @@ type Dispatch = {
 };
 const executing = new Set<Dispatch>();
 /** 只接受同一执行栈内经原业务页面回读确认的对象与版本，回调不能跨操作复用。 */
-export function captureWriteEvidence(){
+export function captureWriteEvidence(required = true){
   const [scope]=executing;
   if(!scope?.readback)return;
-  scope.expectReadback?.();
+  if (required) scope.expectReadback?.();
   return (id:string,version:number)=>{
     if(executing.has(scope)&&!scope.signal?.aborted&&id&&Number.isSafeInteger(version)&&version>0)
       scope.readback?.({id,version});

@@ -99,8 +99,7 @@ function useMixedMenu(): MixedMenuState {
    */
   const handleMenuSelect = (key: string, mode?: string) => {
     if (!needSplit.value || mode === 'vertical') {
-      navigation(key);
-      return;
+      return navigation(key);
     }
     const rootMenu = menus.value.find((item) => item.path === key);
     const _splitSideMenus = rootMenu?.children ?? [];
@@ -111,7 +110,7 @@ function useMixedMenu(): MixedMenuState {
     }
 
     if (shouldNavigateSelectedMenu(rootMenu)) {
-      navigation(key);
+      return navigation(key);
     }
   };
 

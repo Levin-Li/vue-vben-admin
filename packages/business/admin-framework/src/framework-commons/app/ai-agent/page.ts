@@ -95,6 +95,7 @@ export function directory(
   nav: Navigation,
   includeViews = false,
   breadcrumbs?: Map<string, string>,
+  menuPaths?: Map<string, string>,
 ) {
   const entries = new Map<string, string>();
   function visit(menus: Menu[], parents: string[] = []) {
@@ -115,6 +116,8 @@ export function directory(
           page?.title ||
           canonical.split('/').pop();
         if (title && (route || page || (!nav.resolve && menu.name))) {
+          // 同一规范地址有多个菜单别名时保留歧义，不能按最后一项代选。
+          menuPaths?.set(canonical, menuPaths.has(canonical) ? '' : path);
           entries.set(canonical, title.slice(0, 80));
           breadcrumbs?.set(
             canonical,
@@ -594,6 +597,21 @@ export function pageTools(
 }
 
 // 仅按授权树中的业务名称解析，不接受模型传入的路由、脚本或外部链接。
+const menuReasons = {
+  page_not_ready: '已切换页面，但页面仍在加载，请重新观察',
+  menu_unavailable: '当前授权菜单中没有唯一可操作的入口，请重新查阅目录',
+  invalid_route: '目标未注册、已隐藏或不支持站内打开',
+  menu_not_ready: '菜单组件未就绪，请重新观察布局',
+  menu_changed: '菜单节点已变化，未点击，请重新观察',
+  navigation_failed: '菜单选择未完成，请核对当前页面、弹窗和导航状态',
+  navigation_unverified: '菜单已选择，但未核实到达目标页，请重新观察当前页面',
+  refresh_failed: '授权目录刷新失败，未执行菜单选择',
+};
+export class MenuFailure extends AgentPlanError {
+  constructor(readonly code: keyof typeof menuReasons) {
+    super(menuReasons[code]);
+  }
+}
 export async function openSidebar(
   navigate: () => Navigation | undefined,
   title: string,
@@ -603,13 +621,19 @@ export async function openSidebar(
   const before = navigate();
   const guard = before?.captureSessionGuard?.();
   if (!before?.selectSidebar || !guard || !title.trim())
-    throw new AgentPlanError('侧栏不可用');
+    throw new MenuFailure('menu_not_ready');
   const scope = before.scope?.();
   const path = before.path,
     key = before.viewKey;
   await guard();
   signal?.throwIfAborted();
-  await before.refreshMenus?.();
+  try {
+    await before.refreshMenus?.();
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (error instanceof AgentPlanError) throw error;
+    throw new MenuFailure('refresh_failed');
+  }
   await guard();
   signal?.throwIfAborted();
   await checkpoint?.();
@@ -624,45 +648,59 @@ export async function openSidebar(
   // 仅匹配当前授权目录产生的完整标题或原始层级名。不能截取路径尾段猜测目标。
   function match(active:Navigation){
     const paths=new Map<string,string>();
-    const matches=[...directory(active,true,paths)].filter(([key,label])=>
+    const menuPaths = new Map<string, string>();
+    const matches=[...directory(active,true,paths,menuPaths)].filter(([key,label])=>
       label===title.trim()||paths.get(key)===title.trim());
     const entry=matches.length===1?matches[0]:undefined;
-    return entry&&{path:entry[0],label:entry[1],breadcrumb:paths.get(entry[0])};
+    if (!entry) return;
+    const menuPath = menuPaths.get(entry[0]);
+    if (menuPath) return {path:entry[0],menuPath,label:entry[1],breadcrumb:paths.get(entry[0])};
   }
   const initial=match(nav);
   const dest=initial?.path;
   function unchanged(active:Navigation){
     const found=match(active);
-    return !!found&&found.path===dest&&found.label===initial?.label&&found.breadcrumb===initial?.breadcrumb;
+    return !!found&&found.path===dest&&found.menuPath===initial?.menuPath&&found.label===initial?.label&&found.breadcrumb===initial?.breadcrumb;
   }
-  if (!dest)
-    throw new AgentPlanError(
-      '未找到唯一的已授权菜单，请核对完整标题和发布状态',
-    );
-  await nav.selectSidebar(dest, async () => {
-    await guard();
+  if (!dest || !initial)
+    throw new MenuFailure('menu_unavailable');
+  try {
+    await nav.selectSidebar(initial.menuPath, async () => {
+      await guard();
+      signal?.throwIfAborted();
+      await checkpoint?.();
+      const current = navigate();
+      if (
+        !current ||
+        current.path !== path ||
+        current.viewKey !== key ||
+        current.scope?.() !== scope ||
+        !unchanged(current)
+      )
+        throw new AgentPlanError('菜单或当前授权已经变化');
+    });
+  } catch (error) {
     signal?.throwIfAborted();
-    await checkpoint?.();
-    const current = navigate();
-    if (
-      !current ||
-      current.path !== path ||
-      current.viewKey !== key ||
-      current.scope?.() !== scope ||
-      !unchanged(current)
-    )
-      throw new AgentPlanError('菜单或当前授权已经变化');
-  });
+    if (error instanceof AgentPlanError) throw error;
+    const code = (error as { menuFailure?: keyof typeof menuReasons })?.menuFailure;
+    throw new MenuFailure(code && Object.hasOwn(menuReasons, code) ? code : 'navigation_failed');
+  }
   for (let attempt = 0; attempt < 100; attempt++) {
     signal?.throwIfAborted();
     const now = navigate();
     if (!now) break;
+    if (now.scope?.() !== scope) throw new AgentPlanError('授权已变化');
     if (now.path === dest && unchanged(now)) {
       await guard();
       await nextTick();
-      return '已从侧栏选择并进入' + title + '，请核对当前页面结果';
+      signal?.throwIfAborted();
+      await checkpoint?.();
+      const arrived = navigate();
+      if (!arrived || arrived.scope?.() !== scope || arrived.path !== dest || !unchanged(arrived))
+        throw new MenuFailure('navigation_unverified');
+      return '已从授权菜单进入' + title + '，请核对当前页面结果';
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  throw new AgentPlanError('未能核验侧栏打开结果');
+  throw new MenuFailure('navigation_unverified');
 }

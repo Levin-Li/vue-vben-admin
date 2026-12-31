@@ -4,8 +4,8 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router';
 
 import type { MenuRecordRaw } from '@vben/runtime/types';
 
-import { computed, onMounted, ref, useSlots, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { computed, nextTick, onMounted, ref, useSlots, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
 import { useRefresh } from '@vben/runtime/hooks';
 import { $t, i18n } from '@vben/runtime/locales';
@@ -375,10 +375,45 @@ const {
   sidebarVisible,
 } = useMixedMenu();
 const sidebarRef=ref<{clickVisible:(path:string,check:()=>Promise<void>)=>Promise<void>}>();
-defineExpose({selectSidebar(path:string,check:()=>Promise<void>){
-  if(!sidebarRef.value)throw Error('当前布局未显示侧栏');
-  return sidebarRef.value.clickVisible(path,check);
-}});
+const menuRouter = useRouter();
+function menuFailure(code: string): never {
+  throw Object.assign(new Error(code), { menuFailure: code });
+}
+function authorizedEntry(path: string) {
+  if (!/^\/(?!\/)[^?#\\]+$/.test(path)) menuFailure('invalid_route');
+  const matches: MenuRecordRaw[] = [];
+  const visit = (items: MenuRecordRaw[]) => {
+    for (const item of items) {
+      if (item.show === false || item.disabled) continue;
+      if (item.path === path) matches.push(item);
+      if (item.children) visit(item.children);
+    }
+  };
+  visit(accessStore.accessMenus);
+  if (matches.length !== 1 || (matches[0]!.children?.length && !matches[0]!.navigateOnClick))
+    menuFailure('menu_unavailable');
+  const target = menuRouter.resolve(path);
+  const record = target.matched.at(-1);
+  if (!record || record.redirect || record.path.includes(':') || target.meta.link ||
+      target.meta.openInNewWindow || target.meta.hideInMenu)
+    menuFailure('invalid_route');
+}
+async function selectSidebar(path: string, check: () => Promise<void>) {
+  await nextTick();
+  authorizedEntry(path);
+  const recheck = async () => {
+    await check();
+    authorizedEntry(path);
+  };
+  // 常规展开侧栏保留真实点击。其它布局使用快捷收藏与竖向菜单共享的选择入口。
+  if (layout.value === 'sidebar-nav' && sidebarVisible.value &&
+      !sidebarCollapsed.value && !isMobile.value && sidebarRef.value) {
+    return sidebarRef.value.clickVisible(path, recheck);
+  }
+  await recheck();
+  await handleMenuSelect(path, 'vertical');
+}
+defineExpose({ selectSidebar });
 
 // 侧边多列菜单
 const {

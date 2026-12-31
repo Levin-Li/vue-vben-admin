@@ -160,8 +160,9 @@ async function refreshAuthorizedMenus() {
 }
 function selectSidebar(path:string,check:()=>Promise<void>) {
   const target=router.resolve(path);
-  if(!layoutMenu.value || !target.matched.length || target.meta.link || target.meta.openInNewWindow || target.redirectedFrom)
-    throw Error('侧栏目标不可用');
+  if (!layoutMenu.value) throw Object.assign(Error('布局未就绪'), {menuFailure:'menu_not_ready'});
+  if (!target.matched.length || target.meta.link || target.meta.openInNewWindow || target.redirectedFrom)
+    throw Object.assign(Error('侧栏目标不可用'), {menuFailure:'invalid_route'});
   return layoutMenu.value.selectSidebar(path,check);
 }
 function assistantScope() {

@@ -62,6 +62,8 @@ export function menuOverview(nav: Navigation, request: string) {
       titleTerms: [...new Set(segments.filter(term => p.title.includes(term)))],
       group: safe(p.breadcrumb) && p.breadcrumb !== p.title ? p.breadcrumb : undefined,
       actions: p.actions.filter(safe).slice(0, 5),
+      moreActions: p.actions.filter(safe).length > 5,
+      actionScope: '目录摘要，仅供发现。未列出不代表无权限，可用 discover 续查并观察实际页面',
     })),
     candidateCount: matches.length,
     sample: matches.length ? undefined : labels.slice(0, 12),

@@ -39,7 +39,7 @@ function handleMenuOpen(key: string, path: string[]) {
 }
 const menuRef=ref<{clickVisible:(path:string,check:()=>Promise<void>)=>Promise<void>}>();
 defineExpose({clickVisible(path:string,check:()=>Promise<void>){
- if(!menuRef.value)throw Error('侧栏尚未就绪');
+ if(!menuRef.value)throw Object.assign(Error('侧栏尚未就绪'), { menuFailure: 'menu_not_ready' });
  return menuRef.value.clickVisible(path,check);
 }});
 </script>

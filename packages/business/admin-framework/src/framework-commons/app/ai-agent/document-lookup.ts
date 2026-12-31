@@ -263,6 +263,7 @@ export function createDocumentLookup(
           audience: doc.audience,
           page: page?.breadcrumb,
           actions: page?.actions.slice(0, 5),
+          moreActions: page && page.actions.length > 5 ? true : undefined,
         };
       });
     return {
