@@ -10,16 +10,24 @@ import {
 } from '../connector-download';
 
 afterEach(() => vi.unstubAllGlobals());
-it('只接收本机或指定端口的私网加密地址', () => {
+it('只接收本机或指定端口的私网 HTTP 和 HTTPS 地址', () => {
   for (const url of [
     localAddress,
+    'http://10.1.2.3:17653',
+    'http://172.16.1.1:17653',
+    'http://192.168.1.1:17653',
     'https://10.1.2.3:17653',
     'https://172.31.0.1:17653',
     'https://192.168.2.7:17653',
   ])
     expect(validConnectorAddress(url)).toBe(true);
   for (const url of [
-    'http://192.168.1.1:17653',
+    'http://8.8.8.8:17653',
+    'http://172.32.0.1:17653',
+    'http://10.1.1.1:17653/v1',
+    'http://user@10.1.1.1:17653',
+    'http://192.168.1.1:80',
+    'http://010.1.1.1:17653',
     'https://172.32.1.1:17653',
     'https://10.0.0.256:17653',
     'https://127.0.0.1:17653',

@@ -21,7 +21,7 @@ export const downloads = [
 
 export function validConnectorAddress(raw: string) {
   if (raw === localAddress) return true;
-  if (!/^https:\/\/\d+\.\d+\.\d+\.\d+:17653$/.test(raw)) return false;
+  if (!/^https?:\/\/\d+\.\d+\.\d+\.\d+:17653$/.test(raw)) return false;
   try {
     const url = new URL(raw);
     const [a, b] = url.hostname.split('.').map(Number);

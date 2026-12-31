@@ -48,7 +48,20 @@ const (
 	copyModel
 	settingsFolder
 	settingsPathID
+	protocolID
 )
+
+// 下拉选项决定协议，粘贴地址不能绕过明文确认。
+func lanURL(raw string, plain bool) string {
+	raw = strings.TrimSuffix(strings.TrimSpace(raw), "/")
+	if strings.HasPrefix(raw, "https://") || strings.HasPrefix(raw, "http://") {
+		_, raw, _ = strings.Cut(raw, "://")
+	}
+	if plain {
+		return "http://" + raw
+	}
+	return "https://" + raw
+}
 
 func initWindow(n networkSettings, l limits) {
 	lan := n.Address
@@ -67,8 +80,17 @@ func initWindow(n networkSettings, l limits) {
 	widget(label, addressID, 142, 124, 386, 24, "")
 	widget(button, copyAddress, 530, 117, 118, 33, "复制地址")
 	widget(muted, 0, 22, 162, 625, 23, "每个网页都要单独确认。请核对网站、设备和六位数字，拒绝陌生请求。")
-	widget(toggle, lanID, 22, 193, 600, 27, "允许局域网连接（应用后自动保存，重启时恢复）")
-	widget(label, 0, 22, 234, 102, 23, "加密地址")
+	widget(toggle, lanID, 22, 193, 325, 27, "允许局域网连接（重启时恢复）")
+	widget(label, 0, 358, 195, 78, 26, "连接协议")
+	widget(combo, protocolID, 440, 190, 205, 30, "")
+	addChoice(protocolID, "HTTPS（加密）")
+	addChoice(protocolID, "HTTP（明文）")
+	if strings.HasPrefix(lan, "http://") {
+		choose(protocolID, 1)
+	} else {
+		choose(protocolID, 0)
+	}
+	widget(label, 0, 22, 234, 102, 23, "局域网地址")
 	widget(field, tlsID, 127, 229, 515, 29, lan)
 	widget(label, 0, 22, 268, 102, 23, "IP 白名单")
 	widget(field, ipsID, 127, 263, 515, 29, n.IPs)
@@ -161,6 +183,7 @@ func setChoices(id int, ids []string, labels map[string]string, prev []string, e
 
 func (b *bridge) runWindow(restoreErr error) {
 	initWindow(b.savedLAN, b.limit)
+	plain := selection(protocolID) == 1
 	var picker modelPicker
 	picker.refresh(b)
 	var certUI certificatePanel
@@ -200,7 +223,7 @@ func (b *bridge) runWindow(restoreErr error) {
 		endpoint := "http://" + address
 		mode := "仅本机"
 		if b.lan != nil {
-			endpoint = "https://" + b.lanAddr
+			endpoint = lanURL(b.lanAddr, b.lanHTTP)
 			mode = "指定设备"
 			if len(b.allow) == 0 {
 				mode = "全部局域网"
@@ -234,6 +257,15 @@ func (b *bridge) runWindow(restoreErr error) {
 		}
 		certUI.refresh(&hint)
 		action := nextAction()
+		if next := selection(protocolID) == 1; next != plain {
+			plain = next
+			setText(tlsID, lanURL(value(tlsID), plain))
+			if plain {
+				hint = "HTTP 不加密，API Key 和对话可能被截获。仅在可信局域网使用，应用设置后生效。"
+			} else {
+				hint = "HTTPS 需要匹配此 IP 的证书，应用设置后生效。"
+			}
+		}
 		if action >= manageCertificates && action <= backToSettings {
 			// 输入和点击可能在同一轮事件到达，先清理上次输入的提示。
 			certUI.refresh(&hint)
@@ -259,13 +291,28 @@ func (b *bridge) runWindow(restoreErr error) {
 			b.mu.Unlock()
 		case save:
 			lan, ips, on := value(tlsID), value(ipsID), checked(lanID)
-			if on && strings.TrimSpace(ips) == "" && !ask("白名单为空，局域网内任何设备都能发起连接。网页仍须确认，兼容客户端仍须使用 API Key。继续吗？") {
+			draft := networkSettings{on, lanURL(lan, plain), strings.TrimSpace(ips)}
+			if on {
+				if _, _, err := parseLAN(draft.Address, draft.IPs); err != nil {
+					hint = err.Error()
+					continue
+				}
+			}
+			var warnings []string
+			if on && plain {
+				warnings = append(warnings, "HTTP 将明文传输 API Key、对话和工具数据，可能被截获或篡改。仅限可信网络。")
+			}
+			if on && draft.IPs == "" {
+				warnings = append(warnings, "白名单为空，所有私网设备均可申请连接。")
+			}
+			if len(keys)+len(pages) > 0 {
+				warnings = append(warnings, "应用后断开网页并取消在途请求。原 Key 保留，适用于新范围。")
+			}
+			if len(warnings) > 0 && !ask(strings.Join(warnings, "\n")+"\n确认保存并应用吗？") {
 				continue
 			}
-			if len(keys)+len(pages) > 0 && !ask("应用后将断开网页并取消当前请求。所有已保存的 Key 仍有效，适用于新的访问范围。继续吗？") {
-				continue
-			}
-			if err := b.applyNetwork(networkSettings{on, strings.TrimRight(strings.TrimSpace(lan), "/"), strings.TrimSpace(ips)}); err != nil {
+			setText(tlsID, draft.Address)
+			if err := b.applyNetwork(draft); err != nil {
 				hint = "当前仅本机运行，下次启动仍使用上次保存的设置。" + err.Error()
 			} else {
 				hint = "设置已保存，下次启动自动恢复。网页请重新配对。"

@@ -23,5 +23,8 @@ func serveLanding(w http.ResponseWriter, r *http.Request, host string) {
 	if r.TLS != nil {
 		scheme = "https://"
 	}
-	_ = landing.Execute(w, scheme+host+"/v1")
+	_ = landing.Execute(w, struct {
+		URL      string
+		PlainLAN bool
+	}{scheme + host + "/v1", r.TLS == nil && host != address})
 }

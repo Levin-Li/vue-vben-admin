@@ -777,3 +777,31 @@ it('无模型时只放行已授权的纯导航，按钮和回车共用判断', a
   expect(disabled()).toBe(true);
   wrapper.unmount();
 });
+
+it('私网 HTTP 表单提示明文风险，并拒绝将 API 路径当成网页连接地址', async () => {
+  const fetcher = vi.fn(async () => Response.json({ version: 1 }));
+  vi.stubGlobal('fetch', fetcher);
+  const wrapper = mount(AgentPanel, {
+    props: { userId: 'lan-form', accessToken: 'test' },
+  });
+  try {
+    await wrapper.get('.agent-launcher').trigger('click');
+    await flushPromises();
+    await wrapper.get('[aria-label="模型与连接"]').trigger('click');
+    await wrapper.get('select[aria-label="选择模型"]').setValue('local-codex');
+    await flushPromises();
+    await wrapper.get('[aria-label="连接地址"]').trigger('click');
+    const input = wrapper.get('#connection-address');
+    const target = 'http://192.168.1.5:17653';
+    await input.setValue(target + '/v1');
+    await wrapper.get('.local-address').trigger('submit');
+    expect(wrapper.get('.address-help').text()).toContain('不含 /v1');
+    await input.setValue(target);
+    expect(wrapper.get('.address-help').text()).toContain('HTTP 明文传输');
+    await input.setValue('https://192.168.1.5:17653');
+    expect(wrapper.get('.address-help').text()).not.toContain('明文传输');
+  } finally {
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  }
+});

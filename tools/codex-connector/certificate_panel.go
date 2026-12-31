@@ -89,9 +89,9 @@ func (p *certificatePanel) refresh(hint *string) {
 			if err != nil {
 				status = err.Error()
 			}
-			match := "与当前加密地址不同，签发不受影响"
-			if "https://"+ip+":17653" == strings.TrimRight(strings.TrimSpace(value(tlsID)), "/") {
-				match = "与当前加密地址匹配"
+			match := "与当前局域网 IP 不同，签发不受影响"
+			if host, _, e := parseLAN(value(tlsID), ""); e == nil && host == ip+":17653" {
+				match = "与当前局域网 IP 匹配"
 			}
 			info = fmt.Sprintf("%s  ·  %s  ·  到期 %s\n%s", ip, status, c.leaf.NotAfter.Local().Format("2006-01-02 15:04"), match)
 			rootInfo = "根证书到期 " + c.root.NotAfter.Local().Format("2006-01-02") + "    SHA-256 指纹\n" + fingerprint(c.root)
@@ -165,7 +165,7 @@ func (p *certificatePanel) handle(action int) string {
 		}
 		p.clearSecret()
 		p.nextUpdate = time.Time{}
-		return "证书已保存。请在运行服务的电脑上核对加密地址，再点“应用设置”。"
+		return "证书已保存。请在运行服务的电脑上选择 HTTPS 并核对局域网地址，再点“应用设置”。"
 	case exportRoot, exportServer:
 		server := action == exportServer
 		if server && !ask("为 "+ip+" 导出加密的服务器私钥及证书？请只发送给该服务器的管理员。") {

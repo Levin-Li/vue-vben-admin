@@ -195,3 +195,29 @@ it('本人保存的本机型号失效时禁止静默改用默认型号', async (
   expect(local.ready.value).toBe(true);
   local.disconnect();
 });
+
+it.each(['http', 'https'])('私网 %s 连接使用原协议、独立配对且禁止重定向', async (scheme) => {
+  const local = useLocalAgent();
+  const target = scheme + '://192.168.7.10:17653';
+  Object.defineProperty(window, 'isSecureContext', {
+    configurable: true,
+    value: true,
+  });
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ version: 1 }))
+    .mockResolvedValueOnce(Response.json({ models: activeModels }))
+    .mockResolvedValueOnce(Response.json({}));
+  vi.stubGlobal('fetch', fetcher);
+  await local.switchAddress(target);
+  expect(local.ready.value).toBe(true);
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+    target + '/status',
+    target + '/pair',
+  ]);
+  expect(fetcher.mock.calls[1]?.[1]).toMatchObject({
+    credentials: 'omit',
+    redirect: 'error',
+  });
+  local.disconnect();
+});

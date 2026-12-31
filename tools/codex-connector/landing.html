@@ -19,7 +19,8 @@ footer{color:#496277;border-top:1px solid #dde6ef;padding-top:16px;margin-top:24
 <main>
 <header><h1>Codex 连接助手</h1><span>● 服务运行中</span></header>
 <h2>OpenAI 兼容地址 · Base URL</h2>
-<div><code>{{.}}</code></div>
+<div><code>{{.URL}}</code></div>
+{{if .PlainLAN}}<p><strong>当前使用局域网 HTTP。</strong>API Key、对话和工具数据以明文传输，仅在可信网络使用。</p>{{end}}
 <ol>
 <li>在连接助手窗口填写客户端名称，点击「新增独立 API Key」，再点击「复制 Key」。</li>
 <li>在客户端选择 OpenAI 兼容接口，填写上方地址和 Key。</li>

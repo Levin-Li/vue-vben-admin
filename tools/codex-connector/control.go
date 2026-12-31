@@ -48,13 +48,13 @@ func (b *bridge) permitted(ip netip.Addr, host string, encrypted bool) bool {
 	if host == address {
 		return ip.IsLoopback()
 	}
-	return encrypted && b.lanAddr == host && b.lan != nil && private(ip) && (len(b.allow) == 0 || b.allow[ip])
+	return encrypted == !b.lanHTTP && b.lanAddr == host && b.lan != nil && private(ip) && (len(b.allow) == 0 || b.allow[ip])
 }
 
 func parseLAN(raw, list string) (string, map[netip.Addr]bool, error) {
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.Port() != "17653" || raw != "https://"+u.Host {
-		return "", nil, fmt.Errorf("地址示例 https://192.168.1.10:17653")
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Port() != "17653" || raw != u.Scheme+"://"+u.Host {
+		return "", nil, fmt.Errorf("请使用 HTTP 或 HTTPS 私网地址，端口为 17653")
 	}
 	ip, err := netip.ParseAddr(u.Hostname())
 	if err != nil || !private(ip) {
@@ -84,6 +84,7 @@ func (b *bridge) disableLAN() {
 	old := b.lan
 	b.lan = nil
 	b.lanAddr = ""
+	b.lanHTTP = false
 	b.allow = nil
 	b.invalidate()
 	b.mu.Unlock()
@@ -116,13 +117,18 @@ func (b *bridge) startNetwork(n networkSettings, persist bool) error {
 	if e != nil {
 		return e
 	}
-	dir := certFolder()
-	if dir == "" {
-		return fmt.Errorf("无法打开证书目录")
-	}
-	pair, e := serverPair(dir, strings.Split(host, ":")[0], time.Now())
-	if e != nil {
-		return e
+	plain := strings.HasPrefix(raw, "http://")
+	var tlsConfig *tls.Config
+	if !plain {
+		dir := certFolder()
+		if dir == "" {
+			return fmt.Errorf("无法打开证书目录")
+		}
+		pair, e := serverPair(dir, strings.Split(host, ":")[0], time.Now())
+		if e != nil {
+			return e
+		}
+		tlsConfig = &tls.Config{Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12}
 	}
 	ln, e := net.Listen("tcp4", host)
 	if e != nil {
@@ -132,18 +138,26 @@ func (b *bridge) startNetwork(n networkSettings, persist bool) error {
 		ln.Close()
 		return err
 	}
-	srv := &http.Server{ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 125 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 8192, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { b.serve(w, r, host) }), TLSConfig: &tls.Config{Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12}}
+	srv := &http.Server{ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 125 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 8192, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { b.serve(w, r, host) }), TLSConfig: tlsConfig}
 	b.mu.Lock()
 	b.lan = srv
 	b.lanAddr = host
+	b.lanHTTP = plain
 	b.allow = allow
 	b.mu.Unlock()
 	go func() {
-		if e := srv.ServeTLS(ln, "", ""); e != http.ErrServerClosed {
+		var err error
+		if plain {
+			err = srv.Serve(ln)
+		} else {
+			err = srv.ServeTLS(ln, "", "")
+		}
+		if err != http.ErrServerClosed {
 			b.mu.Lock()
 			if b.lan == srv {
 				b.lan = nil
 				b.lanAddr = ""
+				b.lanHTTP = false
 				b.invalidate()
 			}
 			b.mu.Unlock()

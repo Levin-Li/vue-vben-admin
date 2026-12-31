@@ -74,6 +74,7 @@ type bridge struct {
 	decision   chan bool
 	lan        *http.Server
 	lanAddr    string
+	lanHTTP    bool // 仅显式选择明文时为真，不能从 TLS 错误推导
 	allow      map[netip.Addr]bool
 	generation int
 	root       context.Context

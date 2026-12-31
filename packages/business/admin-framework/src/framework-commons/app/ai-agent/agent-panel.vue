@@ -153,11 +153,18 @@ const {
 const addressDraft = ref(localAddress);
 const addressVisible = ref(false);
 const addressWarning = ref('');
+const addressHelp = computed(() => {
+  const raw = addressDraft.value.trim().replace(/\/$/, '');
+  if (raw !== localAddress && raw.startsWith('http://')) {
+    return 'HTTP 明文传输，仅限可信网络。HTTPS 网页可能阻止连接。';
+  }
+  return '请粘贴连接助手的 HTTP 或 HTTPS 地址，不含 /v1。';
+});
 function applyAddress() {
   const next = addressDraft.value.trim().replace(/\/$/, '');
   if (!validConnectorAddress(next)) {
     addressWarning.value =
-      '请粘贴助手窗口复制的地址，例如 https://192.168.1.20:17653';
+      '请填写私网 HTTP 或 HTTPS 地址，端口为 17653，不含 /v1。';
     return;
   }
   addressWarning.value = '';
@@ -1857,6 +1864,7 @@ async function send(answering = false) {
                 type="text"
                 maxlength="80"
                 :disabled="busy || !!pendingWrite"
+                @input="addressWarning = ''"
               />
               <button
                 class="text-primary"
@@ -1866,9 +1874,7 @@ async function send(answering = false) {
                 连接
               </button>
               <div class="address-help">
-                <span>{{
-                  addressWarning || '其他电脑请粘贴连接助手复制的加密地址。'
-                }}</span>
+                <span role="status">{{ addressWarning || addressHelp }}</span>
                 <button
                   type="button"
                   class="text-primary"
