@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { captureWriteEvidence } from '../agent-operation-policy';
 import { createdRowVersion } from './created-row-version';
+import QueryDateRange from './query-date-range.vue';
 import CrudHeaderLabel from './crud-header-label.vue';
 import { useCrudRowBackground } from './crud-row-background';
 import { surfaceGradientValue, surfaceBackgroundImage } from '@vben-core/foundation/preferences';
@@ -11482,7 +11483,7 @@ watch(
                 :disabled="isSearchFieldInteractionDisabled(item.field)"
                 @update:value="updateSearchFieldInput(item.field, $event)"
               />
-              <DatePicker.RangePicker
+              <QueryDateRange
                 v-else-if="item.kind === 'range' && item.format !== 'time'"
                 :value="searchState[item.key]"
                 :disabled="getSearchRangeDisabled(item)"

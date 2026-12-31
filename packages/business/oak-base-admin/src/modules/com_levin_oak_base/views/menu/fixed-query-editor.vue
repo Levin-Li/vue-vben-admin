@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import QueryDateRange from '@levin/admin-framework/framework-commons/shared/query-date-range.vue';
 import type { MenuFixedQuery } from '@levin/admin-framework/framework-commons/menu-fixed-query';
 import type { CrudPageConfig } from '@levin/admin-framework/framework-commons/shared/types';
 
@@ -437,7 +438,7 @@ function filterTreeNode(input: string, node: Record<string, any>) {
                 {{ item.kind === 'range' ? item.label : item.field.label }}
               </Checkbox>
             </template>
-            <DatePicker.RangePicker
+            <QueryDateRange
               v-if="item.kind === 'range' && item.format !== 'time'"
               v-model:value="values[item.key]"
               :disabled="!selected.includes(item.key)"

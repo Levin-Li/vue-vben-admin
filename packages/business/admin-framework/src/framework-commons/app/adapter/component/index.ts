@@ -69,7 +69,7 @@ const RadioGroup = defineAsyncComponent(() =>
   import('ant-design-vue/es/radio').then((res) => res.RadioGroup),
 );
 const RangePicker = defineAsyncComponent(() =>
-  import('ant-design-vue/es/date-picker').then((res) => res.RangePicker),
+  import('../../../shared/query-date-range.vue'),
 );
 const Rate = defineAsyncComponent(() => import('ant-design-vue/es/rate'));
 const Select = defineAsyncComponent(() => import('ant-design-vue/es/select'));

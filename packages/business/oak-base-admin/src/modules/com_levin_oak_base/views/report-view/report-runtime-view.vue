@@ -300,13 +300,6 @@ async function exportReport(pivotComponent?:ReportRuntimePage['components'][numb
 
 
 // 条件或数据版本变化后，旧导出请求不得再次下载，即使条件随后恢复原值。
-function refresh(parameters: Readonly<Record<string, string>>) {
-  job.stop();
-  exportGeneration += 1;
-  exporting.value = false;
-  exportTarget.value = undefined;
-  void runtime.value.refresh(parameters);
-}
 const presetGeneration=ref(0);
 const loadingPreset=ref(false);
 const hasFilters=computed(()=>props.page.parameters.length>0 || props.page.components.some(
@@ -462,7 +455,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
     <Teleport :to="headingTarget || 'body'" :disabled="!headingTarget">
     <div class="screen-tools" :class="{'in-heading':!!headingTarget}" role="group" aria-label="报表操作">
       <button v-if="allowSimulation && !screenTarget" type="button" @click="simulation=true">真实数据模拟</button>
-      <slot name="heading-actions"></slot>
+      <slot name="heading-actions"><slot name="actions"></slot></slot>
       <Tooltip :title="fitScreen?'退出一屏':'一屏展示'" :trigger="['hover','focus']"><button type="button" class="report-tool" :aria-label="fitScreen?'退出一屏':'一屏展示'"
          :aria-pressed="fitScreen" @click="fitScreen=!fitScreen">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="fitScreen?'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6':'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6'"/></svg>
@@ -478,7 +471,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
     </div>
     </Teleport>
     <ReportDashboardToolbar v-if="page.dashboard" :key="presetGeneration" :board="page.dashboard" :busy="dashboardBusy" :index="tabIndex" :allow-links="!!presetCode && !targetTenantId" @tab="tabIndex=$event" @refresh="refreshDashboard" />
-    <div v-if="page.parameters.length || $slots.actions || favoriteKey" class="report-filter-strip" :class="{'has-fields':page.parameters.length}">
+    <div v-if="page.parameters.length || (favoriteKey && hasFilters)" class="report-filter-strip">
       <div v-if="page.parameters.length" :key="String(!!screenTarget)" class="report-parameters" :style="{ '--report-parameter-min-width': reportParameterMinWidth }">
         <Tooltip v-for="parameter in page.parameters" :key="parameter.key" :title="filterHint(parameter)"
           :open="!!(sharedValues[parameter.key] || parameter.type==='TIME_GRAIN') && (hoveredFilter===parameter.key || focusedFilter===parameter.key)">
@@ -530,7 +523,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
         />
         <ReportDateRange
           v-else-if="parameter.type === 'DATE_RANGE' || parameter.type === 'DATETIME_RANGE'"
-          :value="rangeValue(parameter.key)"
+          :value="rangeValue(parameter.key)" :period="shortcuts[parameter.key]"
           :show-time="parameter.type === 'DATETIME_RANGE'"
           :value-format="parameter.type === 'DATE_RANGE' ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss'"
           :style="{ minWidth: `${reportParameterMinimumWidthRem(parameter.type)}rem` }"
@@ -569,14 +562,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
         </label>
         </Tooltip>
       </div>
-      <div class="screen-tools filter-actions">
-        <slot name="actions">
-          <Tooltip v-if="page.parameters.length" title="刷新报表" :trigger="['hover','focus']">
-            <button type="button" aria-label="刷新报表" class="report-tool" @click="dirty?applyFilters():refresh(state.parameters)">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>
-            </button>
-          </Tooltip>
-        </slot>
+      <div v-if="favoriteKey && hasFilters" class="screen-tools filter-actions">
         <ReportPresets :active-periods="shortcuts" :pending="dirty" v-if="favoriteKey && hasFilters" :key="favoriteKey + presetGeneration" :code="favoriteKey" :page="page" :state="state" :apply="applyPreset" />
       </div>
     </div>
@@ -615,7 +601,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
     </Modal>
     <ReportSurface :components="surface.components" :layout="page.layout" :layout-rows="surface.layoutRows" :layout-defaults="page.styleDefaults?.layout">
       <template #default="{ componentId, position, bounded }">
-          <ReportRuntimeCard :sorting="state.sorting[componentId]" @sort-change="changeSort" :simulated="!!screenTarget" :bounded="bounded" :style="position" :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[componentId]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="localValues(componentId)" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty && runtime.canQuery(componentId)" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="turnPage" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value) => changeLocal(componentId, key, value)" @selection-change="(value) => changeSelection(componentId, value)" />
+          <ReportRuntimeCard :sorting="state.sorting[componentId]" @sort-change="changeSort" :simulated="!!screenTarget" :bounded="bounded" :style="position" :printing="canPrint" @print="openPrint" @print-page="(id,value)=>state.pivotPages[id]=value" @pie-change="(id,value)=>state.pie[id]=value" :restored-pivot="state.pivots[componentId]" @layout-change="(id,axes)=>state.pivots[id]=axes" :org-load-api="orgLoadApi" v-if="componentById[componentId]" :key="`${contextKey}:${componentId}`" :component="componentById[componentId]!" :spacing-defaults="page.styleDefaults?.chart" :component-state="state.components[componentId]" :local-values="localValues(componentId)" :active-periods="shortcuts" :selection="state.selections[componentId]" :layout="page.layout" :missing-required="state.missingRequired" :export-enabled="!!exportComponent && !dirty && runtime.canQuery(componentId)" @refresh="refreshComponent" :paged="!!reader" :diagnostics="reader?.diagnostics" @turn="turnPage" @cancel-query="runtime.cancel" @interact="interact" @export="openExport" @local-change="(key, value, period) => changeLocal(componentId, key, value, period)" @selection-change="(value) => changeSelection(componentId, value)" />
       </template>
     </ReportSurface>
     <PrintPanel v-if="printJob && reader" v-bind="printJob" :page="page" :reader="reader" :user="printUser||''" :org="printOrg||''" :org-id="printOrgId" :code="presetCode?.replace('report.filters.v1.','report.print.v1.')" @close="printJob=undefined"/>
@@ -656,10 +642,10 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
   background-position: center;
 }
 .report-filter-strip {display:flex;align-items:center;gap:.625rem;flex-wrap:wrap;margin-bottom:.75rem}
-.report-filter-strip.has-fields {padding:.625rem .75rem;background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius)}
+.report-filter-strip {padding:0;border:0;background:transparent}
 .report-parameters {display:flex;align-items:center;gap:.5rem;flex:1 1 16rem;flex-wrap:wrap;min-width:0}
 .report-parameters label {display:flex;flex:1 1 8rem;min-width:0;max-width:100%}
-.report-parameters label.is-range {flex:2 1 min(100%,var(--report-parameter-min-width))}
+.report-parameters label.is-range {flex:2 1 min(100%,calc(var(--report-parameter-min-width) + 6.75rem))}
 .report-parameters label.is-time {flex-basis:13rem}
 .report-parameters label :deep(> *) {width:100%;max-width:100%;min-width:0!important}
 .screen-tools.filter-actions,.screen-tools.in-heading {margin:0 0 0 auto}

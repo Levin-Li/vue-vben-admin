@@ -94,7 +94,7 @@ function periodLabel(key:string){
 }
 function save() {
   const title=name.value.trim();
-  if(title==='开发默认') return message.warning('请使用其他名称');
+  if(title==='系统默认') return message.warning('请使用其他名称');
   if(!title || title.length>64) return message.warning('请输入收藏名称');
   let snapshot:Snapshot;
   try {
@@ -119,7 +119,7 @@ function save() {
     <template #content>
       <div class="favorites">
         <div class="entry">
-          <button type="button" :aria-pressed="!records.selected" @click="useDefault">开发默认</button>
+          <button type="button" :aria-pressed="!records.selected" @click="useDefault">系统默认</button>
         </div>
         <div v-for="item in records.items" :key="item.name" class="entry">
           <button type="button" :disabled="pending" :aria-pressed="records.selected===item.name" @click="apply(item)">{{item.name}}</button>
@@ -143,7 +143,7 @@ function save() {
   </Modal>
 </template>
 <style scoped>
-.favorites { display:grid; gap:.5rem; width:min(17rem,75vw); }
+.favorites { display:grid; gap:.5rem; width:min(12.375rem,75vw); }
 .entry { display:flex; align-items:center; gap:.5rem; }
 .entry > button:first-child { flex:1; text-align:left; overflow-wrap:anywhere; padding:.25rem; }
 .entry button:first-child::before { content:''; display:inline-block; width:1.25rem; }

@@ -163,3 +163,22 @@ const actions = [
 ## 字段组合提示
 
 `CrudFieldConfig.formTooltip` 用于在表单标签旁显示悬停说明。普通文本输入也提供同样的提示。字段校验和提交前校验仍分别由 `validator` 和 `transformSubmit` 执行。提示不授予读写权限。
+
+## 日期范围快捷选择
+
+标准列表、动态表单和菜单固定查询使用公共组件。自定义页面可直接导入。
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import QueryDateRange from '@levin/admin-framework/framework-commons/shared/query-date-range.vue';
+const dates = ref<string[]>();
+</script>
+<template>
+  <QueryDateRange v-model:value="dates" value-format="YYYY-MM-DD" aria-label="业务日期" />
+</template>
+```
+
+开启 `show-time` 并将 `value-format` 设为 `YYYY-MM-DDTHH:mm:ss` 可自动填写首日零点至末日 23:59:59。纯日期返回起止日期，未传值格式时使用 Dayjs。最近 N 天含今天，本周从周一开始，本季度按自然季度计算。近半年、近一年按日历月回推，起点不重复计入。快捷选择触发一次值更新及 change 事件，第三个参数为相对时间规则，手选不带规则。组件不负责存储和查询。
+
+任一端不可编辑或设置自定义日期时间限制时，不展示批量快捷填值。日历、页面默认查询方式和服务端权限约束继续生效。可选“本季度”验证起止月份，清空后应恢复占位提示。

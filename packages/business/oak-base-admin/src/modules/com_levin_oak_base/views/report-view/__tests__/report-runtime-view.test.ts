@@ -668,7 +668,7 @@ describe('报表运行页面', () => {
     await flushPromises();
     await wrapper.findAll('button').find((button) => button.attributes('aria-label')?.startsWith('导出') && button.classes().includes('report-icon-button'))!.trigger('click');
     await wrapper.get('[data-export-confirm]').trigger('click');
-    await wrapper.findAll('button').find((button) => button.attributes('aria-label') === '刷新报表')!.trigger('click');
+    await wrapper.get('button.report-icon-button[aria-label^="刷新"]').trigger('click');
     finish({ title: '报表', columns: ['名称'], formats: [{ kind: 'PLAIN' }], rows: [['旧数据']] });
     await flushPromises();
     expect(excel.download).not.toHaveBeenCalled();
