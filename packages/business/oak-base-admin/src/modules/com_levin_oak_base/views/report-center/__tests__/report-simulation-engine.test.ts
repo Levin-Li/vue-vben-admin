@@ -24,14 +24,15 @@ it('同一页面复用线程，发生错误后销毁并重建',async()=>{
   }finally{vi.unstubAllGlobals()}
 });
 
-it('按数据库品牌渲染不同本地矢量图标，未知品牌使用通用数据库',()=>{
+it('按数据库品牌渲染本地官方标识，未知品牌使用通用数据库',()=>{
   const paths=new Set<string>();
-  for(const type of ['MySQL','Oracle','PostgreSQL','MariaDB','SQLServer','ClickHouse','SQLite','MongoDB','Redis','DuckDB']){
+  for(const type of ['MySQL','Oracle','PostgreSQL','MariaDB','SQLServer','ClickHouse','Dameng','Kingbase','H2','SQLite','MongoDB','Redis','DuckDB']){
     const wrapper=mount(DatabaseIcon,{props:{type}});
-    paths.add(wrapper.get('svg path').attributes('d')!);
+    if (['SQLite','MongoDB','Redis','DuckDB'].includes(type)) paths.add(wrapper.get('svg path').attributes('d')!);
+    else paths.add(wrapper.get('img').attributes('src')!);
     wrapper.unmount();
   }
-  expect(paths.size).toBe(10);
+  expect(paths.size).toBe(13);
   const fallback=mount(DatabaseIcon,{props:{type:'unknown'}});
   expect(fallback.get('svg').attributes('data-database')).toBe('generic');
   fallback.unmount();

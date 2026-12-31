@@ -1007,3 +1007,33 @@ it('查看页仅保留适屏图标，分辨率模拟仅在设计预览中可用'
     expect(wrapper.text()).toContain('真实数据模拟');
   } finally { wrapper.unmount(); }
 });
+
+it('图表筛选只显示占位符并在有值时提供悬停和聚焦提示', async () => {
+  const scoped: ReportRuntimePage = { ...page, parameters: [], components: [{
+    ...page.components[0]!, parameterKeys: [],
+    localParameters: [{ key:'channel', title:'销售渠道', type:'TEXT', required:false, requiredForAll:false }],
+  }] };
+  const wrapper = mount(ReportRuntimeView, {
+    props:{page:scoped, query:async()=>({rows:[],hasMore:false}), contextKey:'viewer'},
+    global:{stubs:{...stubs, ATooltip:{props:['title','open'],template:'<span :data-open="open"><slot/></span>'}}},
+  });
+  try {
+    await flushPromises();
+    const group=wrapper.get('[aria-label="图表筛选条件"]');
+    const input=group.get('input[aria-label="销售渠道"]');
+    expect(input.attributes('placeholder')).toBe('销售渠道');
+    expect(group.text()).not.toContain('销售渠道');
+    await input.setValue('线上');
+    await input.trigger('change');
+    await flushPromises();
+    await group.get('label').trigger('mouseenter');
+    expect(group.find('[data-open="true"]').exists()).toBe(true);
+    await group.get('label').trigger('mouseleave');
+    await group.get('label').trigger('focusin');
+    expect(group.find('[data-open="true"]').exists()).toBe(true);
+    await input.setValue('');
+    await input.trigger('change');
+    await flushPromises();
+    expect(group.find('[data-open="true"]').exists()).toBe(false);
+  } finally { wrapper.unmount(); }
+});
