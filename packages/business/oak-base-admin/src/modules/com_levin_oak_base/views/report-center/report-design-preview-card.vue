@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ReportSheetView from '../report-view/report-sheet-view.vue';
+import { css, evaluateFormats } from './report-formats';
 import { cardSize } from './report-size';
 import '../report-view/report-card-size.css';
 import { reportFontSize } from '../report-center/report-font';
@@ -32,6 +33,11 @@ const size = computed(() => cardSize(props.component, !!props.bounded, !props.fu
 // 使用当前字段配置生成固定示例，不访问接口或执行未保存的查询。
 const selectedFields = computed(() => {
   const all = props.dataset?.fields || [];
+  const selection = props.component.chartSelection;
+  if (selection && ['LINE','BAR'].includes(props.component.type)) {
+    const ids = [...selection.defaultDimensions, ...selection.defaultMetrics];
+    return ids.flatMap(id => all.filter(field => field.fieldId === id && (!props.component.selectedFields || props.component.selectedFields.includes(id))));
+  }
   return props.component.selectedFields ? props.component.selectedFields.map((id) => all.find((field) => field.fieldId === id)).filter((field): field is NonNullable<typeof field> => Boolean(field)) : all;
 });
 const fields = computed(() => {
@@ -68,13 +74,35 @@ const formats = computed(() => fields.value.map((field) => {
   }
   return { kind, unit: field.unit };
 }));
-const rows = computed(() => ['示例甲', '示例乙', '示例丙'].map((label, row) =>
+// 固定的展示样本不参与真实取数和比例计算。
+const rows = computed(() => (props.component.plotMode==='GAUGE'?['示例甲']:['示例甲', '示例乙', '示例丙']).map((label, row) =>
   fields.value.map((field, index) => {
     const metadata = props.catalog.sources.find((source) => source.id === field.source)?.fields.find((item) => item.id === field.name);
+    if (['LINE','BAR','PIE'].includes(props.component.type)) {
+      const metric = index-visibleDimensionCount.value;
+      if(metric<0)return index===0?label:'分组1';
+      if(props.component.plotMode==='GAUGE')return 72;
+      if(props.component.plotMode==='MAP')return [[116.4,39.9],[121.5,31.2],[113.3,23.1]][row]?.[metric];
+      if(props.component.plotMode==='WATERFALL')return [60,-20,35][row];
+      if(props.component.plotMode==='PERCENT')return percentSample(index);
+      if(props.component.type==='PIE')return [20,30,50][row]!*(metric+1);
+    }
     if (field.aggregation === 'NONE' && !['INTEGER', 'DECIMAL'].includes(metadata?.type || '')) return index === 0 ? label : `分组${row + 1}`;
     return (row + 1) * (index + 1) * 12000;
   }),
 ));
+// 同一分类只有一个分组。单维样本按指标给出预设比例。
+function percentSample(index:number) {
+  const offset = index - visibleDimensionCount.value;
+  if (fields.value.length - visibleDimensionCount.value === 1) return 100;
+  return offset === 0 ? 40 : offset === 1 ? 60 : 0;
+}
+const cells = computed(() => {
+  if (props.component.type !== 'PIE' && props.component.plotMode !== 'PERCENT') return;
+  return rows.value.map((_, row) => Object.fromEntries(fields.value.map((_, index) =>
+    ['percent' + index, props.component.type === 'PIE' ? ['20','30','50'][row]! : String(percentSample(index))])));
+});
+const paints = computed(()=>rows.value.map(row=>evaluateFormats(props.component.formatRules,fields.value.map(f=>f.fieldId??''),row)));
 const metric = computed(() => formatReportNumber(rows.value[0]?.[0], formats.value[0]).text);
 const chartReady = computed(() => columns.value.length >= 2);
 const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component.type)
@@ -89,14 +117,14 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
     <div v-else-if="missingChartOutput" class="design-preview-empty">无权查看此图表所需的字段</div>
     <div v-else-if="!fields.length" class="design-preview-empty">请选择报表数据和展示字段</div>
-    <div v-else-if="component.type === 'METRIC'" class="design-preview-metric">{{ metric }}</div>
-    <ReportChart :reference-line="component.referenceLine" :plot-mode="component.plotMode" :pie-style="component.pieStyle" v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" :dimension-count="visibleDimensionCount" :aspect-ratio="!size.height && (!component.heightMode || component.heightMode==='AUTO') ? component.aspectRatio : undefined" :height="size.plot" />
+    <div v-else-if="component.type === 'METRIC'" class="design-preview-metric" :style="css(paints[0]?.[0])">{{ metric }}</div>
+    <ReportChart :paints="paints" :cells="cells" :reference-line="component.referenceLine" :plot-mode="component.plotMode" :pie-style="component.pieStyle" v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" :dimension-count="visibleDimensionCount" :aspect-ratio="!size.height && (!component.heightMode || component.heightMode==='AUTO') ? component.aspectRatio : undefined" :height="size.plot" />
     <div v-else-if="component.type !== 'TABLE'" class="design-preview-empty">请配置图表分类和数值字段</div>
     <ReportSheetView v-if="component.sheet" :sheet="component.sheet" :fields="fields.map(f=>f.fieldId??'')" :rows="rows.slice(0,1)"/>
     <div v-else-if="fields.length && (component.type === 'TABLE' || (chartReady && component.showTable))" class="design-preview-table-wrap">
       <table class="design-preview-table">
         <thead><tr><th v-for="(column, index) in columns" :key="index">{{ column }}</th></tr></thead>
-        <tbody><tr v-for="(row, rowIndex) in rows" :key="rowIndex"><td v-for="(value, index) in row" :key="index">{{ formatReportNumber(value, formats[index]).text }}</td></tr></tbody>
+        <tbody><tr v-for="(row, rowIndex) in rows" :key="rowIndex"><td v-for="(value, index) in row" :key="index" :style="css(paints[rowIndex]?.[index])">{{ paints[rowIndex]?.[index]?.icon }}{{ formatReportNumber(value, formats[index]).text }}</td></tr></tbody>
       </table>
     </div>
     </CardContent>

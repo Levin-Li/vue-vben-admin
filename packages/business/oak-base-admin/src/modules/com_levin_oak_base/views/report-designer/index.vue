@@ -416,9 +416,8 @@ async function save() {
 }
 
 
-async function workingPreview(stepId?:string,_before=false,_chartId?:string,_through?:number) {
-  // 统一保存后读取，禁止将当前条件树提交到取数接口。
-  if (await save()) await preview(stepId);
+async function saveAndPreview() {
+  if (await save()) await preview(undefined, false, current.value);
 }
 const datasetPreviewSize = ref<5 | 10>(5);
 async function savePreviewDataset(id:string,size:5|10) {
@@ -536,6 +535,12 @@ onDeactivated(suspendDesigner);
 onActivated(resumeDesigner);
 // pagehide 发生在确认离开之后。仅恢复被该事件停用的页面，不唤醒缓存中的其他标签。
 let suspendedByBrowser = false;
+// 刷新和关闭标签不经过路由守卫。不要把设计或业务数据写进浏览器存储。
+function protectChanges(event: BeforeUnloadEvent) {
+  if (inactive || !current.value || (!saving.value && JSON.stringify(design.value) === savedSnapshot.value)) return;
+  event.preventDefault();
+  event.returnValue = true;
+}
 function hideDesigner() {
   if (inactive) return;
   suspendedByBrowser = true;
@@ -547,10 +552,12 @@ function restoreDesigner() {
   resumeDesigner();
 }
 onMounted(() => {
+  window.addEventListener('beforeunload', protectChanges);
   window.addEventListener('pagehide', hideDesigner);
   window.addEventListener('pageshow', restoreDesigner);
 });
 onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', protectChanges);
   window.removeEventListener('pagehide', hideDesigner);
   window.removeEventListener('pageshow', restoreDesigner);
 });
@@ -577,7 +584,7 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
           <Button @click="designEditor?.openSimulator(user.userInfo?.id)">分辨率模拟预览</Button>
           <Button :disabled="!canChangeHistory || cursor<1" @click="travel(-1)">撤销</Button>
           <Button :disabled="!canChangeHistory || cursor+1>=history.length" @click="travel(1)">重做</Button>
-          <Button v-if="canPreview && !readonly" :disabled="!canChangeHistory" @click="workingPreview()">保存并预览</Button>
+          <Button v-if="canPreview && !readonly" :disabled="!canChangeHistory" @click="saveAndPreview()">保存并预览</Button>
           <Button v-if="canPreview" :disabled="saving || externalMetadataLoading" @click="preview()">预览已保存草稿</Button>
           <Button type="primary" :loading="saving" :disabled="readonly || blocked || imagePending || externalMetadataLoading" @click="save">{{ externalMetadataLoading ? '正在读取外部目录' : '保存设计' }}</Button>
         </div>
@@ -588,7 +595,7 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
             :context="context" :tenant="tenantId" :viewer="previewService" :dirty="JSON.stringify(design)!==savedSnapshot"
             :enabled="canChangeHistory && !sharedOpen && !shareTarget && loadedContext===context"
             :can-read="canPreview" @replace="design=$event" />
-          <ReportDesignEditor @preview-step="workingPreview" ref="designEditor" v-model="design" :catalog="catalog" :disabled="readonly || blocked || saving"
+          <ReportDesignEditor ref="designEditor" v-model="design" :catalog="catalog" :disabled="readonly || blocked || saving"
             :allow-external-data-sources="canUseExternal"
             :external-database-types="externalDatasetTypes"
             :external-source-provider="externalSourceProvider"

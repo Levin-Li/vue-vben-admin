@@ -1,7 +1,7 @@
 // @vitest-environment node
 import {it,expect} from 'vitest';
 import {PGlite} from '@electric-sql/pglite';
-import {simulationPlan} from '../report-simulation';
+import {simulationPlan,simulationStages} from '../report-simulation';
 import {reportSourceLabel,externalLabel} from '../report-source-label';
 
 it('只模拟引用列并用参数执行关联、筛选和汇总后过滤',async()=>{
@@ -14,6 +14,16 @@ it('只模拟引用列并用参数执行关联、筛选和汇总后过滤',async
     const plan=simulationPlan({id:'ds',root:'users',fields:[{name:'name',fieldId:'total',source:'users',aggregation:'COUNT'}],filters:[],relations:['related'],whereExpression:{op:'CONTAINS',args:[{op:'FIELD',name:'users:name'},{op:'TEXT',value:'示例'}]},havingExpression:{op:'GE',args:[{op:'FIELD',name:'total'},{op:'NUMBER',value:'1'}]}},{sources,relations:[{id:'related',leftSource:'users',leftField:'name',rightSource:'orgs',rightField:'name',multipliesLeft:false}]},[]);
     expect(plan.sql).not.toMatch(/unused|users|orgs|c1/);
     expect((await db.query(plan.sql,plan.args)).rows).toEqual([{out0:5}]);
+    const stages=simulationStages({id:'d',root:'users',relations:[],filters:[],limit:1,
+      fields:[{source:'users',name:'unused',fieldId:'n',aggregation:'NONE',sort:'ASC'},{source:'users',name:'unused',fieldId:'sum',aggregation:'SUM'}],
+      whereExpression:{op:'GE',args:[{op:'FIELD',name:'users:unused'},{op:'NUMBER',value:'2'}]},
+      havingExpression:{op:'GE',args:[{op:'FIELD',name:'sum'},{op:'NUMBER',value:'3'}]}});
+    const counts=[];
+    for(const stage of stages){
+      const query=simulationPlan(stage.dataset,{sources,relations:[]},[]);
+      counts.push((await db.query(query.sql,query.args)).rows.length);
+    }
+    expect(counts).toEqual([5,4,3,1]);
     await expect(db.query('SELECT FROM WHERE')).rejects.toMatchObject({code:'42601'});
   }finally{await db.close()}
 },30000);

@@ -176,7 +176,7 @@ try {
           .getByText('报表设计已保存', { exact: true })
           .last()
           .waitFor();
-        await page.getByRole('button', { name: '预览当前设计' }).click();
+        await page.getByRole('button', { name: '预览已保存草稿' }).click();
         await page
           .locator('.ant-modal .report-responsive-table tbody tr')
           .first()

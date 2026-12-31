@@ -26,3 +26,30 @@ describe('公共条件节点交互',()=>{
     expect(wrapper.getComponent(Node).emitted('add')?.[1]).toEqual([node.id,true]);wrapper.unmount();
   });
 });
+
+it('取反区分整组和单条，铅笔保留可访问名称且只读不提供写入按钮',async()=>{
+  const leaf=conditionLeaf({groupPath:'A1'});
+  const node=reactive(conditionGroup([leaf]));
+  const wrapper=mount(Node,{props:{node,root:true,summary:()=> '名称 等于 甲'}});
+  try {
+    const group=wrapper.get('[aria-label="条件组取反"]');
+    const item=wrapper.get('[aria-label="单条条件取反"]');
+    expect(item.text()).toBe("取反");
+    expect(group.text()).toBe('取反');
+    expect(wrapper.get('.collapse-button').text()).toContain('条件组');
+    expect(wrapper.get('.group-count').text()).toBe('1');
+    await group.trigger('click');
+    expect(group.attributes('aria-pressed')).toBe('true');
+    expect(item.attributes('aria-pressed')).toBe('false');
+    await item.trigger('click');
+    expect(item.attributes('aria-pressed')).toBe('true');
+    const pencil=wrapper.get('[aria-label="编辑条件"]');
+    expect(pencil.text()).toBe('');
+    expect(pencil.find('svg').exists()).toBe(true);
+    await pencil.trigger('click');
+    expect(wrapper.emitted('edit')?.[0]).toEqual([leaf.row]);
+    await wrapper.setProps({disabled:true});
+    expect(wrapper.find('.leaf-edit').exists()).toBe(false);
+    expect(wrapper.findAll('.negate-button:disabled')).toHaveLength(2);
+  } finally {wrapper.unmount()}
+});

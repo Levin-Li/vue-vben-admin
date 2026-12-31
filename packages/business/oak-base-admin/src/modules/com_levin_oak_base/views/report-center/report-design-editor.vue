@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReportSimulation from './report-simulation.vue';
 import {reportSourceLabel} from './report-source-label';
 import { tenantReportSource } from '../../report-agent-boundary';
 import { extendedPlots,allowsReference,isExtendedPlot } from './report-plot-modes';
@@ -84,7 +85,7 @@ const props = defineProps<{
 const queryValidations=new Map<symbol,QueryEditorValidation>();
 provide(reportQueryValidationKey,queryValidations);
 function finishDataset(save:boolean){if(save){for(const validation of queryValidations.values())if(validation.scope===editingDataset.value){const error=validation.validate();if(error){message.warning(error);return;}}}closeDataset(save);}
-const emit = defineEmits<{ 'save-preview-dataset': [string, 5 | 10]; 'preview-step':[string,boolean,string?,number?]; 'image-pending': [boolean]; 'external-loading': [boolean]; 'preview-saved-dataset': [string]; 'share-dataset': [string]; 'copy-shared-dataset': [] }>();
+const emit = defineEmits<{ 'save-preview-dataset': [string, 5 | 10]; 'image-pending': [boolean]; 'external-loading': [boolean]; 'preview-saved-dataset': [string]; 'share-dataset': [string]; 'copy-shared-dataset': [] }>();
 // 页面草稿只在本地编辑；保存与发布由上层统一调用后端服务。
 const design = defineModel<ReportPageDesign>({ required: true });
 // 未提供身份与组织上下文键时，即使调用方误开开关也不加载外部目录。
@@ -955,11 +956,7 @@ function copyDataset(index: number) {
             :aria-label="`数据集 ${index + 1} ${step.label}`"
             @click="datasetSteps[dataset.id] = step.value">{{ ({ALL:'全部配置',RELATIONS:'关联哪些数据',FIELDS:'按什么统计、算什么',FILTERS:'先筛选哪些记录',RESULT:'只保留哪些统计结果'})[step.value] }}</Button>
         </nav>
-        <div v-if="allowSavedDataPreview && !datasetOnly && !disabled" class="my-2 flex flex-wrap items-center gap-2">
-          <Button size="small" @click="emit('preview-step',dataset.id,false)">预览当前步骤（真实数据）</Button>
-          <Button v-if="!dataset.sharedDatasetId && (dataset.having?.length || dataset.limit)" size="small" @click="emit('preview-step',dataset.id,true)">对比筛选及限榜前的统计</Button>
-          <small>按当前已填内容预览整张报表，不保存草稿。</small>
-        </div>
+        <ReportSimulation v-if="!dataset.sharedDatasetId && !datasetOnly && !disabled && dataset.permissionModel!=='DATASET'" :dataset="dataset" :catalog="catalogFor(dataset)" :variables="[]" />
         <p class="bg-muted mb-3 rounded px-3 py-2 text-sm" aria-label="统计口径"><strong>统计口径　</strong>{{ describeReport(dataset,catalogFor(dataset)) }}</p>
         <div v-show="showDatasetStep(dataset.id, 'RELATIONS')" :data-report-step="'relations'">
         <div class="flex flex-wrap items-center gap-2">
@@ -1471,7 +1468,7 @@ function copyDataset(index: number) {
         </section>
         <!-- 旧版组合、二次分析和私有筛选保留原数据，正常图表设置不展示。 -->
         <template v-if="legacyDatasetEditor">
-        <ReportCombinationEditor :catalog-for="c=>catalogFor(design.datasets.find(d=>d.id===c.dataset))" :can-preview="false" @preview="emit('preview-step',component.dataset,false,component.id,$event)" v-if="!quickChart && !datasetOnly" :design="design" :component="component" :disabled="disabled" />
+        <ReportCombinationEditor :catalog-for="c=>catalogFor(design.datasets.find(d=>d.id===c.dataset))" :can-preview="false" v-if="!quickChart && !datasetOnly" :design="design" :component="component" :disabled="disabled" />
         <ReportChartFilterEditor v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
         </template>
         <details class="style-live-preview" open><summary>样式实时预览 · 示例数据</summary><ReportDesignPreviewCard :component="component" :dataset="design.datasets.find(item => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))" :spacing-defaults="design.styleDefaults?.chart" /></details>
