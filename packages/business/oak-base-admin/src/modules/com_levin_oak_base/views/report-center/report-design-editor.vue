@@ -1580,11 +1580,16 @@ function copyDataset(index: number) {
 .dataset-scroll-arrow { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 1.75rem; padding: 0; font-size: 1.125rem; }
 /* 背景选项按可用宽度自动分列，取色按钮不挤压相邻设置。 */
 .report-background-settings {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: .375rem 1.5rem;
-  padding-block: .5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem 1rem;
+  padding-block: .375rem;
 }
+.report-background-settings > * { flex: 0 0 auto; max-width: 100%; }
+.report-background-settings :deep(.background-row) { justify-content: flex-start; min-height: 2rem; }
+.report-background-settings :deep(.mode-options) { width: 4.75rem; }
+.report-background-settings :deep(.mode-choice .trigger-swatch) { width: 1rem; }
 .report-color-field { display: inline-flex; align-items: center; gap: 0.375rem; }
 .report-color-input { width: 2.75rem; height: 1.875rem; padding: 0.1875rem; border: 1px solid #d6deeb; border-radius: 0.4375rem; background: #fff; cursor: pointer; }
 .report-color-input::-webkit-color-swatch-wrapper { padding: 0; }
