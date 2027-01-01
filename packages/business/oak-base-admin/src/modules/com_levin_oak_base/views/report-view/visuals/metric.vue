@@ -11,7 +11,7 @@ import { Tooltip } from 'ant-design-vue';
 import { decimal } from '../report-number-format';
 import { metricComparisons, metricEase, metricReading } from './metric-reading';
 import { playChartEffect, useChartSwitch } from './motion';
-import { chartPalette } from './theme';
+import { seriesPalette } from './series-theme';
 import { defaultDuration, singlePalette } from './options';
 
 const props = defineProps<{
@@ -25,7 +25,7 @@ const props = defineProps<{
 const v = computed(() => props.visual);
 const kind = computed(() => props.display || v.value.kind || 'CARD');
 const palette = computed(() =>
-  v.value.themeColor ? chartPalette(v.value.themeColor)[0]! : singlePalette(0),
+  v.value.themeColor ? seriesPalette(v.value)[0]! : singlePalette(0),
 );
 const circular = computed(() =>
   ['DIAL', 'GAUGE', 'LIQUID', 'RING'].includes(kind.value),
@@ -397,7 +397,7 @@ watch(
   font-variant-numeric: tabular-nums;
   line-height: 1.24;
   letter-spacing: -0.025em;
-  color: color-mix(in srgb, var(--ink) 80%, hsl(var(--foreground)));
+  color: color-mix(in srgb, var(--ink) 60%, hsl(var(--foreground)));
   overflow-wrap: anywhere;
 }
 .reading strong {

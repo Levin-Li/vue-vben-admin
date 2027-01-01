@@ -430,13 +430,21 @@ describe('报表可视化设计器', () => {
     try {
       const vm = wrapper.vm as unknown as { openChart: (id: string) => void; closeChart: (save: boolean) => void };
       vm.openChart(chart.id); await flushPromises();
-      const select = wrapper.get('[data-report-component-editor] select');
-      await select.setValue('LINE');
+      await wrapper.get('[data-visual-kind="LINE"]').trigger('click');
+      expect(chart.type).toBe('BAR');
+      await wrapper.get('[data-example="line-smooth"]').trigger('click');
+      expect(chart.type).toBe('LINE');
+      expect(chart.visual?.lineVariant).toBe('line-smooth');
       expect(chart.dataset).toBe(dataset.id);
       expect(chart.selectedFields).toEqual(['category', 'count']);
       expect(chart.chartSelection?.defaultMetrics).toEqual(['count']);
       expect(chart.bindings).toEqual({ name: own.key, period: shared.key });
-      await select.setValue('DECORATION');
+      await wrapper.get('[data-visual-kind="BAR"]').trigger('click');
+      await wrapper.get('[data-example="bar-simple"]').trigger('click');
+      expect(chart.type).toBe('BAR');
+      expect(chart.visual?.lineVariant).toBeUndefined();
+      expect(chart.selectedFields).toEqual(['category','count']);
+      await wrapper.get('[data-visual-kind="DECORATION"]').trigger('click');
       expect(design.parameters.map((p) => p.key)).toEqual([shared.key]);
       vm.closeChart(false);
       expect(JSON.stringify(design)).toBe(before);
@@ -975,6 +983,7 @@ describe('报表可视化设计器', () => {
       editor.openChart(chart.id);
       await flushPromises();
       await choose('BOX');
+      await wrapper.get('[data-example="boxplot-light-velocity"]').trigger('click');
       expect(chart.treeFields).toBeUndefined();
       expect(chart.selectedFields).toEqual(['group','n1','n2','n3','n4','n5']);
       await choose('FLIGHT');
@@ -1055,7 +1064,7 @@ describe('报表可视化设计器', () => {
   });
   it('三层背景按顺序各提供一个公共选色入口，不显示图片填充或模式下拉', async () => {
     const design = reactive(newReportDesign('背景'));
-    expect(design.styleDefaults?.chartColor).toBe('#2563EB');
+    expect(design.styleDefaults?.chartTheme).toEqual({ preset: 'default' });
     design.styleDefaults = { chartColor:'#112233', hideRestrictedCharts:true };
     const wrapper = mount(ReportDesignEditor, { props: { legacyDatasetEditor: true, modelValue: design, catalog }, global: { stubs } });
     try {
@@ -1064,16 +1073,14 @@ describe('报表可视化设计器', () => {
       expect(wrapper.find('.report-background-settings select').exists()).toBe(false);
       expect(wrapper.find('input[aria-label="背景图片"]').exists()).toBe(false);
       expect(rows.map(row=>row.findAllComponents(GradientPicker).length)).toEqual([1,1,1]);
-      const theme = wrapper.get('.report-background-settings').getComponent(ColorPicker);
-      expect(theme.props('hideTransparency')).toBe(true);
-      theme.vm.$emit('confirm', '#12345600', 100);
+      expect(wrapper.get('.report-background-settings').text()).not.toContain('图表主题色');
       expect(design.styleDefaults?.chartColor).toBe('#112233');
       const solid = rows[1]!.getComponent(GradientPicker);
       const gradient = rows[2]!.getComponent(GradientPicker);
       expect(solid.props('allowSingle')).toBe(true);
       expect(solid.props('modelValue')?.transparency).toBe(100);
       expect(gradient.props('modelValue')?.transparency).toBe(100);
-      expect(wrapper.get('.report-background-settings').text()).toMatch(/报表背景色.*布局背景色.*图表背景色.*图表主题色/);
+      expect(wrapper.get('.report-background-settings').text()).toMatch(/报表背景色.*布局背景色.*图表背景色/);
       solid.vm.$emit('confirm',{value:{name:'单色',angle:0,transparency:50,colors:[{color:'#ff9900',weight:1,transparency:20}]},presets:[]});
       gradient.vm.$emit('confirm',{value:{name:'三色',angle:123,transparency:15,colors:[
         {color:'#111111',weight:1},{color:'#eeeeee',weight:3,transparency:50},{color:'#abcdef',weight:2},
@@ -1448,6 +1455,8 @@ describe('报表可视化设计器', () => {
       global: { stubs: { ...stubs, ASwitch: switchStub } } });
     (wrapper.vm as unknown as {openChart:(id:string)=>void}).openChart(component.id);
     await flushPromises();
+    expect(wrapper.find('[aria-label="图表背景模式"]').exists()).toBe(false);
+    await wrapper.get('.theme-editor .overview button').trigger('click');
     // happy-dom 会丢弃包含多个 rgb() 色标的合法 CSS，直接核对两个预览节点实际收到的样式。
     const page = wrapper.get<HTMLElement>('[data-testid="report-grid-preview"]').element;
     const card = wrapper.get<HTMLElement>(`[data-report-component="${component.id}"] .design-preview-card`).element;
@@ -2081,6 +2090,7 @@ describe('报表可视化设计器', () => {
       expect(wrapper.get('.design-canvas').attributes('style')).not.toContain('data:image/png');
       (wrapper.vm as unknown as {openChart:(id:string)=>void}).openChart(chart.id);
       await flushPromises();
+      await wrapper.get('.theme-editor .overview button').trigger('click');
       const control = wrapper.get('[aria-label="图表背景模式"]');
       control.getComponent(GradientPicker).vm.$emit('confirm',{value:{name:'透明',angle:0,transparency:100,colors:[{color:'#334455',weight:1}]},presets:[]});
       await flushPromises();

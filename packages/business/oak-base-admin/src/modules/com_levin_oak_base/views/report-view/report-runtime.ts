@@ -35,7 +35,7 @@ export interface ReportRuntimePage {
   layout: 'CANVAS' | 'GRID';
   layoutRows?: ReportLayoutNode[];
   filterLayout?: { cascades?:import('../report-center/report-cascade').ReportCascade[]; label: 'TITLE' | 'PLACEHOLDER'; direction: 'VERTICAL' | 'HORIZONTAL'; flow?: 'WRAP' | 'SCROLL'; queryMode?: 'AUTO' | 'MANUAL' };
-  styleDefaults?: { chartColor?: string; layoutBackground?: ReportComponent['background']; chartBackground?: ReportComponent['background']; layout?: ReportSpacing; chart?: ReportSpacing; hideRestrictedCharts?: boolean };
+  styleDefaults?: { chartTheme?: import('./visuals/official-themes').ChartTheme; chartColor?: string; layoutBackground?: ReportComponent['background']; chartBackground?: ReportComponent['background']; layout?: ReportSpacing; chart?: ReportSpacing; hideRestrictedCharts?: boolean };
   parameters: ReportParameter[];
   title: string;
 }

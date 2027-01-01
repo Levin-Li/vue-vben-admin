@@ -241,7 +241,7 @@ export interface ReportArrangement {
   rowGapRem?: number;
   columnGapRem?: number;
 }
-export interface ReportPieStyle { type: 'PIE' | 'DONUT'; holePercent?: number }
+export interface ReportPieStyle { type: 'PIE' | 'DONUT' | 'ROSE'; holePercent?: number }
 
 export interface ReportComponent extends ReportHeight {
   visual?: import('../views/report-view/visuals/options').VisualStyle;
@@ -293,7 +293,7 @@ export interface ReportPageDesign {
   components: ReportComponent[];
   datasets: ReportDataset[];
   filterLayout?: { cascades?:import('../views/report-center/report-cascade').ReportCascade[]; label: 'TITLE' | 'PLACEHOLDER'; direction: 'VERTICAL' | 'HORIZONTAL'; flow?: 'WRAP' | 'SCROLL'; queryMode?: 'AUTO' | 'MANUAL' };
-  styleDefaults?: { chartColor?: string; layoutBackground?: ReportComponent['background']; chartBackground?: ReportComponent['background']; layout?: ReportSpacing; chart?: ReportSpacing; hideRestrictedCharts?: boolean };
+  styleDefaults?: { chartTheme?: import('../views/report-view/visuals/official-themes').ChartTheme; chartColor?: string; layoutBackground?: ReportComponent['background']; chartBackground?: ReportComponent['background']; layout?: ReportSpacing; chart?: ReportSpacing; hideRestrictedCharts?: boolean };
   layout: 'CANVAS' | 'GRID';
   layoutRows?: ReportLayoutNode[];
   parameters: ReportParameter[];

@@ -1,3 +1,4 @@
+import { applySeriesTheme, seriesPalette } from './series-theme';
 import { chartFont } from './options';
 import type { EChartsOption } from 'echarts';
 import type { ReportNumberFormat } from '../report-number-format';
@@ -29,7 +30,7 @@ import {
 } from '../report-number-format';
 import { geography } from './geography';
 import { kinds, motion, roles } from './options';
-import { chartPalette, mixChartColor } from './theme';
+import { mixChartColor } from './theme';
 
 use([
   LineChart,
@@ -105,7 +106,7 @@ export function visualOption(
     };
   });
   // 沿用单图自选主色生成渐变，分类避免与手选辅助色重复。
-  const palette = chartPalette(v.color || v.themeColor);
+  const palette = seriesPalette({...v,themeColor:v.color||v.themeColor});
   const paint = v.color || palette[0]!.color;
   const second = v.endColor || palette[0]!.endColor;
   const colors = palette.map((pair) => pair.color);
@@ -477,5 +478,5 @@ export function visualOption(
       ],
     };
   } else throw Error('请重新选择图表类型');
-  return { ...base, ...option } as EChartsOption;
+  return applySeriesTheme({ ...base, ...option } as EChartsOption,v,chartFont(1));
 }

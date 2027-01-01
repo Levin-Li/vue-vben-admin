@@ -225,6 +225,7 @@ export function useReportEditorSession(
     if(type!=='BAR'&&type!=='LINE')delete chart.referenceLine;
     if (type !== 'TABLE') {delete chart.sheet;delete chart.treeFields;}
     if (type !== 'PIE') delete chart.pieStyle;
+    else chart.pieStyle ??= {type:'ROSE',holePercent:12};
     if (!['PIE','LINE','BAR'].includes(type)) delete chart.aspectRatio;
     if (type === 'DECORATION') {
       design.value.parameters = design.value.parameters.filter((item) => item.owner !== chart.id);

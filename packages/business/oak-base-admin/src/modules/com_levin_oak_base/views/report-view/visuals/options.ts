@@ -1,4 +1,5 @@
-import { chartPalette, currentSystemColor } from './theme';
+import { seriesPalette } from './series-theme';
+import { currentSystemColor } from './theme';
 import type { ReportNumberFormat } from '../report-number-format';
 
 /** 只持久化声明式图表样式，不携带查询语句、脚本、URL 或业务数据。 */
@@ -37,6 +38,10 @@ export type VisualKind =
   | 'STEP'
   | 'BOX';
 export interface VisualStyle {
+  lineVariant?: 'line-simple'|'line-smooth'|'area-basic'|'line-stack'|'area-stack'|'area-stack-gradient';
+  chartTheme?: import('./official-themes').ChartTheme;
+  /** 渲染阶段的实际底色，不持久化。 */
+  surfaceColor?: string;
   /** 渲染时解析的报表主题，不存入组件定义。 */
   themeColor?: string;
   kind?: VisualKind;
@@ -198,10 +203,9 @@ export function singlePalette(index: number) {
 export function singleStyle(visual: VisualStyle, index: number): VisualStyle {
   const display = visual.displays?.[index] ?? 'CARD';
   const { displays, itemStyles, ...style } = visual;
+  const colors = visual.chartTheme || visual.themeColor ? seriesPalette(visual) : undefined;
   const result: VisualStyle = {
-    ...(visual.themeColor
-      ? chartPalette(visual.themeColor)[index % 6]
-      : singlePalette(index)),
+    ...(colors ? colors[index % colors.length] : singlePalette(index)),
     ...style,
     ...itemStyles?.[index],
     kind:

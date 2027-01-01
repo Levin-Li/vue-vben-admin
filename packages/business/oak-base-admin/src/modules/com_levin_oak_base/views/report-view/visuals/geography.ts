@@ -1,3 +1,4 @@
+import { seriesPalette } from './series-theme';
 import { chartFont } from './options';
 import type { VisualStyle } from './options';
 
@@ -17,7 +18,7 @@ import {
 import { registerMap, use } from 'echarts/core';
 
 import { provinceData } from './china-geo';
-import { chartPalette, mixChartColor } from './theme';
+import { mixChartColor } from './theme';
 
 use([
   MapChart,
@@ -150,7 +151,7 @@ export function geography(
   still = false,
   format: (value: unknown) => string = String,
 ) {
-  const primary = chartPalette(v.color || v.themeColor)[0]!;
+  const primary = seriesPalette({...v,themeColor:v.color||v.themeColor})[0]!;
   const color = v.color || primary.color;
   const end = v.endColor || primary.endColor;
   // 使用实色以兼容静态 SVG。底图比最低档数据更浅，边界和文字保持深色。

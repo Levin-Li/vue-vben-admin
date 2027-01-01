@@ -239,3 +239,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## 图表主题继承
+
+新增图表时省略 `visual.chartTheme` 和组件 `background`，使它们分别继承 `styleDefaults.chartTheme` 和 `styleDefaults.chartBackground`。单独覆盖时只写对应字段，恢复继承时删除该字段。明确指定透明属于覆盖。未指定图表背景时使用有效主题的背景。不要将解析后的默认值写回组件。保留已有单图颜色及条件高亮。
+
+使用报表设计权限在页面样式调整方案。高级自定义仅导入不超过 64 KB 的主题 JSON，按白名单提取受支持属性，不执行示例脚本。前后端配套升级后，给两张图设置共同主题，仅覆盖其一的背景，保存并重新打开预览，检查另一张随公共背景改变。无效的主题参数应被拒绝，原配置保持不变。

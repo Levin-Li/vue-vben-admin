@@ -5,6 +5,7 @@ import {
   sheetGroups,
   sheetPaint,
 } from '../../report-center/report-sheet';
+import { themeColors, themeBackground } from '../visuals/official-themes';
 import { resolveChartTheme } from '../visuals/theme';
 import { resolveVisualColors, roles, singleItems } from '../visuals/options';
 import { printableGraph } from './print-types';
@@ -81,7 +82,7 @@ function graph(
     throw Error(c.title + ' 超过 2000 个绘图分组，请改用数据表或缩小筛选范围');
   if (item.current && item.total !== file.rows.length)
     throw Error(c.title + ' 需要完整分类，请选择全部结果或只打印数据');
-  const visual = themeColor ? { ...c.visual, themeColor } : c.visual;
+  const visual = themeColor ? { themeColor, ...c.visual } : c.visual;
   if (visual?.kind === 'SINGLE') {
     // 按记录时，两列分别承载名称和数值，任一列被禁印都不应输出图形。
     if (visual.byRow && file.columns.some((_, i) => !indices.includes(i)))
@@ -190,11 +191,15 @@ export function prepare(job: Job): Part[] {
   for (const [n, source] of job.parts.entries()) {
     // 在计算条件渐变、组合图色板之前使用同一份系统色，原始查询结果和样式保持不变。
     const original = source.component;
+    const theme = original.visual?.chartTheme ?? job.chartTheme;
+    const surface = original.background ?? job.chartBackground;
     const c = {
       ...original,
-      visual: original.visual
-        ? resolveVisualColors(original.visual, systemColor)
-        : undefined,
+      visual: theme ? {
+        ...resolveVisualColors(original.visual ?? {}, systemColor),
+        chartTheme: theme, themeColor: themeColors(theme)[0],
+        surfaceColor: job.template.background ? (surface ? surface.color : themeBackground(theme)) : '#ffffff',
+      } : original.visual ? resolveVisualColors(original.visual,systemColor) : undefined,
       formatRules: resolveFormatRules(original.formatRules, systemColor),
     };
     const item = { ...source, component: c };
@@ -370,7 +375,7 @@ export function prepare(job: Job): Part[] {
       const paint = paints[0][first];
       paints[0][first] = {
         ...paint,
-        color: paint?.color || c.visual?.color || job.themeColor,
+        color: paint?.color || c.visual?.color || c.visual?.themeColor || job.themeColor,
       };
     }
     const chart =

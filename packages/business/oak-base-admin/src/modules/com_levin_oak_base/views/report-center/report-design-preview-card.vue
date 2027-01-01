@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import MetricCorner from '../report-view/visuals/metric-corner.vue';
+import { chartInk } from '../report-view/visuals/official-themes';
 import { useVisualTheme, useChartBackground } from '../report-view/visuals/theme-context';
 import MetricReading from '../report-view/visuals/metric.vue';
 import ReportVisual from '../report-view/visuals/visual.vue';
@@ -25,6 +27,7 @@ import { reportBackground } from '../report-view/report-background';
 
 const props = defineProps<{
   live?: boolean;
+  themeSample?: boolean;
   full?: boolean;
   bounded?: boolean;
   canvas?: boolean;
@@ -38,7 +41,8 @@ const props = defineProps<{
 // 样式和字段编辑弹窗始终使用示例；只有画布与模拟视口可读取草稿结果。
 const canvasResults = inject(canvasKey, undefined);
 const chartBackground = useChartBackground(() => props.component);
-const themedVisual = useVisualTheme(() => props.component.visual);
+const themedVisual = useVisualTheme(() => props.component.visual, () => chartBackground.value?.color);
+const themeText = computed(() => themedVisual.value.chartTheme && chartInk(themedVisual.value.chartTheme, themedVisual.value.surfaceColor));
 const size = computed(() => cardSize(props.component, !!props.bounded, !props.full, props.canvas));
 // 使用当前字段配置生成固定示例，不访问接口或执行未保存的查询。
 const selectedFields = computed(() => {
@@ -86,12 +90,23 @@ const formats = computed(() => fields.value.map((field) => {
   return { kind, unit: field.unit };
 }));
 // 固定的展示样本不参与真实取数和比例计算。
-const rows = computed(() => (props.component.plotMode==='GAUGE'?['示例甲']:['示例甲', '示例乙', '示例丙']).map((label, row) =>
+const sampleGroups = computed(() => {
+  if (props.component.plotMode === 'GAUGE') return ['示例甲'];
+  if (props.themeSample && props.component.type === 'LINE') {
+    return ['一月', '二月', '三月', '四月', '五月', '六月', '七月'];
+  }
+  return ['示例甲', '示例乙', '示例丙'];
+});
+const rows = computed(() => sampleGroups.value.map((label, row) =>
   fields.value.map((field, index) => {
     const metadata = props.catalog.sources.find((source) => source.id === field.source)?.fields.find((item) => item.id === field.name);
     if (['LINE','BAR','PIE'].includes(props.component.type)) {
       const metric = index-visibleDimensionCount.value;
       if(metric<0)return index===0?label:'分组1';
+      if (props.themeSample && props.component.type === 'LINE') {
+        const trend = [36, 58, 47, 74, 65, 86, 76];
+        return trend[(row + metric * 2) % trend.length]! * 100 * (metric + 1);
+      }
       if(props.component.plotMode==='GAUGE')return 72;
       if(props.component.plotMode==='MAP')return [[116.4,39.9],[121.5,31.2],[113.3,23.1]][row]?.[metric];
       if(props.component.plotMode==='WATERFALL')return [60,-20,35][row];
@@ -115,6 +130,25 @@ const cells = computed(() => {
 });
 const paints = computed(()=>rows.value.map(row=>evaluateFormats(props.component.formatRules,fields.value.map(f=>f.fieldId??''),row)));
 
+// 未绑定字段时也能比较主题；虚构数据只存在于样式弹窗，不写入数据集或实际画布。
+const example = computed(() => {
+  const type = props.component.type;
+  const mode = props.component.plotMode;
+  if(type==='LINE')return {columns:['月份','华东','华南','华北'],rows:[
+    ['1月',48,26,12],['2月',67,38,18],['3月',56,29,16],['4月',79,52,33],['5月',68,45,25],['6月',91,64,38],
+  ]};
+  if(mode==='RADAR')return {columns:['渠道','触达','下单','复购','回款','留存'],rows:[
+    ['直营',78,94,69,82,53],['经销',58,68,89,57,91],['零售',90,57,58,71,83],
+  ]};
+  const labels = ['华东','华南','华北','西南','华中'];
+  const values = [36,25,18,13,8];
+  if (mode === 'GAUGE') return {columns:['类别','完成率'],rows:[['本季',76]]};
+  if (mode === 'MAP') return {columns:['城市','经度','纬度'],rows:[['北京',116.4,39.9],['上海',121.5,31.2],['广州',113.3,23.1]]};
+  if (type === 'PIE' || mode === 'FUNNEL' || mode === 'TREEMAP' || mode === 'WATERFALL' || mode === 'HEATMAP')
+    return {columns:['地区','销售额'],rows:labels.map((name,i)=>[name,values[i]!]),cells:values.map(n=>({percent1:String(n)}))};
+  const counts = mode === 'SCATTER' || mode==='DUAL' || mode==='COMBO' ? 2 : 3;
+  return {columns:['季度','华东','华南','西南'].slice(0,counts+1),rows:[[46,34,28],[72,51,37],[65,44,51],[93,68,58]].map((v,i)=>['第'+(i+1)+'季度',...v.slice(0,counts)])};
+});
 const chartReady = computed(() => columns.value.length >= 2);
 const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component.type)
   ? props.component.type as 'BAR' | 'LINE' | 'PIE' : undefined);
@@ -124,12 +158,17 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
   <!-- 复用运行页面板和图表；示例值只用于说明样式。 -->
   <SavedCanvasCard v-if="live && canvasResults && canvasResults.mode !== 'sample' && component.type !== 'DECORATION'"
     :id="component.id" :title="component.title || '未命名报表'" :bounded="bounded" />
-  <Card v-else class="design-preview-card" :class="[`design-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-fit-card': !!(size.height || size.maxHeight || size.minHeight), 'report-card-auto': full && !size.height && !size.maxHeight, 'design-compact': !full }]" :style="{ height: component.heightMode==='PERCENT' && size.height ? `var(--report-assigned-height, ${size.height})` : size.height, minHeight:size.minHeight, maxHeight:size.maxHeight, ...reportBackground(chartBackground, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), '--report-title-size': reportFontSize(component.titleFontScale) }">
-    <CardHeader v-if="component.type !== 'DECORATION'" class="design-preview-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined"><CardTitle class="design-preview-title">{{ component.title || '未命名报表' }}</CardTitle><div v-if="localParameters?.length" class="design-local-filters"><label v-for="item in localParameters" :key="item.key">{{ item.title || item.key }} <input disabled placeholder="保存后可使用" /></label></div></CardHeader>
+  <Card v-else class="design-preview-card" :class="[`design-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-fit-card': !!(size.height || size.maxHeight || size.minHeight), 'report-card-auto': full && !size.height && !size.maxHeight, 'design-compact': !full }]" :style="{ height: component.heightMode==='PERCENT' && size.height ? `var(--report-assigned-height, ${size.height})` : size.height, minHeight:size.minHeight, maxHeight:size.maxHeight, ...reportBackground(chartBackground, true), color: themeText, ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), '--report-title-size': reportFontSize(component.titleFontScale) }">
+    <MetricCorner v-if=" !missingChartOutput && !component.visual?.trend && (component.type==='METRIC' || component.plotMode==='GAUGE' || component.visual?.kind==='CARD' || component.visual?.kind==='DIAL')"
+      :seed="component.id" :ink="themedVisual.color || themedVisual.themeColor" />
+    <CardHeader v-if="component.type !== 'DECORATION'" class="design-preview-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined"><CardTitle class="design-preview-title" :style="{color:themeText}">{{ component.title || '未命名报表' }}</CardTitle><div v-if="localParameters?.length" class="design-local-filters"><label v-for="item in localParameters" :key="item.key">{{ item.title || item.key }} <input disabled placeholder="保存后可使用" /></label></div></CardHeader>
     <CardContent class="report-content" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
     <div v-else-if="missingChartOutput" class="design-preview-empty">无权查看此图表所需的字段</div>
     <ReportVisual :columns="columns" v-else-if="component.visual?.kind" :visual="themedVisual" :formats="formats" :rows="rows" sample />
+    <ReportChart v-else-if="themeSample && chartType && !chartReady && component.plotMode!=='PERCENT'"
+      :type="chartType" :columns="example.columns" :rows="example.rows" :cells="example.cells"
+      :plot-mode="component.plotMode" :visual="themedVisual" :pie-style="component.pieStyle" />
     <div v-else-if="!fields.length" class="design-preview-empty">请选择报表数据和展示字段</div>
     <div v-else-if="component.type === 'METRIC'" class="design-preview-metric" :style="css(paints[0]?.[0])"><MetricReading :rows="rows" :formats="formats" :visual="themedVisual" /></div>
     <ReportChart :visual="themedVisual" :paints="paints" :cells="cells" :reference-line="component.referenceLine" :plot-mode="component.plotMode" :pie-style="component.pieStyle" v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" :dimension-count="visibleDimensionCount" :aspect-ratio="!size.height && (!component.heightMode || component.heightMode==='AUTO') ? component.aspectRatio : undefined" :height="size.plot" />
@@ -146,6 +185,7 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
 </template>
 
 <style scoped>
+.design-preview-card {position:relative;isolation:isolate;}
 /* 与运行页保持一致的卡片配色。 */
 .design-preview-card { min-width: 0; }
 .design-compact { height: 100%; overflow: hidden; }

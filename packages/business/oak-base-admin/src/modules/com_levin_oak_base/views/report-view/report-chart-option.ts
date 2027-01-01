@@ -1,4 +1,4 @@
-import { chartPalette, piePalette } from './visuals/theme';
+import { applySeriesTheme, seriesPalette } from './visuals/series-theme';
 import type { VisualStyle } from './visuals/options';
 import type { EChartsOption } from 'echarts';
 import { isExtendedPlot } from '../report-center/report-plot-modes';
@@ -51,26 +51,29 @@ export function chartOption(
   const interactive = !!tooltip;
   // 单图优先，后备色按报表主题展开。静态打印和交互共用同一套颜色。
   const visual = props.visual ?? {};
-  const paletteFor = props.type === 'PIE' ? piePalette : chartPalette;
-  let palette = paletteFor(visual.themeColor);
-  if (visual.color) {
-    const custom = paletteFor(visual.color);
-    // 单图首色与辅助色重合时重新选取辅助色，保持多系列可读性。
-    const first = custom[0]!;
+  const palette = seriesPalette(visual, props.type === 'PIE');
+  if (visual.color && !visual.chartTheme) {
+    const custom = seriesPalette(
+      { themeColor: visual.color },
+      props.type === 'PIE',
+    );
     if (
       palette
         .slice(1)
         .some(
-          (entry) => entry.color.toLowerCase() === first.color.toLowerCase(),
+          (entry) => entry.color.toLowerCase() === visual.color!.toLowerCase(),
         )
-    ) {
-      palette = custom;
-    } else {
-      palette[0] = first;
-    }
+    )
+      palette.splice(0, palette.length, ...custom);
+    else palette[0] = custom[0]!;
   }
   if (visual.endColor) palette[0]!.endColor = visual.endColor;
   const colors = palette.map((entry) => entry.color);
+  const variant = props.type === 'LINE' ? visual.lineVariant : undefined;
+  const stackedLine =
+    variant === 'line-stack' ||
+    variant === 'area-stack' ||
+    variant === 'area-stack-gradient';
   const categories = value.categories;
 
   const byGroup = new Map<string, number>();
@@ -85,9 +88,9 @@ export function chartOption(
       ),
     );
   const legendSize = {
-    itemWidth: root * 1.5,
-    itemHeight: root * 0.875,
-    itemGap: root * 0.625,
+    itemWidth: width < root * 23 ? root * .75 : root * 1.5,
+    itemHeight: width < root * 23 ? root * .625 : root * .875,
+    itemGap: width < root * 23 ? root * .4 : root * .625,
   };
   // 渲染和画布测量统一使用同一个相对字号。
   const labelRem = 0.75;
@@ -147,7 +150,11 @@ export function chartOption(
     root,
     label,
     categories.length,
-    props.pieStyle?.type === 'PIE' ? 0 : (props.pieStyle?.holePercent ?? 60),
+    visual.chartTheme?.settings?.pie?.size ??
+      (props.pieStyle?.type === 'PIE'
+        ? 0
+        : (props.pieStyle?.holePercent ??
+          (props.pieStyle?.type === 'ROSE' ? 12 : 60))),
   );
   const density = chartDensity(
     width,
@@ -281,7 +288,8 @@ export function chartOption(
           {
             width,
             height: availableHeight,
-            pointSize: visual.pointSize,
+            pointSize:
+              visual.pointSize ?? visual.chartTheme?.settings?.scatter?.size,
             interactive,
             formats: props.formats?.slice(props.dimensionCount),
           },
@@ -307,11 +315,22 @@ export function chartOption(
           series: [
             {
               type: 'pie' as const,
+              ...(props.pieStyle?.type === 'ROSE'
+                ? { roseType: 'radius' as const }
+                : {}),
               stillShowZeroSum: false,
               radius: [pie.inner, pie.outer],
-              center: ['50%', pie.center],
+              center: [
+                '50%',
+                visual.chartTheme?.legend === 'top'
+                  ? availableHeight - pie.center
+                  : pie.center,
+              ],
               avoidLabelOverlap: true,
-              itemStyle: { borderRadius: root / 2, borderWidth: 2 },
+              itemStyle: {
+                borderRadius: visual.radius ?? root * 0.35,
+                borderWidth: visual.radius === 0 ? 0 : 2,
+              },
               // 标签只使用清理后的纯文本，长名称和拥挤标签保持可读。
               label: {
                 ...textStyle,
@@ -417,11 +436,19 @@ export function chartOption(
             ...(props.plotMode === 'AREA'
               ? { areaStyle: { opacity: 0.25 } }
               : {}),
-            ...(props.plotMode === 'STACK' || props.plotMode === 'PERCENT'
+            ...(stackedLine ||
+            props.plotMode === 'STACK' ||
+            props.plotMode === 'PERCENT'
               ? { stack: 'total' }
               : {}),
             ...(line(index)
-              ? { smooth: true, symbolSize: density.symbol }
+              ? {
+                  smooth: variant
+                    ? variant === 'line-smooth' ||
+                      variant === 'area-stack-gradient'
+                    : true,
+                  symbolSize: density.symbol,
+                }
               : { barMaxWidth: layout.barWidth }),
             data: values.map((v, i) => {
               const paint = pointStyle(i, index);
@@ -434,6 +461,23 @@ export function chartOption(
   const series = Array.isArray(option.series) ? option.series : [option.series];
   for (const [index, item] of series.entries()) {
     if (!item) continue;
+    if (item.type === 'line' && variant === 'area-stack-gradient') {
+      const entry = palette[index % palette.length]!;
+      item.areaStyle = {
+        opacity: 0.8,
+        color: {
+          type: 'linear',
+          x: 0,
+          y: 0,
+          x2: 0,
+          y2: 1,
+          colorStops: [
+            { offset: 0, color: entry.color },
+            { offset: 1, color: entry.endColor },
+          ],
+        },
+      };
+    }
     if (item.type === 'pie') item.animationType = 'expansion';
     if (item.type === 'bar') {
       if (visual.barWidth) item.barWidth = item.barMaxWidth = visual.barWidth;
@@ -443,8 +487,16 @@ export function chartOption(
         item.barCategoryGap =
           (100 * visual.barGap) / (100 + visual.barGap) + '%';
       }
-      if (visual.radius != null)
-        item.itemStyle = { ...item.itemStyle, borderRadius: visual.radius };
+      // 圆角只放在柱形外端，堆叠系列保持连续的分段边界。
+      if (visual.radius != null || !item.stack)
+        item.itemStyle = {
+          ...item.itemStyle,
+          borderRadius:
+            visual.radius ??
+            (horizontal
+              ? [0, root * 0.3, root * 0.3, 0]
+              : [root * 0.3, root * 0.3, 0, 0]),
+        };
     }
     if (item.type !== 'bar' && item.type !== 'line' && item.type !== 'scatter')
       continue;
@@ -468,5 +520,5 @@ export function chartOption(
     }
   }
   if (!interactive) option.animation = false;
-  return option;
+  return applySeriesTheme(option, visual, root);
 }

@@ -5,6 +5,7 @@ import type { VisualStyle } from './options';
 import { computed } from 'vue';
 
 import Metric from './metric.vue';
+import MetricCorner from './metric-corner.vue';
 import { singleItems } from './options';
 
 const props = defineProps<{
@@ -81,6 +82,7 @@ const group = computed(() => {
       :aria-label="item.title"
       :style="{ '--tone': item.visual.color, '--glow': item.visual.endColor }"
     >
+      <MetricCorner v-if="!item.visual.trend && ['CARD','DIAL','GAUGE','NUMBER'].includes(item.display)" :ink="item.visual.color" :seed="item.title+item.index"/>
       <header>{{ item.title }}</header>
       <Metric
         :visual="item.visual"
@@ -104,6 +106,8 @@ const group = computed(() => {
   min-width: 0;
 }
 section {
+  isolation:isolate;
+  position:relative;
   display: grid;
   grid-template-rows: auto 1fr;
   gap: 0.375rem;

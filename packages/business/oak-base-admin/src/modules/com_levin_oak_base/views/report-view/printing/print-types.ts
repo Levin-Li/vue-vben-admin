@@ -180,6 +180,8 @@ export type Draw = Box & {
 export type Sheet = { color?: string; w: number; h: number; draw: Draw[] };
 export type Job = {
   systemColor?: string;
+  chartTheme?: import('../visuals/official-themes').ChartTheme;
+  chartBackground?: import('../../../api/report-definition-management-service').ReportComponent['background'];
   themeColor?: string;
   color?: string;
   parts: SourceData[];

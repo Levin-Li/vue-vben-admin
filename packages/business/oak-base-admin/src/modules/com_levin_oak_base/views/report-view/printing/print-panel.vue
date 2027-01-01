@@ -346,6 +346,8 @@ async function generate() {
     const job: Job = {
       // Worker 无法读取页面主题。排版前固定颜色，让预览和 PDF 共用同一份结果。
       systemColor,
+      chartTheme: props.page.styleDefaults?.chartTheme ?? (props.page.styleDefaults?.chartColor ? undefined : {preset:'default'}),
+      chartBackground: props.page.styleDefaults?.chartBackground,
       themeColor: resolveChartTheme(props.page.styleDefaults?.chartColor),
       template: t,
       parts,

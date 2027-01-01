@@ -1,3 +1,13 @@
+Apache ECharts Examples (local thumbnails, filtered titles and categories)
+https://github.com/apache/echarts-examples/tree/26b9cd31fda606001d52bd2c645b1971e9aa2bfd
+Source: src/data/chart-list-data.js and public/data/thumb. No example scripts are executed.
+Apache ECharts 6.0.0 (official series colors)
+Apache ECharts Theme Builder (preset color arrays and backgrounds, adapted from src/stores/theme.ts)
+https://github.com/apache/echarts-theme-builder/tree/1e4ef3e8178043a3bcd861ceb10f16be058a3c36
+Apache ECharts website (chart icons, line endings normalized)
+https://github.com/apache/echarts-www/tree/60d1984a3c5c1ecc5f1b0af843b6f91c957d920b/images/builder/chart
+Copyright The Apache Software Foundation. Apache License, Version 2.0 (below).
+
 Third-party license for the bundled browser client: openai@7.82.1
 
                                  Apache License

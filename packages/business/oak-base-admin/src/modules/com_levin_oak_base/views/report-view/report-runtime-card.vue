@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import MetricCorner from '../report-view/visuals/metric-corner.vue';
+import { chartInk } from '../report-view/visuals/official-themes';
 import { useVisualTheme, useChartBackground } from '../report-view/visuals/theme-context';
 import MetricReading from '../report-view/visuals/metric.vue';
 import ReportVisual from '../report-view/visuals/visual.vue';
@@ -38,7 +40,8 @@ const pivotAxes=ref<PivotAxes>();
 const openData = ref<boolean>();
 const selectionRevision = ref(0);
 const chartBackground = useChartBackground(() => props.component);
-const themedVisual = useVisualTheme(() => props.component.visual);
+const themedVisual = useVisualTheme(() => props.component.visual, () => chartBackground.value?.color);
+const themeText = computed(() => themedVisual.value.chartTheme && chartInk(themedVisual.value.chartTheme, themedVisual.value.surfaceColor));
 const isDataOpen = computed(() => openData.value ?? Boolean(props.component.showTable));
 const queryFailed=computed(()=>props.componentState?.error && !props.componentState.versionMismatch && !props.componentState.cancelled);
 const restricted=computed(()=>!!props.component.outputRestricted||!!props.componentState?.restricted);
@@ -156,9 +159,11 @@ function changeMetrics(value: string | string[]) {
 </script>
 
 <template>
-  <Card class="report-card" :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-restricted': restricted, 'report-card-auto': !size.height && !size.maxHeight, 'report-fit-card': !!(size.height || size.maxHeight || size.minHeight) }]" :style="{ ...reportBackground(chartBackground, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), height: component.heightMode==='PERCENT' && size.height ? `var(--report-assigned-height, ${size.height})` : size.height, minHeight:size.minHeight, maxHeight:size.maxHeight, '--report-title-size': reportFontSize(component.titleFontScale) }">
+  <Card class="report-card" :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-restricted': restricted, 'report-card-auto': !size.height && !size.maxHeight, 'report-fit-card': !!(size.height || size.maxHeight || size.minHeight) }]" :style="{ ...reportBackground(chartBackground, true), color: themeText, ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), height: component.heightMode==='PERCENT' && size.height ? `var(--report-assigned-height, ${size.height})` : size.height, minHeight:size.minHeight, maxHeight:size.maxHeight, '--report-title-size': reportFontSize(component.titleFontScale) }">
+    <MetricCorner v-if="!restricted && !queryFailed && !component.visual?.trend && (component.type==='METRIC' || component.plotMode==='GAUGE' || component.visual?.kind==='CARD' || component.visual?.kind==='DIAL')"
+      :seed="component.id" :ink="themedVisual.color || themedVisual.themeColor" />
     <CardHeader v-if="!restricted && component.type !== 'DECORATION'" class="report-card-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
-      <CardTitle class="report-card-title">{{ component.title }}</CardTitle>
+      <CardTitle class="report-card-title" :style="{color:themeText}">{{ component.title }}</CardTitle>
       <div v-if="!designPreview && !restricted && component.chartSelection && selection" class="report-local-parameters" aria-label="图表维度和指标">
         <div v-if="component.chartSelection.dimensions.filter(item=>!selection!.metrics.includes(item.id)).length>1" class="dimension-setting"><span>分组维度</span><ReportDimensionSelector :key="`dimension-${selectionRevision}`" :options="component.chartSelection.dimensions.filter((item) => !selection!.metrics.includes(item.id))" :required="component.chartSelection.requiredFields" :selected="selection.dimensions" :multiple="component.chartSelection.multiDimension" :control-id="`report-dimensions-${component.id}`" @change="changeDimensions" /></div>
         <label v-if="component.chartSelection.allowMetricSelection!==false && component.chartSelection.metrics.length>1"><span>指标</span><Select v-bind="selectViewport.select" :key="`metric-${selectionRevision}`" :mode="component.type === 'PIE' ? undefined : 'multiple'" :value="component.type === 'PIE' ? selection.metrics[0] : selection.metrics" :options="component.chartSelection.metrics.filter((item) => !selection!.dimensions.includes(item.id)).map((item) => ({ value: item.id, label: item.title }))" aria-label="选择指标" @change="(value) => changeMetrics(value as string | string[])" /></label>
@@ -262,6 +267,7 @@ function changeMetrics(value: string | string[]) {
 </template>
 
 <style scoped>
+.report-card {position:relative;isolation:isolate;}
 .report-card { position: relative; min-width: 0; overflow: auto; }
 .report-card-auto { overflow: visible; }
 .report-card-header { display: flex; flex-flow: row wrap; align-items: center; gap: 0.625rem; }

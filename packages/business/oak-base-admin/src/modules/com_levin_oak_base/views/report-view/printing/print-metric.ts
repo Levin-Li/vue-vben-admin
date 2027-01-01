@@ -6,7 +6,7 @@ import {
 
 import { decimal } from '../report-number-format';
 import { metricComparisons, metricReading } from '../visuals/metric-reading';
-import { chartPalette } from '../visuals/theme';
+import { seriesPalette } from '../visuals/series-theme';
 import { singlePalette } from '../visuals/options';
 import { tint } from './print-paint';
 
@@ -45,7 +45,7 @@ export function metricSvg(
     v.color && v.endColor
       ? { color: v.color, endColor: v.endColor }
       : v.themeColor
-        ? chartPalette(v.themeColor)[0]!
+        ? seriesPalette(v)[0]!
         : singlePalette(0);
   const color = tint(v.color || palette.color, gray);
   const accent = tint(v.endColor || palette.endColor, gray);

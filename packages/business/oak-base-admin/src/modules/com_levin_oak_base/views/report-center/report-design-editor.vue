@@ -25,8 +25,9 @@ import { periods } from './report-formula';
 import ReportExpressionEditor from './report-expression-editor.vue';
 import { manyValues, noValue, valueOptions } from './report-operators';
 import { initialDatasetFilters, datasetConditionFields, availableRelations, changeLayout, datasetFields, duplicateDataset } from './report-design';
-import { useChartTheme } from '../report-view/visuals/theme';
-import { ColorPicker } from '@vben/common-ui/color-picker';
+import ReportThemeSettings from './report-theme-settings.vue';
+import ReportThemeDefaults from './report-theme-defaults.vue';
+
 import ReportBackgroundControl from './ReportBackgroundControl.vue';
 import { reportBackground } from '../report-view/report-background';
 import { layoutRowsForDesign, removeLayoutItem, setLayoutDirection, setLayoutPadding, setLayoutRadius } from './report-layout';
@@ -97,18 +98,8 @@ function finishDataset(save:boolean){if(save){for(const validation of queryValid
 const emit = defineEmits<{ 'save-preview-dataset': [string, 5 | 10]; 'image-pending': [boolean]; 'external-loading': [boolean]; 'preview-saved-dataset': [string]; 'share-dataset': [string]; 'copy-shared-dataset': []; 'close-shared-dataset': [] }>();
 // 页面草稿只在本地编辑；保存与发布由上层统一调用后端服务。
 const design = defineModel<ReportPageDesign>({ required: true });
-const systemColor = useChartTheme(() => undefined);
-const chartTheme = provideChartTheme(() => design.value.styleDefaults?.chartColor);
+provideChartTheme(() => design.value.styleDefaults?.chartColor);
 provideSurfaceDefaults(() => design.value.styleDefaults);
-function changeChartTheme(color?: string) {
-  if (color !== undefined && color !== 'SYSTEM' && !/^#[0-9a-f]{6}$/i.test(color)) return;
-  if (props.disabled) return;
-  if (color) (design.value.styleDefaults ??= {}).chartColor = color;
-  else if (design.value.styleDefaults) {
-    delete design.value.styleDefaults.chartColor;
-    if (!Object.keys(design.value.styleDefaults).length) delete design.value.styleDefaults;
-  }
-}
 
 // 未提供身份与组织上下文键时，即使调用方误开开关也不加载外部目录。
 const externalEnabled = computed(() => !!props.allowExternalDataSources && !!props.externalContextKey && !!props.externalDatabaseTypes?.length);
@@ -304,6 +295,7 @@ const {
 } = useReportEditorSession(design, props, catalogFor, externalEnabled, externalPickerDataset, loadExternalMetadata);
 provide(reportQueryDatasetScopeKey,editingDataset);
 // 每次打开样式从基础设置开始，不把页签写入报表。
+const editingTheme = ref(false);
 const styleTab = ref('基本样式');
 watch(editingChart,()=>{styleTab.value='基本样式'});
 
@@ -468,6 +460,7 @@ function seriesOptions(type: ReportComponent['type']) {
 }
 function setSeries(component: ReportComponent, value: string) {
   if (!seriesOptions(component.type).some(item => item.value === value)) return;
+  if(component.visual)delete component.visual.lineVariant;
   if (value === 'DEFAULT') delete component.plotMode;
   else component.plotMode = value as ReportComponent['plotMode'];
   if (!allowsReference(component.plotMode)) delete component.referenceLine;
@@ -526,7 +519,7 @@ async function prepareSharedSource(dataset: ReportDataset) {
 
 const lastChartId = ref('');
 watch(editingChart, id => { if(id) lastChartId.value=id; });
-defineExpose({ selectedComponentId:()=>design.value.components.find(c=>c.id===lastChartId.value)?.id, isEditing:()=>!!(editingChart.value || editingDataset.value || editingFilter.value), openSimulator, openDesignPreview, openDataset, catalogFor, prepareSharedSource, isDatasetEditing: () => !!editingDataset.value });
+defineExpose({ selectedComponentId:()=>design.value.components.find(c=>c.id===lastChartId.value)?.id, isEditing:()=>!!(editingTheme.value || editingChart.value || editingDataset.value || editingFilter.value), openSimulator, openDesignPreview, openDataset, catalogFor, prepareSharedSource, isDatasetEditing: () => !!editingDataset.value });
 const backgroundStyle = computed(() => ({
   ...reportBackground(design.value.background),
 }));
@@ -587,7 +580,21 @@ const componentTypes = [
 ];
 
 // 图库快捷入口和原有类型下拉使用相同的草稿切换逻辑。
-function chooseVisual(component: ReportComponent, key: string, gallery = false) {
+function chooseVisual(component: ReportComponent, key: string, gallery = false, example?:string) {
+  if(props.disabled)return;
+  const theme=component.visual?.chartTheme;
+  setVisualType(component,key,gallery);
+  if(theme&&component.type!=='DECORATION')(component.visual??={}).chartTheme=theme;
+  if(component.visual)delete component.visual.lineVariant;
+  if(example&&component.type==='LINE'){
+    (component.visual??={}).lineVariant=example as NonNullable<typeof component.visual>['lineVariant'];
+  }
+  if(example&&component.type==='PIE'){
+    component.pieStyle=example==='pie-roseType'?{type:'ROSE',holePercent:12}:example==='pie-simple'?{type:'PIE'}:{type:'DONUT',holePercent:60};
+    (component.visual??={}).radius=example==='pie-borderRadius'?8:example==='pie-roseType'?5:0;
+  }
+}
+function setVisualType(component: ReportComponent, key: string, gallery = false) {
   if (props.disabled) return;
   if (Object.hasOwn(kinds,key)) {
     changeVisual(component,key as VisualKind);
@@ -830,7 +837,9 @@ function copyDataset(index: number) {
     <!-- 页面名称由报表管理维护；这里仅配置页面背景。 -->
     <section v-if="!datasetOnly" class="design-properties bg-card rounded-lg border p-3">
       <div class="flex flex-wrap items-center gap-2">
-        <strong>页面样式</strong><ReportPrintEditor :design="design" :catalog-for="catalogFor" :disabled="disabled" />
+        <strong>页面样式</strong>
+        <ReportThemeDefaults :design="design" :disabled="disabled" @editing="value => editingTheme=value"/>
+        <ReportPrintEditor :design="design" :catalog-for="catalogFor" :disabled="disabled" />
       </div>
       <!-- 依次设置整页和下层默认值，旧设计在实际编辑前保持原样。 -->
       <div class="report-background-settings">
@@ -839,11 +848,6 @@ function copyDataset(index: number) {
           :disabled="disabled" @change="value => setDefaultBackground('layoutBackground', value)" />
         <ReportBackgroundControl label="图表背景色" default-transparent :value="design.styleDefaults?.chartBackground"
           :disabled="disabled" @change="value => setDefaultBackground('chartBackground', value)" />
-        <div class="inline-flex flex-wrap items-center gap-2">
-          <ColorPicker label="图表主题色" :model-value="design.styleDefaults?.chartColor ?? chartTheme" :system-color="systemColor" :disabled="disabled" hide-transparency :z-index="12000" @confirm="changeChartTheme">图表主题色</ColorPicker>
-          <button type="button" v-if="design.styleDefaults?.chartColor" class="text-primary text-xs" :disabled="disabled" @click="changeChartTheme()">跟随系统</button>
-          <span v-else class="text-muted-foreground text-xs">跟随系统</span>
-        </div>
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <label class="inline-flex items-center gap-2">
@@ -1359,17 +1363,13 @@ function copyDataset(index: number) {
 
     <!-- 每个组件明确选择数据集并绑定页面共享参数。 -->
     <div>
-      <Modal v-for="(component, index) in design.components" :key="component.id" :open="editingChart === component.id && !editingDataset" :title="chartIsNew ? '添加图表 · 样式设置' : '设置图表样式'" :width="designModalWidth('56.25rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeChart(true)" @cancel="closeChart(false)">
-      <div :data-report-component-editor="component.id" class="space-y-3 p-1" @keydown.capture="rememberOpenSelectEscape" @keydown="keepEditorOnOpenSelect">
+      <Modal v-for="(component, index) in design.components" :key="component.id" :open="editingChart === component.id && !editingDataset" :title="chartIsNew ? '添加图表 · 样式设置' : '设置图表样式'" :width="designModalWidth('72rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeChart(true)" @cancel="closeChart(false)">
+      <div :data-report-component-editor="component.id" class="chart-settings space-y-3 p-1" @keydown.capture="rememberOpenSelectEscape" @keydown="keepEditorOnOpenSelect">
         <nav v-if="component.type!=='DECORATION'" class="chart-style-tabs" aria-label="图表设置">
           <button v-for="label in ['基本样式','展示设置','交互设置']" :key="label" type="button"
             :aria-pressed="styleTab===label" @click="styleTab=label">{{label}}</button>
         </nav>
         <section class="space-y-3" v-show="styleTab==='基本样式'||component.type==='DECORATION'">
-        <!-- 清除覆盖后恢复图表默认背景，原面板配色仅用于未编辑的历史图表。 -->
-        <ReportBackgroundControl label="图表背景" inheritable :inherited-value="design.styleDefaults?.chartBackground" :value="component.background"
-          :legacy-tone="!!component.tone && component.tone !== 'INHERIT' && (component.tone !== 'NEUTRAL' || !design.styleDefaults?.chartBackground)" :disabled="disabled"
-          @change="value => setComponentBackground(component, value)" />
         <div class="flex flex-wrap items-center gap-2">
           <Tag>报表 {{ index + 1 }}</Tag
           ><Input
@@ -1377,13 +1377,6 @@ function copyDataset(index: number) {
             :disabled="disabled"
             class="w-40"
             placeholder="报表名称"
-          /><Select
-            v-bind="selectViewport.select"
-            :value="component.visual?.kind ?? component.type" show-search :filter-option="filterCatalogOption" aria-label="图表类型"
-            :disabled="disabled"
-            class="w-36"
-            :options="componentTypes"
-            @change="(value) => chooseVisual(component,String(value))"
           /><ReportFontScale
             v-if="component.type !== 'DECORATION'"
             v-model="component.titleFontScale"
@@ -1407,7 +1400,34 @@ function copyDataset(index: number) {
         <ReportVisualSettings v-if="editingChart===component.id" :component="component"
           :dataset="design.datasets.find(item => item.id === component.dataset)"
           :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))"
-          :disabled="disabled" @choose="key=>chooseVisual(component,key,true)" @replay="replayVisual"/>
+          :disabled="disabled" @choose="(key,example)=>chooseVisual(component,key,true,example)" @replay="replayVisual">
+          <ReportThemeSettings v-if="styleTab==='基本样式' && component.type!=='DECORATION'" :component="component" :design="design" :disabled="disabled">
+            <template #background>
+              <!-- 清除覆盖后恢复图表默认背景，原面板配色仅用于未编辑的历史图表。 -->
+              <ReportBackgroundControl label="图表背景" inheritable :inherited-value="design.styleDefaults?.chartBackground" :value="component.background"
+                :legacy-tone="!!component.tone && component.tone !== 'INHERIT' && (component.tone !== 'NEUTRAL' || (!design.styleDefaults?.chartBackground && !design.styleDefaults?.chartTheme && !component.visual?.chartTheme))" :disabled="disabled"
+                @change="value => setComponentBackground(component, value)" />
+            </template>
+            <details class="style-live-preview" open>
+              <summary>样式实时预览 · 示例数据</summary>
+              <ReportDesignPreviewCard
+                :key="replayKey"
+                :component="component"
+                :dataset="design.datasets.find(item => item.id === component.dataset)"
+                :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))"
+                :spacing-defaults="design.styleDefaults?.chart"
+                theme-sample
+              />
+            </details>
+          </ReportThemeSettings>
+          <template v-else-if="component.type==='DECORATION'">
+            <ReportBackgroundControl label="图表背景" inheritable :inherited-value="design.styleDefaults?.chartBackground" :value="component.background" :disabled="disabled" @change="value=>setComponentBackground(component,value)" />
+            <details class="style-live-preview" open>
+            <summary>样式实时预览 · 示例数据</summary>
+            <ReportDesignPreviewCard :component="component" :catalog="catalog" />
+            </details>
+          </template>
+        </ReportVisualSettings>
         <section class="chart-style-dimensions">
           <strong>尺寸与边距</strong>
           <ReportDimensions v-if="chartLayoutNode" :node="chartLayoutNode" :disabled="disabled" />
@@ -1448,23 +1468,10 @@ function copyDataset(index: number) {
           <InputNumber aria-label="主轴参考线" :value="component.referenceLine" :disabled="disabled" placeholder="留空隐藏" :min="-1e15" :max="1e15" @change="v=>component.referenceLine=typeof v==='number'?v:undefined"/>
         </label>
         <div v-if="component.type==='PIE'" class="flex flex-wrap items-center gap-3">
-          <label>饼图样式 <Select v-bind="selectViewport.select" :value="component.pieStyle?.type??'DONUT'" class="w-28" aria-label="饼图样式" :disabled="disabled" :options="[{label:'普通饼图',value:'PIE'},{label:'环形图',value:'DONUT'}]" @change="v=>component.pieStyle={type:v==='PIE'?'PIE':'DONUT'}"/></label>
-          <label v-if="component.pieStyle?.type!=='PIE'">空心比例 (%) <InputNumber :value="component.pieStyle?.holePercent??60" aria-label="空心比例" :min="0" :max="90" :disabled="disabled" @change="v=>component.pieStyle={type:'DONUT',holePercent:typeof v==='number'?v:60}"/></label>
+          <label>饼图样式 <Select v-bind="selectViewport.select" :value="component.pieStyle?.type??'DONUT'" class="w-28" aria-label="饼图样式" :disabled="disabled" :options="[{label:'南丁格尔玫瑰图',value:'ROSE'},{label:'普通饼图',value:'PIE'},{label:'环形图',value:'DONUT'}]" @change="v=>component.pieStyle={type:v==='PIE'?'PIE':v==='ROSE'?'ROSE':'DONUT'}"/></label>
+          <label v-if="component.pieStyle?.type!=='PIE'">空心比例 (%) <InputNumber :value="component.pieStyle?.holePercent??(component.pieStyle?.type==='ROSE'?12:60)" aria-label="空心比例" :min="0" :max="90" :disabled="disabled" @change="v=>component.pieStyle={type:component.pieStyle?.type??'DONUT',holePercent:typeof v==='number'?v:60}"/></label>
         </div>
-        <details
-          v-if="editingChart === component.id && styleTab === '基本样式'"
-          class="style-live-preview"
-          open
-        >
-          <summary>样式实时预览 · 示例数据</summary>
-          <ReportDesignPreviewCard
-            :key="replayKey"
-            :component="component"
-            :dataset="design.datasets.find(item => item.id === component.dataset)"
-            :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))"
-            :spacing-defaults="design.styleDefaults?.chart"
-          />
-        </details>
+
         </section>
         <section class="space-y-3" v-show="styleTab==='展示设置'">
           <p v-if="component.visual?.kind" class="text-muted-foreground">可在基本样式中按图表类型设置展示字段。</p>
@@ -1571,7 +1578,39 @@ function copyDataset(index: number) {
 </template>
 
 <style scoped>
-.chart-style-tabs{display:flex;gap:1.5rem;border-bottom:1px solid hsl(var(--border))}
+.chart-settings {
+  --chart-control-height: 2.25rem;
+  --chart-select-width: 10.5rem;
+  min-width: 0;
+  max-height: clamp(9rem, calc(100dvh - 13rem), 65rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: .625rem;
+  container-type: inline-size;
+}
+.chart-settings :deep(label) { max-width: 100%; flex-wrap:wrap }
+.chart-settings :deep(.ant-select:not(.ant-select-multiple)), .chart-settings :deep(select) {
+  width:var(--chart-select-width);
+  max-width:100%;
+  height:var(--chart-control-height);
+  flex-shrink:0;
+}
+.chart-settings :deep(.ant-select-single .ant-select-selector),.chart-settings :deep(.ant-input-number-input),.chart-settings :deep(.ant-input:not(textarea)),.chart-settings :deep(.replay),.chart-settings :deep(.ant-btn:not(.ant-btn-sm)) {
+  height:var(--chart-control-height);
+  flex-shrink:0;
+}
+.chart-settings :deep(.ant-select-single .ant-select-selector) {align-items:center}
+.chart-settings :deep(input[type=number]) {width:7rem;max-width:100%;height:var(--chart-control-height)}
+.chart-settings :deep(.ant-input-number){width:7rem;max-width:100%}
+.chart-settings :deep(.ant-input-number input){max-width:100%}
+.chart-settings :deep(.dimensions){width:min(100%,26rem)}
+.chart-settings :deep(.line label){min-width:0}
+.chart-settings :deep(.line select){width:var(--chart-select-width); max-width:100%}
+.chart-settings :deep(input),.chart-settings :deep(.ant-select){min-width:0}
+@container(max-width:32rem){
+ .chart-style-tabs{gap:.85rem}
+}
+.chart-style-tabs{display:flex;flex-wrap:wrap;gap:1.5rem;border-bottom:1px solid hsl(var(--border))}
 .chart-style-tabs button{padding:.6rem 0;border:0;border-bottom:.125rem solid transparent;background:transparent;cursor:pointer}
 .chart-style-tabs button[aria-pressed=true]{color:hsl(var(--primary));border-color:currentColor;font-weight:600}
 

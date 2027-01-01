@@ -1,3 +1,4 @@
+import {validChartTheme} from '../report-view/visuals/official-themes';
 import { expressionParameters, expressionEnumParameters, queryExpressionInfo } from './report-query-expression';
 import { allowsReference,barPlotModes } from './report-plot-modes';
 import { ruleError } from './report-formats';
@@ -35,7 +36,7 @@ import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './
 export function newReportDesign(title: string): ReportPageDesign {
   return {
     background: { color: '#ffffff', gradient: { from: '#ebf3ff', to: '#f4edff', direction: 'DIAGONAL' } },
-    styleDefaults: { chartColor: '#2563EB' },
+    styleDefaults: { chartTheme: {preset:'default'} },
     components: [],
     datasets: [],
     layout: 'GRID',
@@ -377,6 +378,7 @@ export function validateReportDesign(
   ]);
   if (!design.title.trim() || design.title.length > 128)
     errors.push('请填写不超过 128 个字符的页面名称');
+  if(design.styleDefaults?.chartTheme!==undefined&&!validChartTheme(design.styleDefaults.chartTheme))errors.push('请重新选择报表图表主题');
   if (design.styleDefaults?.chartColor !== undefined && design.styleDefaults.chartColor !== 'SYSTEM' && !/^#[0-9a-f]{6}$/i.test(design.styleDefaults.chartColor))
     errors.push('图表主题色必须为不透明颜色');
   for (const background of [design.styleDefaults?.layoutBackground, design.styleDefaults?.chartBackground]) {
@@ -722,6 +724,7 @@ export function validateReportDesign(
     if (!keyPattern.test(component.id) || componentKeys.has(component.id))
       errors.push('组件标识无效或重复');
     componentKeys.add(component.id);
+    if(component.visual?.chartTheme!==undefined&&!validChartTheme(component.visual.chartTheme))errors.push('请重新选择图表主题');
     if(component.queryOnly && (component.type!=='TABLE'||!design.components.some(c=>c!==component && c.combine?.source===component.id)))
       errors.push('查询来源必须是参与组合的报表数据');
     for (const rule of component.formatRules??[]) {
@@ -766,7 +769,7 @@ export function validateReportDesign(
     if(component.referenceLine!=null&&(!['BAR','LINE'].includes(component.type)||!allowsReference(component.plotMode)||!Number.isFinite(component.referenceLine)||Math.abs(component.referenceLine)>1e15))
       errors.push(component.title+' 的参考线值或图表类型无效');
     const pie = component.pieStyle;
-    if (pie && (component.type !== 'PIE' || !['PIE','DONUT'].includes(pie.type) ||
+    if (pie && (component.type !== 'PIE' || !['PIE','DONUT','ROSE'].includes(pie.type) ||
         (pie.holePercent != null && (!Number.isFinite(pie.holePercent) || pie.holePercent < 0 || pie.holePercent > 90))))
       errors.push(`组件 ${component.title} 的饼图样式无效`);
     if (!validHeight(component))

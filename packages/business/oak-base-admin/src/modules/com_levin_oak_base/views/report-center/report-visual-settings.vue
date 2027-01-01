@@ -11,7 +11,7 @@ import { computed, ref } from 'vue';
 import { useVisualTheme } from '../report-view/visuals/theme-context';
 import { Tooltip } from 'ant-design-vue';
 import { defaultDuration, kinds, roles, singleDisplays, singleStyle } from '../report-view/visuals/options';
-import { extendedPlots } from './report-plot-modes';
+import ReportChartGallery from './report-chart-gallery.vue';
 import {
   projectionOptions,
   rowShapeError,
@@ -30,7 +30,7 @@ const props = defineProps<{
   disabled?: boolean;
   itemIndex?: number;
 }>();
-const emit = defineEmits<{ choose: [key: string]; replay: [] }>();
+const emit = defineEmits<{ choose: [key: string, example?:string]; replay: [] }>();
 const chart = computed(() => props.component);
 // 位置内嵌编辑复用统一的参数、配色和动画控件，只写当前项的覆盖值。
 const selectedIndex = ref(0);
@@ -55,90 +55,6 @@ const bars = computed(() =>
 );
 const line = computed(() => ['AREA', 'LINE'].includes(mode.value));
 const scatter = computed(() => ['SCATTER', 'BUBBLE'].includes(mode.value));
-
-// 图库使用内联矢量示意，不从网络加载图片或数据。
-const glyphs: Record<string, string> = {
-  TABLE: 'M3 4h26v16H3z M3 9h26M3 14h26M12 9v11M21 9v11',
-  METRIC: 'M3 4h26v16H3z M8 10h2v6 M15 15l4-4 3 2 4-5',
-  BAR: 'M5 20V9h4v11zM14 20V4h4v16zM23 20v-7h4v7z',
-  HORIZONTAL: 'M3 4h24v3H3z M3 11h14v3H3z M3 18h20v3H3z',
-  STACK: 'M6 20V6h7v14z M19 20V2h7v18z M6 13h7M19 9h7',
-  PERCENT: 'M6 20V3h7v17z M19 20V3h7v17z M6 13h7M19 9h7',
-  COMBO: 'M4 20v-7h5v7zM14 20V9h5v11zM24 20v-5h5v5zM2 9l11-5 8 4 9-5',
-  DUAL: 'M2 3v18h28V3M8 17v-5h4v5zM18 17V9h4v8zM6 8l6-4 7 2 7-4',
-  LINE: 'M2 18l9-11 7 7L30 3',
-  AREA: 'M2 18l9-11 7 7L30 3v17H2Z',
-  PIE: 'M15 3a9 9 0 1 0 9 10h-9z M18 2v8h8a9 9 0 0 0-8-8z',
-  SINGLE: 'M1 5h9v14H1zM12 5h8v14h-8zM22 5h9v14h-9zM4 10h3M15 10h2M25 10h3M4 14h3M15 14h2M25 14h3',
-  CARD: 'M2 3h28v18H2z M6 8h9M6 15h6M17 16l4-5 3 2 3-5',
-  FLIP: 'M3 3h12v18H3z M17 3h12v18H17zM3 12h26 M8 8h2v8 M22 8h2v8',
-  DIAL: 'M5 18a12 12 0 1 1 22 0 M16 16l6-8 M14 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
-  RING: 'M16 2a10 10 0 1 1-9 6l4 2a6 6 0 1 0 5-4z',
-  PROGRESS: 'M2 8h28v8H2zM5 11h13v2H5z',
-  LIQUID: 'M16 2a10 10 0 1 0 .01 0M6 12q5-4 10 0t10 0M9 16q4-2 7 0t7 0',
-  CHINA: 'M2 8l7-5 7 5 6-1 3-5 5 4-4 4-3 9-7 2-5-6-6-1zM9 3l2 12 5-7 7 11',
-  GEO_HEAT: 'M3 8l8-5 9 5 8-2-4 12-7 3-7-7-6-1z M15 10a3 3 0 1 0 .1 0',
-  FLIGHT: 'M3 18Q14-8 28 16 M28 16l-6-2m6 2-1-6 M7 19Q16 8 24 18',
-  RIPPLE: 'M16 9a3 3 0 1 0 .1 0 M16 5a7 7 0 1 0 .1 0 M16 1a11 11 0 1 0 .1 0',
-  CALENDAR: 'M4 5h24v16H4zM9 2v6M22 2v6M4 10h24M9 15h2M15 15h2M21 15h2',
-  MATRIX: 'M5 3h22v18H5zM5 9h22M5 15h22M12 3v18M20 3v18M12 9l8 6',
-  RANK: 'M3 4h25v3H3zM3 11h18v3H3zM3 18h10v3H3z',
-  ROSE: 'M16 12V2a10 10 0 0 1 10 10zM16 12v8a8 8 0 0 1-8-8zM16 12h6a6 6 0 0 1-6 6zM16 12h-5a5 5 0 0 1 5-5z',
-  SUNBURST:
-    'M16 2a10 10 0 1 1-.1 0 M16 6a6 6 0 1 1-.1 0 M16 2v10l9 4 M16 12l-8 6',
-  SANKEY:
-    'M3 3v18M29 3v18M3 5C17 5 15 17 29 17M3 9C17 9 15 21 29 21M3 20C17 20 15 4 29 4',
-  NETWORK:
-    'M16 2a3 3 0 1 0 .1 0 M6 15a3 3 0 1 0 .1 0 M26 15a3 3 0 1 0 .1 0 M8 15l6-8m4 0 6 8 M9 18h14',
-  STEP: 'M2 20h7v-8h9V7h6V3h6',
-  BOX: 'M6 7h7v10H6zM19 4h7v10h-7zM6 12h7M19 10h7M9 3v4m0 10v4M22 1v3m0 10v4',
-  SCATTER: 'M4 18h2m2-6h2m4 3h2m1-7h2m2 4h2m1-8h2',
-  BUBBLE: 'M8 5a4 4 0 1 0 .1 0 M16 14a3 3 0 1 0 .1 0 M24 3a5 5 0 1 0 .1 0',
-  RADAR: 'M16 2l11 8-4 11H9L5 10z M16 6l8 5-7 6-6 1-3-8z',
-  FUNNEL: 'M3 3h26l-4 5H7z M9 11h14l-3 4h-8zM14 18h4l-2 3z',
-  WATERFALL: 'M3 20V10h5v10zM8 10h3v-6h5v6zM16 4h3v7h5V4zM24 11h5v9h-5z',
-  TREEMAP: 'M3 3h26v18H3z M15 3v18M15 12h14M22 12v9',
-};
-glyphs.GAUGE = glyphs.DIAL!;
-glyphs.HEATMAP = glyphs.MATRIX!;
-glyphs.MAP = glyphs.CHINA!;
-const groups: Record<string, Record<string, string>> = {
-  基础: {
-    TABLE: '明细表格',
-    METRIC: '指标卡片',
-    BAR: '柱状图',
-    LINE: '折线图',
-    PIE: '饼图',
-  },
-  指标: {},
-  地图: {},
-  热力: {},
-  对比: {
-    HORIZONTAL: '横向条形',
-    STACK: '堆叠柱',
-    PERCENT: '百分比堆叠',
-    COMBO: '柱线组合',
-    DUAL: '柱线双轴',
-  },
-  趋势: { AREA: '面积图' },
-  占比: {},
-  关系: {},
-  统计: {},
-};
-for (const [key, [name, group]] of Object.entries(kinds))
-  groups[group]![key] = name;
-for (const [key, [name]] of Object.entries(extendedPlots)) {
-  const category: Record<string, string> = {
-    MAP: '地图',
-    GAUGE: '指标',
-    HEATMAP: '热力',
-    TREEMAP: '占比',
-    FUNNEL: '占比',
-    WATERFALL: '对比',
-  };
-  const group = category[key] ?? '统计';
-  groups[group]![key] = name;
-}
 
 // 通用修改入口保留“未配置”的默认语义，清空数字时不提交 null。
 const fields = computed(() =>
@@ -365,27 +281,10 @@ function textChange(key: keyof VisualStyle, input: HTMLInputElement) {
 
 <template>
   <fieldset class="visual" :disabled="disabled">
-    <!-- 按用途浏览缩略图，图表类型下拉仍支持键盘搜索。 -->
-    <div v-if="itemIndex === undefined" class="gallery" aria-label="图表库">
-      <section v-for="(items, group) in groups" :key="group">
-        <strong>{{ group }}</strong>
-        <div>
-          <button
-            v-for="(title, key) in items"
-            :key="key"
-            type="button"
-            :aria-pressed="mode === key"
-            :data-visual-kind="key"
-            @click="emit('choose', key)"
-          >
-            <svg viewBox="0 0 32 24" aria-hidden="true">
-              <path :d="glyphs[key]" />
-            </svg>
-            {{ title }}
-          </button>
-        </div>
-      </section>
-    </div>
+    <template v-if="itemIndex === undefined">
+      <ReportChartGallery :mode="mode" :disabled="disabled" @choose="(key,example) => emit('choose', key,example)" />
+      <slot />
+    </template>
 
     <!-- 组合图复用同一次查询，展示方式跟随位置，隐藏不删除字段。 -->
     <section v-if="mode === 'SINGLE'" class="single-settings">
@@ -567,7 +466,7 @@ function textChange(key: keyof VisualStyle, input: HTMLInputElement) {
             placeholder="自动"
             @change="numberChange(c, $event.target as HTMLInputElement)"
         /></label>
-        <ColorPicker v-if="mode !== 'WATERFALL'" label="图表主色"
+        <ColorPicker v-if="mode !== 'WATERFALL' && (itemIndex!==undefined || style.color || style.gradient)" label="图表主色"
           :model-value="selectedColor('color') || themedVisual.themeColor"
           :system-color="systemColor" hide-transparency :z-index="12000"
           :disabled="disabled" @confirm="value => update('color', value)">主色</ColorPicker>
@@ -582,11 +481,12 @@ function textChange(key: keyof VisualStyle, input: HTMLInputElement) {
           />渐变色</label
         >
         <ColorPicker
-          v-if="(style.gradient && (bars || line || scatter)) || itemIndex !== undefined || style.kind || mode === 'METRIC'"
+          v-if="(style.gradient && (bars || line || scatter)) || itemIndex !== undefined || style.endColor"
           label="图表辅助色" :system-color="systemColor" hide-transparency :z-index="12000"
           :model-value="selectedColor('endColor') || (map ? '#14b8a6' : style.kind && !metric ? '#33c6ac' : '#21bca6')"
           :disabled="disabled" @confirm="value => update('endColor', value)">辅助色</ColorPicker>
       </div>
+      <button v-if="itemIndex===undefined && (style.color||style.endColor)" type="button" @click="update('color');update('endColor')">清除单色覆盖</button>
       <!-- 动画使用毫秒，关闭后保留已设参数。 -->
       <div class="line motion">
         <label
@@ -661,62 +561,11 @@ function textChange(key: keyof VisualStyle, input: HTMLInputElement) {
 <style scoped>
 /* 图库限高，选中状态与焦点沿用主题色。 */
 .visual {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   gap: 0.65rem;
 }
-.gallery {
-  overflow: auto;
-  max-height: 14rem;
-  border: 1px solid hsl(var(--border));
-  border-radius: 0.5rem;
-  padding: 0.4rem;
-}
-.gallery section {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.2rem;
-}
-.gallery strong {
-  flex: none;
-  padding: 0.5rem;
-  color: hsl(var(--muted-foreground));
-}
-.gallery section div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-.gallery button {
-  width: 6.15rem;
-  display: grid;
-  justify-items: center;
-  padding: 0.35rem 0;
-  gap: 0.25rem;
-  font-size: 0.78rem;
-  border-radius: 0.4rem;
-  border: 1px solid transparent;
-}
-.gallery svg {
-  width: 2.2rem;
-  height: 1.65rem;
-  stroke: currentColor;
-  color: hsl(var(--primary));
-  fill: hsl(var(--primary) / 0.13);
-  stroke-width: 1.6;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-.gallery button:hover,
-.gallery button[aria-pressed='true'] {
-  background: hsl(var(--primary) / 0.08);
-  color: hsl(var(--primary));
-}
-.gallery button[aria-pressed='true'] {
-  border-color: currentColor;
-}
-
 /* 指标按序横排，标签在空间不足时可查看完整名称。 */
 .single-settings button {
   border: 1px solid hsl(var(--border));

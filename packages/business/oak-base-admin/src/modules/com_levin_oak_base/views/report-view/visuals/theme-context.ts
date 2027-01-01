@@ -1,3 +1,9 @@
+import {
+  defaultTheme,
+  themeBackground,
+  themeColors,
+  validChartTheme,
+} from './official-themes';
 import type { ComputedRef, InjectionKey } from 'vue';
 import { resolveVisualColors, type VisualStyle } from './options';
 import { computed, inject, provide } from 'vue';
@@ -12,12 +18,29 @@ export function provideChartTheme(read: () => string | undefined) {
   return color;
 }
 
-export function useVisualTheme(read: () => VisualStyle | undefined) {
+export function useVisualTheme(
+  read: () => VisualStyle | undefined,
+  surface?: () => string | undefined,
+) {
   const color = inject(chartThemeKey, undefined);
-  return computed(() => ({
-    ...resolveVisualColors(read() ?? {}),
-    themeColor: color?.value ?? resolveChartTheme(),
-  }));
+  const defaults = inject(surfaceKey, undefined);
+  return computed<VisualStyle>(() => {
+    const visual = resolveVisualColors(read() ?? {});
+    const selected = visual.chartTheme ?? defaults?.value?.chartTheme;
+    const chartTheme = validChartTheme(selected)
+      ? selected
+      : defaults?.value?.chartColor
+        ? undefined
+        : defaultTheme;
+    return {
+      ...visual,
+      chartTheme,
+      surfaceColor: surface?.(),
+      themeColor: chartTheme
+        ? themeColors(chartTheme)[0]
+        : (color?.value ?? resolveChartTheme()),
+    };
+  });
 }
 
 type Defaults =
@@ -38,13 +61,17 @@ export function useLayoutBackground() {
 }
 
 export function useChartBackground(
-  read: () => Panel | Pick<Panel, 'tone' | 'background'>,
+  read: () => Panel | Pick<Panel, 'tone' | 'background' | 'visual'>,
 ) {
   const defaults = inject(surfaceKey, undefined);
   return computed(() => {
     const item = read();
     if (item.background) return item.background;
     if (item.tone && item.tone !== 'INHERIT' && item.tone !== 'NEUTRAL') return;
+    const theme = item.visual?.chartTheme ?? defaults?.value?.chartTheme;
+    if (!defaults?.value?.chartBackground && validChartTheme(theme)) {
+      return { color: themeBackground(theme) };
+    }
     // 老报表没有默认值时继续使用原卡片底色。新增图表在未指定默认值时透明。
     return (
       defaults?.value?.chartBackground ??

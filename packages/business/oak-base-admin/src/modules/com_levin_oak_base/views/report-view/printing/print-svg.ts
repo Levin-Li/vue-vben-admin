@@ -87,11 +87,14 @@ export function graphSvg(data: Chart, w: number, h: number, gray: boolean) {
             document.documentElement,
           );
     const { tooltip, dataZoom, ...drawing } = option;
+    const visual = 'visual' in data ? data.visual : data.props.visual;
+    const surface = visual?.surfaceColor;
     chart.setOption({
       ...drawing,
       animation: false,
       progressive: 0,
-      textStyle: { fontFamily: 'NotoSC', fontSize: 9 },
+      ...(surface && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(surface) ? {backgroundColor: surface} : {}),
+      textStyle: { ...drawing.textStyle, fontFamily: 'NotoSC', fontSize: 9 },
     });
     const xml = new DOMParser().parseFromString(
       // 静态输出不使用悬停样式，解析前移除渲染器的 CSS CDATA。
