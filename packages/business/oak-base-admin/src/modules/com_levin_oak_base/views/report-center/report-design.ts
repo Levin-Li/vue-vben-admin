@@ -728,7 +728,7 @@ export function validateReportDesign(
       const visible=component.selectedFields??design.datasets.find(ds=>ds.id===component.dataset)?.fields.map(f=>f.fieldId)??[];
       const error=ruleError(rule);
       if(error||!visible.includes(rule.fieldId)||rule.tests.some(t=>t.other&&!visible.includes(t.other)))
-        errors.push(`图表 ${component.title}：${error||'请重新选择条件格式字段'}`);
+        errors.push(`图表 ${component.title}：${error||'请重新选择条件高亮字段'}`);
     }
     if (component.interactions?.length) {
       const source = design.datasets.find(item => item.id === component.dataset);

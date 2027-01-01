@@ -76,7 +76,12 @@ const colors = { color: '文字', background: '背景' };
 </script>
 <template>
   <details class="format-editor">
-    <summary>条件格式（{{ component.formatRules?.length ?? 0 }}）</summary>
+    <summary>
+      条件高亮（{{ component.formatRules?.length ?? 0 }}）
+      <span class="text-muted-foreground text-xs font-normal">
+        突出显示符合条件的数据，例如利润为负时标红。
+      </span>
+    </summary>
     <p>按原值比较，每格采用最先命中的样式。拖动规则调整顺序。</p>
     <fieldset
       v-for="(r, i) in component.formatRules"
@@ -310,7 +315,7 @@ const colors = { color: '文字', background: '背景' };
         (component.formatRules?.length ?? 0) >= 32
       "
       @click="add"
-      >添加格式规则</Button
+      >添加高亮规则</Button
     >
   </details>
 </template>

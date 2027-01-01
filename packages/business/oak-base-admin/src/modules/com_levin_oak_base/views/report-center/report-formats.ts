@@ -284,7 +284,7 @@ export function ruleError(rule: FormatRule) {
         !fixedColor.test(value),
     )
   )
-    return '请选择有效的条件格式颜色';
+    return '请选择有效的高亮颜色';
   if (rule.effect !== 'NONE' && (!rule.from || !rule.to))
     return '请设置下界和上界颜色';
   if (!rule.scopes.length || !rule.tests.length)

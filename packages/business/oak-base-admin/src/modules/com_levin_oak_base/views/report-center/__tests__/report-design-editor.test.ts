@@ -733,14 +733,69 @@ describe('报表可视化设计器', () => {
     try {
       editor.beginAddChart(); await flushPromises();
       expect(tab('基本样式').attributes('aria-pressed')).toBe('true');
+      expect(wrapper.findAll('.style-live-preview')).toHaveLength(1);
       for (const label of ['展示设置', '交互设置']) {
         await tab(label).trigger('click');
         expect(tab(label).attributes('aria-pressed')).toBe('true');
-        expect(wrapper.text()).not.toMatch(/组合报表数据|对查询结果继续分析|图表筛选/);
+        expect(wrapper.find('.style-live-preview').exists()).toBe(false);
+        expect(wrapper.text()).not.toMatch(/组合报表数据|对查询结果继续分析|图表筛选|钻取与联动/);
       }
       editor.closeChart(false); await flushPromises();
       editor.beginAddChart(); await flushPromises();
       expect(tab('基本样式').attributes('aria-pressed')).toBe('true');
+    } finally { wrapper.unmount(); }
+  });
+
+  it('条件高亮默认收起并显示说明，编辑样式保留历史钻取和联动', async () => {
+    const design = reactive(newReportDesign('人员统计'));
+    const dataset = addDataset(design, 'users');
+    dataset.fields.push(
+      { source: 'users', name: 'name', fieldId: 'group', aggregation: 'NONE' },
+      { source: 'users', name: 'name', fieldId: 'count', aggregation: 'COUNT' },
+    );
+    const chart = addComponent(design, dataset.id);
+    chart.type = 'BAR';
+    chart.selectedFields = ['group', 'count'];
+    const bindings = (['DRILL', 'LINK'] as const).map(mode => {
+      const targetData = addDataset(design, 'users');
+      targetData.fields.push({ source: 'users', name: 'name', aggregation: 'NONE' });
+      targetData.filters.push({ source: 'users', name: 'name', operator: 'EQ', parameter: 'name' });
+      const target = addComponent(design, targetData.id);
+      target.type = 'TABLE';
+      const key = 'name' + mode;
+      target.bindings.name = key;
+      design.parameters.push({ owner: target.id, key, title: '姓名', type: 'TEXT', required: true, requiredForAll: false });
+      return { mode, fieldId: 'group', target: target.id, key };
+    });
+    chart.interactions = structuredClone(bindings);
+    const wrapper = mount(ReportDesignEditor, { props: { modelValue: design, catalog }, global: { stubs } });
+    const editor = wrapper.vm as unknown as { openChart: (id: string) => void; closeChart: (save: boolean) => void };
+    const tab = (label: string) => wrapper.findAll('.chart-style-tabs button').find(b => b.text() === label)!;
+    try {
+      editor.openChart(chart.id);
+      await flushPromises();
+      await tab('交互设置').trigger('click');
+      expect(wrapper.text()).not.toMatch(/钻取与联动|添加明细钻取|添加图表联动/);
+      expect(wrapper.text()).toContain('允许查看者切换分组字段');
+      await tab('展示设置').trigger('click');
+      const panel = wrapper.get('details.format-editor');
+      expect(panel.attributes('open')).toBeUndefined();
+      expect(panel.get('summary').text()).toContain('条件高亮（0）');
+      expect(panel.get('summary').text()).toContain('利润为负');
+      (panel.element as HTMLDetailsElement).open = true;
+      await panel.findAll('button').find(b => b.text() === '添加高亮规则')!.trigger('click');
+      expect(panel.get('summary').text()).toContain('条件高亮（1）');
+      await tab('基本样式').trigger('click');
+      expect(wrapper.findAll('.style-live-preview')).toHaveLength(1);
+      editor.closeChart(true);
+      await flushPromises();
+      expect(wrapper.find('.style-live-preview').exists()).toBe(false);
+      expect(chart.interactions).toEqual(bindings);
+      editor.openChart(chart.id);
+      await flushPromises();
+      await tab('展示设置').trigger('click');
+      expect(wrapper.get('.format-editor').attributes('open')).toBeUndefined();
+      expect(wrapper.get('.format-editor summary').text()).toContain('条件高亮（1）');
     } finally { wrapper.unmount(); }
   });
 

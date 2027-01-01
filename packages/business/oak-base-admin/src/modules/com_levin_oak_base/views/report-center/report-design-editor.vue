@@ -58,7 +58,6 @@ import ReportChartFilterEditor from './report-chart-filter-editor.vue';
 import ReportPrintEditor from './report-print-editor.vue';
 import ReportFormatEditor from './report-format-editor.vue';
 import ReportDashboardEditor from './report-dashboard-editor.vue';
-import ReportInteractionEditor from './report-interaction-editor.vue';
 import ReportReuse from './report-reuse.vue';
 import ReportEventTemplate from './report-event-template.vue';
 import {pruneQueryInputs} from './report-combinations';
@@ -1452,6 +1451,20 @@ function copyDataset(index: number) {
           <label>饼图样式 <Select v-bind="selectViewport.select" :value="component.pieStyle?.type??'DONUT'" class="w-28" aria-label="饼图样式" :disabled="disabled" :options="[{label:'普通饼图',value:'PIE'},{label:'环形图',value:'DONUT'}]" @change="v=>component.pieStyle={type:v==='PIE'?'PIE':'DONUT'}"/></label>
           <label v-if="component.pieStyle?.type!=='PIE'">空心比例 (%) <InputNumber :value="component.pieStyle?.holePercent??60" aria-label="空心比例" :min="0" :max="90" :disabled="disabled" @change="v=>component.pieStyle={type:'DONUT',holePercent:typeof v==='number'?v:60}"/></label>
         </div>
+        <details
+          v-if="editingChart === component.id && styleTab === '基本样式'"
+          class="style-live-preview"
+          open
+        >
+          <summary>样式实时预览 · 示例数据</summary>
+          <ReportDesignPreviewCard
+            :key="replayKey"
+            :component="component"
+            :dataset="design.datasets.find(item => item.id === component.dataset)"
+            :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))"
+            :spacing-defaults="design.styleDefaults?.chart"
+          />
+        </details>
         </section>
         <section class="space-y-3" v-show="styleTab==='展示设置'">
           <p v-if="component.visual?.kind" class="text-muted-foreground">可在基本样式中按图表类型设置展示字段。</p>
@@ -1471,19 +1484,17 @@ function copyDataset(index: number) {
           />图表下方显示数据表
         </label>
         <ReportProjectionEditor mode="display" v-if="!component.visual?.kind && component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
-        <ReportFormatEditor v-if="!component.visual?.kind && !quickChart && !datasetOnly && component.type!=='DECORATION'" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item=>item.id===component.dataset))" :disabled="disabled" />
+        <ReportFormatEditor v-if="editingChart === component.id && !component.visual?.kind && !quickChart && !datasetOnly && component.type!=='DECORATION'" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item=>item.id===component.dataset))" :disabled="disabled" />
         </section>
         <section class="space-y-3" v-show="styleTab==='交互设置'">
         <ReportProjectionEditor mode="interaction" v-if="['BAR','LINE','PIE'].includes(component.type) && !quickChart" :design="design" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
-        <ReportInteractionEditor v-if="!component.visual?.kind && !quickChart && !datasetOnly && ['TABLE','LINE','BAR','PIE'].includes(component.type)" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))" :disabled="disabled" />
-          <p v-if="component.visual?.kind||component.type==='METRIC'||quickChart" class="text-muted-foreground">当前图表暂无可设置的交互。</p>
+          <p v-if="component.visual?.kind || component.type === 'METRIC' || component.type === 'TABLE' || quickChart" class="text-muted-foreground">当前图表暂无可设置的交互。</p>
         </section>
         <!-- 旧版组合、二次分析和私有筛选保留原数据，正常图表设置不展示。 -->
         <template v-if="legacyDatasetEditor">
         <ReportCombinationEditor :catalog-for="c=>catalogFor(design.datasets.find(d=>d.id===c.dataset))" :can-preview="false" v-if="!quickChart && !datasetOnly" :design="design" :component="component" :disabled="disabled" />
         <ReportChartFilterEditor v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
         </template>
-        <details class="style-live-preview" open><summary>样式实时预览 · 示例数据</summary><ReportDesignPreviewCard :key="replayKey" :component="component" :dataset="design.datasets.find(item => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))" :spacing-defaults="design.styleDefaults?.chart" /></details>
       </div>
       </Modal>
     </div>
