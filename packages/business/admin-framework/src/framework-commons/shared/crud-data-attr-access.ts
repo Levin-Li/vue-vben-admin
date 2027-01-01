@@ -327,6 +327,23 @@ export function useCrudDataAttrAccess(
       ),
     );
   }
+  function listSortAllowed(key: string, permissionFields?: string[]) {
+    const policy = policies.list;
+    if (!policy) return false;
+    // 动态记录的筛选键和结果列名不同。只接受显式声明的排序参数与投影列，
+    // 不把真实列加入请求白名单。声明了依赖的列仍须逐项检查输入与输出。
+    const separate = config().sortFields?.[key]?.inputMode === 'sortParams';
+    if (separate && !(
+      fieldAllowed(policy, 'input', 'orderBy', true) &&
+      fieldAllowed(policy, 'input', 'orderDir', true) &&
+      fieldAllowed(policy, 'output', key, true)
+    )) return false;
+    if (!permissionFields?.length && separate) return true;
+    return (permissionFields?.length ? permissionFields : [key]).every(
+      (path) => allowed('list', 'input', path) && allowed('list', 'output', path),
+    );
+  }
+
   function allowedValues(
     operation: 'create' | 'update',
     field: CrudFieldConfig,
@@ -446,6 +463,7 @@ export function useCrudDataAttrAccess(
   return {
     listPolicyVersion: () => listPolicyVersion,
     listPolicyReady: () => Boolean(policies.list),
+    listSortAllowed,
     listSortFields: () => config().sortFields ?? policies.list?.sortFields,
     supportsNameIdQuery,
     allowed,
