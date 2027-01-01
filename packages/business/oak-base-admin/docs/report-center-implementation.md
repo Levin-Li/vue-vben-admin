@@ -4,7 +4,7 @@
 
 列表进入设计时，`report-list-return.ts` 通过 `captureListView()` 取得普通列表的一次性内存快照。仅在同一授权上下文直接返回原完整路径时，重建的列表才通过 `initialListView` 在首次查询前恢复筛选、排序和分页。已缓存的列表只刷新数据。查询值不进入路由或浏览器存储。
 
-管理列表和设计器共用 `report-center/report-version-dialogs.vue`，通过 `design-versions` 显示正式编号、精确到毫秒的审核时间、变更说明和审核描述，按当次权限提供预览及回滚。列表和详情分别读取 `onlineApprovedAt`、`latestApprovedAt` 和 `baseApprovedAt`。预览页面、图表查询与分页请求携带同一个 `historyRevision` 和并发条件，切换身份或关闭后丢弃旧响应。
+设计器的历史下拉按需取数，编辑器保持挂载，正式版本使用独立的只读运行视图。管理列表点击历史入口才加载 `report-center/report-version-dialogs.vue`，通过 `design-versions` 显示正式编号、精确到毫秒的审核时间、变更说明和审核描述，按当次权限提供预览及回滚。列表和详情分别读取 `onlineApprovedAt`、`latestApprovedAt` 和 `baseApprovedAt`。预览页面、图表查询与分页请求携带同一个 `historyRevision` 和并发条件，切换身份或关闭后丢弃旧响应。
 
 设计器提供“保存”“保存+预览”“保存+提审”。“保存+预览”仅在有修改时写入，校验回读的报表、归属、乐观锁、修订号及设计内容后才查询。整页预览窗口可以提交当前有效的草稿审核，局部、过期及只读预览禁止提交。通过“分辨率与兼容检查”打开 `ReportViewport`，切换视口沿用筛选和实际结果。
 

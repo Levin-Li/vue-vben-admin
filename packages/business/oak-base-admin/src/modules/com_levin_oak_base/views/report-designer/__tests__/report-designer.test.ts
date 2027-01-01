@@ -75,6 +75,9 @@ describe('独立报表设计页面', () => {
   });
 
   const versionStubs = {
+    ASelect: { props: ['options'], emits: ['dropdownVisibleChange','select'],
+      template: `<div><button data-open @click="$emit('dropdownVisibleChange', true)">历史版本</button>
+        <button v-for="o in options" :key="o.value" :data-vno="o.value" @click="$emit('select', o.value)">{{o.label}}</button></div>` },
     ...stubs,
     AModal: { props: ['open', 'okText'], emits: ['ok'], template: `<div v-if="open"><header><slot name="title"/></header><slot/><footer><slot name="footer"/></footer><button v-if="okText" @click="$emit('ok')">{{okText}}</button></div>` },
     ATextarea: { props: ['value'], emits: ['update:value'], template: `<textarea :value="value" @input="$emit('update:value', $event.target.value)" />` },
@@ -156,27 +159,66 @@ describe('独立报表设计页面', () => {
     } finally { wrapper.unmount(); }
   });
 
-  it('设计器回滚只切换线上，保留本地修改并使用新并发条件保存', async () => {
+  it('下拉才查历史，切换只读并返回不丢失草稿与撤销栈', async () => {
     state.history.mockResolvedValueOnce(approved);
-    state.getDraft.mockResolvedValueOnce({ ...initial, onlineVersion: 1, onlineApprovedAt: approved[0]!.recordedAt })
-      .mockResolvedValueOnce({ ...initial, optimisticLock: 3, definitionVersion: 3, draft: { title: '修改', components: [] } });
-    const wrapper = mount(Designer, { global: { stubs: versionStubs } });
+    state.capabilities.mockResolvedValue({writeEnabled:true,savedPreviewEnabled:true});
+    state.getDraft.mockResolvedValueOnce({ ...initial, latestApprovedVersion:2, onlineVersion:1 });
+    state.previewPage.mockResolvedValueOnce({title:'历史内容',components:[]});
+    const wrapper = mount(Designer, {global:{stubs:versionStubs}});
     try {
       await flushPromises();
       await wrapper.get('[data-editor]').trigger('click');
-      const click = async (label: string) => {
-        await wrapper.findAll('button').find(item => item.text() === label)!.trigger('click');
+      expect(state.history).not.toHaveBeenCalled();
+      await wrapper.get('[data-open]').trigger('click'); await flushPromises();
+      expect(state.history).toHaveBeenCalledTimes(1);
+      expect(state.previewPage).not.toHaveBeenCalled();
+      await wrapper.get('[data-vno="2"]').trigger('click'); await flushPromises();
+      expect(state.previewPage).toHaveBeenCalledWith(expect.objectContaining({historyRevision:2}));
+      expect(wrapper.get('[aria-label="只读历史版本"]').text()).toContain('历史内容');
+      expect(wrapper.text()).not.toContain('回滚到此版本');
+      const click = async (label:string) => {
+        await wrapper.findAll('button').find(item=>item.text()===label)!.trigger('click');
         await flushPromises();
       };
-      await click('历史版本');
-      await wrapper.get('[aria-label="回滚到此版本 V2 · 2026-12-01 11:00:00.000"]').trigger('click');
-      await click('确认回滚');
-      expect(state.rollbackPublished).toHaveBeenCalledWith({ reportId: 'report-1', expectedLock: 1, expectedDefinitionVersion: 2 }, 2);
-      expect(wrapper.text()).toContain('当前线上 V2 · 2026-12-01 11:00:00.000');
+      await click('返回当前设计');
+      const title=()=>wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue').title;
+      expect(title()).toBe('修改');
+      await click('撤销'); expect(title()).toBe(initial.draft.title);
+      await click('重做'); expect(title()).toBe('修改');
+      expect(state.getDraft).toHaveBeenCalledTimes(1);
+      expect(state.rollbackPublished).not.toHaveBeenCalled();
+      expect(state.saveDraft).not.toHaveBeenCalled();
+    } finally {wrapper.unmount();}
+  });
+
+  it('返回当前设计后迟到的历史响应不能覆盖画布', async () => {
+    state.history.mockResolvedValueOnce(approved);
+    state.capabilities.mockResolvedValue({writeEnabled:true,savedPreviewEnabled:true});
+    state.getDraft.mockResolvedValueOnce({...initial, latestApprovedVersion:2});
+    let finish!: (value: unknown) => void;
+    state.previewPage.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+    const wrapper=mount(Designer,{global:{stubs:versionStubs}});
+    try {
+      await flushPromises();
+      await wrapper.get('[data-editor]').trigger('click');
+      await wrapper.get('[data-open]').trigger('click'); await flushPromises();
+      await wrapper.get('[data-vno="1"]').trigger('click'); await flushPromises();
+      await wrapper.findAll('button').find(item=>item.text()==='返回当前设计')!.trigger('click');
+      finish({title:'迟到的快照',components:[]}); await flushPromises();
+      expect(wrapper.find('[aria-label="只读历史版本"]').exists()).toBe(false);
       expect(wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue').title).toBe('修改');
-      await click('保存');
-      expect(state.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ expectedLock: 2, expectedDefinitionVersion: 2 }));
-    } finally { wrapper.unmount(); }
+      expect(state.saveDraft).not.toHaveBeenCalled();
+    } finally {wrapper.unmount();}
+  });
+
+  it('没有正式版本时不显示历史下拉', async () => {
+    state.capabilities.mockResolvedValue({writeEnabled:true,savedPreviewEnabled:true});
+    const wrapper = mount(Designer, {global:{stubs:versionStubs}});
+    try {
+      await flushPromises();
+      expect(wrapper.find('[data-open]').exists()).toBe(false);
+      expect(state.history).not.toHaveBeenCalled();
+    } finally {wrapper.unmount();}
   });
 
   it('浏览器离开只释放当前锁一次，返回缓存页重新获取', async () => {

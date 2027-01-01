@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { isReportDatabaseType } from '../report-center/report-source-kind';
 import {checkBeforeSave} from '../report-center/report-save-simulation';
+import PreviewFrame from './preview-frame.vue';
 import SharedDatasetOptions from './shared-dataset-options.vue';
 import {IconifyIcon} from '@vben/runtime/icons';
-import type { ReportDataset, ReportManagementInfo, ReportPageDesign, ReportSourceCatalog, ReportVersion } from '../../api/report-definition-management-service';
+import type { ReportDataset, ReportManagementInfo, ReportPageDesign, ReportPublicationVersion, ReportSourceCatalog, ReportVersion } from '../../api/report-definition-management-service';
 import type { ReportReader, ReportRuntimePage, ReportRuntimeQuery, SliceInput } from '../report-view/report-runtime';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from '../report-center/report-source-kind';
 
@@ -20,7 +21,7 @@ import { getApiErrorMessage, notifyApiErrorOnce } from '@levin/admin-framework/f
 import { globalOrgContextRevision } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
-import { Alert, Button, Input, message, Modal, Spin } from 'ant-design-vue';
+import { Alert, Button, Input, message, Modal, Select, Spin } from 'ant-design-vue';
 
 import { ReportDefinitionManagementService } from '../../api/report-definition-management-service';
 import { registerReportTenantViewBlocker, reportTenantView, reportTenantViewRevision, resetReportTenantView } from '../../api/report-request-service';
@@ -61,11 +62,12 @@ const current = ref<ReportManagementInfo>();
 const versions = ref<InstanceType<typeof ReportVersionDialogs>>();
 const unregisterViewBlocker = registerReportTenantViewBlocker(() => !!current.value || loading.value || !!versions.value?.isOpen());
 const submitEnabled = ref(false);
-const restoreEnabled = ref(false);
-const switching = ref(false);
+const selectedHistory = ref<ReportPublicationVersion>();
+const historyChoices = ref<ReportPublicationVersion[]>([]);
+const historyLoading = ref(false);
+let listRequest = 0;
+const switching = computed(() => !!selectedHistory.value);
 const pending = computed(() => reportStatus(current.value?.draftReviewStatus) === 'AuditPending');
-const canRollback = computed(() => restoreEnabled.value &&
-  hasPermission(buildApiMethodPermissions(service, 'rollbackPublished')));
 const canSubmit = computed(() => submitEnabled.value && !readonly.value && !blocked.value &&
   ['Draft', 'AuditRejected'].includes(reportStatus(current.value?.draftReviewStatus) || '') &&
   hasPermission(buildApiMethodPermissions(service, 'submitReview')) &&
@@ -347,7 +349,8 @@ async function load() {
   discardOnLeave = false;
   // 旧报表或旧身份下的预览及在途响应不能留在新上下文中。
   versions.value?.close();
-  switching.value = submitEnabled.value = restoreEnabled.value = false;
+  submitEnabled.value = false;
+  resetHistoryView();
   closePreview();
   closeShare();
   closeShared();
@@ -386,8 +389,6 @@ async function load() {
     previewAvailable.value = capabilities.savedPreviewEnabled === true;
     submitEnabled.value = capabilities.writeEnabled === true && (reportTenantView.value
       ? capabilities.siteLocalReviewEnabled === true : !tenantId.value || capabilities.selectedTenantOperations?.review === true);
-    restoreEnabled.value = capabilities.writeEnabled === true && (reportTenantView.value
-      ? capabilities.siteLocalRestoreEnabled === true : !tenantId.value || capabilities.selectedTenantOperations?.restore === true);
     siteLocalSharedEnabled.value = capabilities.siteLocalSharedEnabled === true;
     selectedTenantSharedEnabled.value = capabilities.selectedTenantOperations?.shared === true;
     // 以服务端能力为入口；来源目录、保存与查询仍由后端逐次授权。
@@ -462,30 +463,63 @@ function draftTarget(draft: ReportManagementInfo): ReportVersion {
     expectedDefinitionVersion: draft.definitionVersion, ...(tenantId.value ? { tenantId: tenantId.value } : {}) };
 }
 
-async function showHistory() {
+// 历史预览仅使用服务端正式版本，始终与本地编辑副本及撤销栈隔离。
+const allowHistory = computed(() => !!current.value?.latestApprovedVersion && canPreview.value &&
+  hasPermission(buildApiMethodPermissions(service, 'history')));
+const historyOptions = computed(() => historyChoices.value.map(item => ({
+  value: item.revision,
+  label: [formatVersionLabel(item.revision, item.recordedAt), item.latest && '最新审核', item.online && '当前线上'].filter(Boolean).join('  '),
+})));
+
+function resetHistoryView() {
+  ++listRequest;
+  historyLoading.value = false;
+  historyChoices.value = [];
+  if (switching.value) returnToDesign();
+}
+function returnToDesign() {
+  selectedHistory.value = undefined;
+  closePreview();
+}
+watch(allowHistory, allowed => { if (!allowed) resetHistoryView(); });
+
+async function openHistory(open: boolean) {
   const draft = current.value;
-  if (!draft || saving.value || switching.value || !hasPermission(buildApiMethodPermissions(service, 'history'))) return;
-  const serial = generation;
-  const target = draftTarget(draft);
-  const valid = () => serial === generation && !inactive && current.value === draft;
+  if (!open || !draft || inactive || !allowHistory.value || historyLoading.value) return;
+  const request = ++listRequest;
+  historyLoading.value = true;
+  historyChoices.value = selectedHistory.value ? [selectedHistory.value] : [];
   try {
-    await versions.value?.history(target, canRollback.value ? async ({ revision, recordedAt }) => {
-      if (!valid() || !canRollback.value || switching.value || saving.value) return;
-      switching.value = true;
-      try {
-        await service.rollbackPublished(target, revision);
-        if (!valid()) return;
-        // 切换线上只推进乐观锁，禁止重载或替换本地画布、撤销记录和保存基线。
-        current.value = { ...draft, optimisticLock: target.expectedLock + 1, onlineVersion: revision,
-          onlineApprovedAt: recordedAt, publishedOnline: true };
-        message.success(`已切换线上版本至 ${formatVersionLabel(revision, recordedAt)}`);
-      } catch (cause) {
-        if (!valid()) return;
-        if (!isReportWriteRejected(cause)) blocked.value = true;
-        notifyApiErrorOnce(cause);
-      } finally { if (serial === generation) switching.value = false; }
-    } : undefined);
-  } catch (cause) { if (valid()) notifyApiErrorOnce(cause); }
+    const rows = tenantId.value ? await service.history(draft.reportId, tenantId.value) : await service.history(draft.reportId);
+    if (request === listRequest && draft === current.value && allowHistory.value) historyChoices.value = rows;
+  } catch (cause) {
+    if (request === listRequest) notifyApiErrorOnce(cause);
+  } finally {
+    if (request === listRequest) historyLoading.value = false;
+  }
+}
+
+async function viewHistory(revision: unknown) {
+  const draft = current.value;
+  const item = historyChoices.value.find(row => row.revision === revision);
+  if (historyLoading.value || !item || !draft || inactive || !allowHistory.value || saving.value || previewOpen.value) return;
+  closePreview();
+  const request = previewGeneration;
+  selectedHistory.value = item;
+  previewLoading.value = true;
+  const target = { ...draftTarget(draft), historyRevision: item.revision };
+  try {
+    const page = await previewService.page(target);
+    if (request !== previewGeneration || !allowHistory.value || inactive) return;
+    previewVersion.value = target;
+    previewPage.value = page;
+  } catch (cause) {
+    if (request !== previewGeneration) return;
+    returnToDesign();
+    notifyApiErrorOnce(cause);
+  } finally {
+    if (request === previewGeneration) previewLoading.value = false;
+  }
 }
 
 async function requestReview(fromPreview = false) {
@@ -740,7 +774,7 @@ const queryPreview = computed<ReportRuntimeQuery>(() => {
 let leaving=false;
 let discardOnLeave = false;
 function confirmLeave() {
-  if (saving.value || switching.value) return false;
+  if (saving.value) return false;
   if (!current.value || JSON.stringify(design.value) === savedSnapshot.value) return true;
   if(leaving || withinAgentOperation()) {
     if(!leaving) message.warning('有未保存的修改，请留在当前页面核对，不要重复导航');
@@ -775,7 +809,7 @@ watch(()=>canChangeHistory.value ? JSON.stringify(design.value) : undefined,snap
 watch([reportId, context], () => { if (!inactive) void load(); }, { immediate: true, flush: 'sync' });
 function suspendDesigner() {
   if (inactive) return;
-  inactive = true; generation += 1;
+  inactive = true; generation += 1; resetHistoryView();
   clearHistory();
   if (discardOnLeave) current.value = undefined;
   versions.value?.close();
@@ -822,7 +856,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pagehide', hideDesigner);
   window.removeEventListener('pageshow', restoreDesigner);
 });
-onBeforeUnmount(() => { clearHistory(); unregisterViewBlocker(); inactive = true; generation += 1; closeShare(); releaseLease(); closePreview(); });
+onBeforeUnmount(() => { clearHistory(); unregisterViewBlocker(); inactive = true; generation += 1; resetHistoryView(); closeShare(); releaseLease(); closePreview(); });
 </script>
 
 <template>
@@ -845,17 +879,27 @@ onBeforeUnmount(() => { clearHistory(); unregisterViewBlocker(); inactive = true
             ? '本次保存被拒绝，修改已保留。请检查配置和设计权限，并确认已获得该报表及上级菜单展示权限，再点保存。'
             : '本次保存被拒绝，修改已保留。请检查报表配置和设计权限，再点保存。'" />
         <div v-if="current" class="report-designer-actions">
-          <template v-if="!readonly">
+          <template v-if="!readonly && !switching">
             <Button :disabled="!canChangeHistory || cursor<1" @click="travel(-1)">撤销</Button>
             <Button :disabled="!canChangeHistory || cursor+1>=history.length" @click="travel(1)">重做</Button>
           </template>
-          <Button v-if="hasPermission(buildApiMethodPermissions(service, 'history'))" :disabled="saving || switching || previewLoading" @click="showHistory">历史版本</Button>
+          <Select v-if="allowHistory" aria-label="历史版本" placeholder="历史版本"
+            class="history-select" :class="{ 'history-selected': switching }"
+            :value="selectedHistory?.revision"
+            :disabled="saving || loading || imagePending || externalMetadataLoading || !!designEditor?.isEditing?.()"
+            :loading="historyLoading" :options="historyOptions" :dropdown-match-select-width="false"
+            :not-found-content="historyLoading ? '正在加载…' : '暂无历史版本'"
+            @dropdown-visible-change="openHistory" @select="viewHistory" />
+          <Button v-if="switching" @click="returnToDesign">返回当前设计</Button>
+          <template v-else>
           <Button v-if="!readonly" :loading="saving" :disabled="!dirty || blocked || switching || imagePending || externalMetadataLoading || previewLoading" @click="dirty && save()">保存</Button>
           <Button v-if="canPreview" :disabled="!canOpenPreview" :loading="previewLoading"
             :aria-label="readonly ? '预览' : '保存+预览'" @click="saveAndPreview">{{ readonly ? '预览' : '保存+预览' }}</Button>
           <Button v-if="canSubmit" type="primary" :loading="saving" :disabled="switching || previewLoading || imagePending || externalMetadataLoading || !!designEditor?.isEditing?.()" @click="requestReview()">保存+提审</Button>
+          </template>
         </div>
       </div>
+      <div v-show="!switching" :inert="switching || undefined">
       <details v-if="current?.activationExpressions?.length"><summary>已保存的生效规则 · JS 只读预览</summary>
         <pre v-for="(expression,i) in current.activationExpressions" :key="i" class="whitespace-pre-wrap break-all">{{ expression }}</pre>
       </details>
@@ -885,17 +929,18 @@ onBeforeUnmount(() => { clearHistory(); unregisterViewBlocker(); inactive = true
           </ReportDesignEditor>
         </template>
       </Spin>
+      </div>
     </div>
     <ReportVersionDialogs ref="versions" :service="service" :preview-service="previewService" :preview-enabled="previewAvailable" />
-    <Modal :open="previewOpen" :footer="null" width="75rem" destroy-on-close @cancel="!saving && closePreview()">
+    <PreviewFrame :open="previewOpen" :selected-history="selectedHistory" @close="!saving && closePreview()">
       <template #title>
         <div class="flex flex-wrap items-center gap-3">
           已保存草稿预览
           <Button v-if="canSubmitPreview" type="primary" @click="requestReview(true)">提交审核</Button>
         </div>
       </template>
-      <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" allow-simulation :simulation-owner="String(user.userInfo?.id||'')" simulation-source="已保存草稿 · 真实数据" :target-tenant-id="previewVersion?.tenantId" :page="previewPage" :query="queryPreview" :reader="previewReader" :context-key="context" /></Spin>
-    </Modal>
+      <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" :key="selectedHistory?.revision" :allow-simulation="!switching" :simulation-owner="String(user.userInfo?.id||'')" simulation-source="已保存草稿 · 真实数据" :target-tenant-id="previewVersion?.tenantId" :page="previewPage" :query="queryPreview" :reader="previewReader" :context-key="context" /></Spin>
+    </PreviewFrame>
     <Modal width="32.5rem" :open="!!shareTarget" title="另存为数据集" :confirm-loading="shareBusy" ok-text="保存" cancel-text="取消" @ok="confirmShare" @cancel="closeShare">
       <label>数据集名称<Input v-model:value="shareName" :maxlength="128" :disabled="shareBusy" aria-label="数据集名称" placeholder="请输入数据集名称" /></label>
     </Modal>
@@ -903,6 +948,8 @@ onBeforeUnmount(() => { clearHistory(); unregisterViewBlocker(); inactive = true
 </template>
 
 <style scoped>
+.history-select { width: 8rem; }
+.history-select.history-selected { width: min(20rem, 70vw); }
 .report-designer-shell { padding: 0.75rem; }
 .report-designer-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.625rem; padding: 0.5rem; border: 1px solid hsl(var(--border)); border-radius: 0.5rem; background: hsl(var(--card)); }
 .report-designer-notice { flex: 1 1 13.75rem; padding: 0.25rem 0.625rem; }

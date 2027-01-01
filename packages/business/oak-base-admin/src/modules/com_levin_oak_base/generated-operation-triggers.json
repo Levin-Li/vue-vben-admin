@@ -969,6 +969,22 @@
       "total": 1
     },
     {
+      "ref": "/ReportDefinition/history",
+      "status": "已定位",
+      "entries": [
+        "Select · @dropdown-visible-change · openHistory"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDefinition/page",
+      "status": "已定位",
+      "entries": [
+        "Select · @select · viewHistory"
+      ],
+      "total": 1
+    },
+    {
       "ref": "/ReportDefinition/query",
       "status": "已定位",
       "entries": [
