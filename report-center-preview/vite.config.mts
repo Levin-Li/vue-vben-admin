@@ -1,3 +1,4 @@
+import { reportWorker } from '../packages/business/oak-base-admin/scripts/report-worker.mjs';
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +13,7 @@ const isolatedProxy = isolatedPort && /^\d{1,5}$/.test(isolatedPort)
 export default defineConfig({
   // 模拟器按需从独立线程加载，避免首次点击触发依赖预构建并刷新草稿。
   optimizeDeps: { exclude: ['@electric-sql/pglite'] },
-  worker: { format: 'es' },
+  worker: reportWorker(),
   plugins: [vue(), {
     name: 'isolated-report-role-fixture',
     enforce: 'pre',

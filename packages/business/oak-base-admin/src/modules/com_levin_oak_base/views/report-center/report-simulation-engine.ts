@@ -5,7 +5,7 @@ let engine:Worker|undefined;
 let queue=Promise.resolve();
 function execute(plan:ReturnType<typeof simulationPlan>){
   return new Promise<unknown[][]>((resolve,reject)=>{
-    const worker=engine??=new Worker(new URL('./report-simulation.worker.ts',import.meta.url),{type:'module'});
+    const worker=engine??=new Worker(new URL('./report-simulation.worker',import.meta.url),{type:'module'});
     const timer=window.setTimeout(()=>finish('模拟超时，请检查连接条件'),30000);
     function finish(error?:string,rows?:unknown[][]){
       window.clearTimeout(timer);

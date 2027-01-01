@@ -504,7 +504,12 @@ export function verifyTarballStandaloneViteBuild(
     );
     writeFileSync(
       resolve(consumerDir, 'vite.config.mjs'),
-      "import vue from '@vitejs/plugin-vue';\nimport { defineConfig } from 'vite';\nimport { checkExportWarning } from './export-warnings.mjs';\nexport default defineConfig({ build: { rollupOptions: { onwarn: checkExportWarning } }, plugins: [vue()] });\n",
+      (packageInfo.name === '@levin/oak-base-admin'
+        ? "import { reportWorker } from '@levin/oak-base-admin/report-worker';\n"
+        : '') +
+      "import vue from '@vitejs/plugin-vue';\nimport { defineConfig } from 'vite';\nimport { checkExportWarning } from './export-warnings.mjs';\nexport default defineConfig({ " +
+      (packageInfo.name === '@levin/oak-base-admin' ? 'worker: reportWorker(), ' : '') +
+      "build: { rollupOptions: { onwarn: checkExportWarning } }, plugins: [vue()] });\n",
     );
     mkdirSync(resolve(consumerDir, 'src'));
     writeFileSync(

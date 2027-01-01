@@ -1,6 +1,6 @@
 {
   "name": "@vben/layouts",
-  "version": "6.1.8",
+  "version": "6.1.9",
   "homepage": "https://github.com/vbenjs/vue-vben-admin",
   "bugs": "https://github.com/vbenjs/vue-vben-admin/issues",
   "repository": {
@@ -70,6 +70,6 @@
     "ant-design-vue": "catalog:",
     "vue": "catalog:",
     "vue-router": "catalog:",
-    "@vben/common-ui": "workspace:~6.1.4"
+    "@vben/common-ui": "workspace:~6.1.5"
   }
 }

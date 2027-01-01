@@ -1,6 +1,6 @@
 {
   "name": "@levin/oak-base-admin",
-  "version": "6.1.28",
+  "version": "6.1.29",
   "description": "Levin Oak base admin frontend module.",
   "license": "MIT",
   "type": "module",
@@ -33,6 +33,7 @@
   "types": "./dist/modules/com_levin_oak_base/index.d.ts",
   "publishConfig": {
     "exports": {
+      "./report-worker": "./scripts/report-worker.mjs",
       "./lazy": {
         "types": "./dist/modules/com_levin_oak_base/lazy-module.d.ts",
         "default": "./dist/modules/com_levin_oak_base/lazy-module.mjs"
@@ -76,6 +77,7 @@
     }
   },
   "exports": {
+    "./report-worker": "./scripts/report-worker.mjs",
     "./lazy": {
       "development": "./src/modules/com_levin_oak_base/lazy-module.ts",
       "types": "./dist/modules/com_levin_oak_base/lazy-module.d.ts",
@@ -128,7 +130,7 @@
   "peerDependencies": {
     "@levin/admin-framework": "~6.1.33",
     "@vben-core/ui": "~6.1.2",
-    "@vben/common-ui": "~6.1.2",
+    "@vben/common-ui": "~6.1.5",
     "@vben/runtime": "~6.1.2",
     "ant-design-vue": ">=4.0.0",
     "pinia": ">=3.0.0",

@@ -1,5 +1,9 @@
 # 报表中心前端开发指南
 
+## Vite 接入
+
+报表 SQL 模拟器按需启动模块线程。使用 Vite 的应用请从 `@levin/oak-base-admin/report-worker` 导入 `reportWorker`，在配置中设置 `worker: reportWorker()`，并在 `optimizeDeps.exclude` 中加入 `@electric-sql/pglite`。该配置只排除 PGlite 的 NodeFS 存储，误用时明确报错，浏览器使用内存数据库。默认 IIFE 格式不支持该线程的分块加载。先执行生产构建，再在数据集编辑页用“模拟执行 SQL”核对示例数据。若部署在子路径，需确保线程、WASM 和数据文件都可从应用的静态资源路径加载。
+
 ## 新版查询模型及公共组件
 
 设计面向开发人员，使用主对象、关联对象、左连接、输出字段、筛选条件、汇总后过滤条件及排序等词。四个主要条件位置必须复用同一树和值编辑组件，禁止为 ON、HAVING 或 CASE 单独实现不同交互。旧业务用语仅适用于保留的兼容编辑器，不约束新版查询入口。

@@ -1,3 +1,4 @@
+import { reportWorker } from '../../packages/business/oak-base-admin/scripts/report-worker.mjs';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 
@@ -37,7 +38,7 @@ export default defineConfig(async (env) => {
     vite: {
       // 模拟器按需从独立线程加载，避免首次点击触发依赖预构建并刷新草稿。
       optimizeDeps: { exclude: ['@electric-sql/pglite'] },
-      worker: { format: 'es' },
+      worker: reportWorker(),
       build: {
         target: 'esnext',
       },
