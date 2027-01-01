@@ -8113,7 +8113,7 @@
         "chain": [
           "copyShared"
         ],
-        "entry": "views/report-designer/index.vue:927"
+        "entry": "views/report-designer/index.vue:937"
       },
       {
         "ref": "/ReportDataset/published",
@@ -8128,11 +8128,11 @@
         "chain": [
           "copyShared"
         ],
-        "entry": "views/report-designer/index.vue:927"
+        "entry": "views/report-designer/index.vue:937"
       },
       {
         "ref": "/ReportDefinition/history",
-        "at": "views/report-designer/index.vue:493",
+        "at": "views/report-designer/index.vue:503",
         "actionName": "历史版本",
         "uses": [],
         "issues": [],
@@ -8141,45 +8141,45 @@
         "chain": [
           "openHistory"
         ],
-        "entry": "views/report-designer/index.vue:892"
+        "entry": "views/report-designer/index.vue:903"
       },
       {
         "ref": "/ReportDefinition/history",
-        "at": "views/report-designer/index.vue:493",
+        "at": "views/report-designer/index.vue:503",
         "actionName": "历史版本",
         "uses": [],
         "issues": [
-          "views/report-designer/index.vue:493 /ReportDefinition/history 未定位到唯一触发操作"
+          "views/report-designer/index.vue:503 /ReportDefinition/history 未定位到唯一触发操作"
         ],
         "action": "Select · @dropdown-visible-change · openHistory",
         "type": "模板事件",
         "chain": [
           "openHistory"
         ],
-        "entry": "views/report-designer/index.vue:892"
+        "entry": "views/report-designer/index.vue:903"
       },
       {
         "ref": "/ReportDefinition/page",
-        "at": "views/report-designer/index.vue:512",
+        "at": "views/report-designer/index.vue:526",
         "actionName": "预览",
         "uses": [],
         "issues": [
-          "views/report-designer/index.vue:512 /ReportDefinition/page 未定位到唯一触发操作"
+          "views/report-designer/index.vue:526 /ReportDefinition/page 未定位到唯一触发操作"
         ],
         "action": "Select · @select · viewHistory",
         "type": "模板事件",
         "chain": [
           "viewHistory"
         ],
-        "entry": "views/report-designer/index.vue:892"
+        "entry": "views/report-designer/index.vue:903"
       },
       {
         "ref": "/ReportDefinition/query",
-        "at": "views/report-designer/index.vue:662",
+        "at": "views/report-designer/index.vue:676",
         "actionName": "预览",
         "uses": [],
         "issues": [
-          "views/report-designer/index.vue:662 /ReportDefinition/query 未定位到唯一触发操作"
+          "views/report-designer/index.vue:676 /ReportDefinition/query 未定位到唯一触发操作"
         ],
         "action": "ReportRuntimeView · :query · queryPreview",
         "type": "组件回调",
@@ -8188,15 +8188,15 @@
           "回调",
           "savedQuery"
         ],
-        "entry": "views/report-designer/index.vue:942"
+        "entry": "views/report-designer/index.vue:952"
       },
       {
         "ref": "/ReportDefinition/query",
-        "at": "views/report-designer/index.vue:663",
+        "at": "views/report-designer/index.vue:677",
         "actionName": "预览",
         "uses": [],
         "issues": [
-          "views/report-designer/index.vue:663 /ReportDefinition/query 未定位到唯一触发操作"
+          "views/report-designer/index.vue:677 /ReportDefinition/query 未定位到唯一触发操作"
         ],
         "action": "ReportRuntimeView · :query · queryPreview",
         "type": "组件回调",
@@ -8205,15 +8205,15 @@
           "回调",
           "savedQuery"
         ],
-        "entry": "views/report-designer/index.vue:942"
+        "entry": "views/report-designer/index.vue:952"
       },
       {
         "ref": "/ReportDefinition/previewSlice",
-        "at": "views/report-designer/index.vue:667",
+        "at": "views/report-designer/index.vue:681",
         "actionName": "预览",
         "uses": [],
         "issues": [
-          "views/report-designer/index.vue:667 /ReportDefinition/previewSlice 未定位到唯一触发操作"
+          "views/report-designer/index.vue:681 /ReportDefinition/previewSlice 未定位到唯一触发操作"
         ],
         "action": "ReportRuntimeView · :reader · previewReader",
         "type": "组件回调",
@@ -8222,15 +8222,15 @@
           "read",
           "savedSlice"
         ],
-        "entry": "views/report-designer/index.vue:942"
+        "entry": "views/report-designer/index.vue:952"
       },
       {
         "ref": "/ReportDefinition/datasetQuery",
-        "at": "views/report-designer/index.vue:768",
+        "at": "views/report-designer/index.vue:782",
         "actionName": "预览",
         "uses": [],
         "issues": [
-          "views/report-designer/index.vue:768 /ReportDefinition/datasetQuery 未定位到唯一触发操作"
+          "views/report-designer/index.vue:782 /ReportDefinition/datasetQuery 未定位到唯一触发操作"
         ],
         "action": "ReportRuntimeView · :query · queryPreview",
         "type": "组件回调",
@@ -8238,7 +8238,7 @@
           "computed",
           "回调"
         ],
-        "entry": "views/report-designer/index.vue:942"
+        "entry": "views/report-designer/index.vue:952"
       },
       {
         "ref": "/ReportDataSource/list",
@@ -8311,7 +8311,7 @@
         "paths": [
           {
             "action": "ReportDesignEditor · @copy-shared-dataset · openShared",
-            "at": "views/report-designer/index.vue:920",
+            "at": "views/report-designer/index.vue:930",
             "type": "模板事件",
             "chain": [
               "openShared"
@@ -8319,7 +8319,7 @@
           },
           {
             "action": "shared-datasets · SharedDatasetOptions · @page · openShared",
-            "at": "views/report-designer/index.vue:927",
+            "at": "views/report-designer/index.vue:937",
             "type": "模板事件",
             "chain": [
               "openShared"
@@ -8359,7 +8359,7 @@
         "paths": [
           {
             "action": "watch · reportId · context",
-            "at": "views/report-designer/index.vue:809",
+            "at": "views/report-designer/index.vue:823",
             "type": "字段监听",
             "chain": [
               "watch",
@@ -8370,7 +8370,7 @@
           },
           {
             "action": "onActivated",
-            "at": "views/report-designer/index.vue:830",
+            "at": "views/report-designer/index.vue:844",
             "type": "生命周期",
             "chain": [
               "resumeDesigner",
@@ -8401,7 +8401,7 @@
         "paths": [
           {
             "action": "watch · reportId · context",
-            "at": "views/report-designer/index.vue:809",
+            "at": "views/report-designer/index.vue:823",
             "type": "字段监听",
             "chain": [
               "watch",
@@ -8412,7 +8412,7 @@
           },
           {
             "action": "onActivated",
-            "at": "views/report-designer/index.vue:830",
+            "at": "views/report-designer/index.vue:844",
             "type": "生命周期",
             "chain": [
               "resumeDesigner",
@@ -8443,7 +8443,7 @@
         "paths": [
           {
             "action": "watch · reportId · context",
-            "at": "views/report-designer/index.vue:809",
+            "at": "views/report-designer/index.vue:823",
             "type": "字段监听",
             "chain": [
               "watch",
@@ -8455,7 +8455,7 @@
           },
           {
             "action": "onActivated",
-            "at": "views/report-designer/index.vue:830",
+            "at": "views/report-designer/index.vue:844",
             "type": "生命周期",
             "chain": [
               "resumeDesigner",
@@ -8487,7 +8487,7 @@
         "paths": [
           {
             "action": "watch · reportId · context",
-            "at": "views/report-designer/index.vue:809",
+            "at": "views/report-designer/index.vue:823",
             "type": "字段监听",
             "chain": [
               "watch",
@@ -8499,7 +8499,7 @@
           },
           {
             "action": "onActivated",
-            "at": "views/report-designer/index.vue:830",
+            "at": "views/report-designer/index.vue:844",
             "type": "生命周期",
             "chain": [
               "resumeDesigner",
@@ -8532,7 +8532,7 @@
         "paths": [
           {
             "action": "watch · reportId · context",
-            "at": "views/report-designer/index.vue:809",
+            "at": "views/report-designer/index.vue:823",
             "type": "字段监听",
             "chain": [
               "watch",
@@ -8542,7 +8542,7 @@
           },
           {
             "action": "onActivated",
-            "at": "views/report-designer/index.vue:830",
+            "at": "views/report-designer/index.vue:844",
             "type": "生命周期",
             "chain": [
               "resumeDesigner",
@@ -8573,7 +8573,7 @@
         "paths": [
           {
             "action": "watch · reportId · context",
-            "at": "views/report-designer/index.vue:809",
+            "at": "views/report-designer/index.vue:823",
             "type": "字段监听",
             "chain": [
               "watch",
@@ -8583,7 +8583,7 @@
           },
           {
             "action": "onActivated",
-            "at": "views/report-designer/index.vue:830",
+            "at": "views/report-designer/index.vue:844",
             "type": "生命周期",
             "chain": [
               "resumeDesigner",
@@ -8614,7 +8614,7 @@
         "paths": [
           {
             "action": "watch · reportId · context",
-            "at": "views/report-designer/index.vue:809",
+            "at": "views/report-designer/index.vue:823",
             "type": "字段监听",
             "chain": [
               "watch",
@@ -8624,7 +8624,7 @@
           },
           {
             "action": "onActivated",
-            "at": "views/report-designer/index.vue:830",
+            "at": "views/report-designer/index.vue:844",
             "type": "生命周期",
             "chain": [
               "resumeDesigner",
@@ -8647,7 +8647,7 @@
         "paths": [
           {
             "action": "watch · reportId · context",
-            "at": "views/report-designer/index.vue:809",
+            "at": "views/report-designer/index.vue:823",
             "type": "字段监听",
             "chain": [
               "watch",
@@ -8656,7 +8656,7 @@
           },
           {
             "action": "onActivated",
-            "at": "views/report-designer/index.vue:830",
+            "at": "views/report-designer/index.vue:844",
             "type": "生命周期",
             "chain": [
               "resumeDesigner",
@@ -8668,16 +8668,16 @@
       },
       {
         "ref": "/ReportDefinition/getDraft",
-        "at": "views/report-designer/index.vue:609",
+        "at": "views/report-designer/index.vue:623",
         "actionName": "查看详情",
         "uses": [],
         "issues": [
-          "views/report-designer/index.vue:609 /ReportDefinition/getDraft 未定位到唯一触发操作"
+          "views/report-designer/index.vue:623 /ReportDefinition/getDraft 未定位到唯一触发操作"
         ],
         "paths": [
           {
             "action": "Button · 保存 · @click · save",
-            "at": "views/report-designer/index.vue:895",
+            "at": "views/report-designer/index.vue:905",
             "type": "模板事件",
             "chain": [
               "save"
@@ -8685,7 +8685,7 @@
           },
           {
             "action": "Button · @click · saveAndPreview",
-            "at": "views/report-designer/index.vue:897",
+            "at": "views/report-designer/index.vue:907",
             "type": "模板事件",
             "chain": [
               "saveAndPreview",
@@ -8694,7 +8694,7 @@
           },
           {
             "action": "ReportDesignEditor · @save-preview-dataset · savePreviewDataset",
-            "at": "views/report-designer/index.vue:921",
+            "at": "views/report-designer/index.vue:931",
             "type": "模板事件",
             "chain": [
               "savePreviewDataset",
@@ -8706,11 +8706,11 @@
       },
       {
         "ref": "/ReportDefinition/page",
-        "at": "views/report-designer/index.vue:659",
+        "at": "views/report-designer/index.vue:673",
         "actionName": "预览",
         "uses": [],
         "issues": [
-          "views/report-designer/index.vue:659 /ReportDefinition/page 未定位到唯一触发操作"
+          "views/report-designer/index.vue:673 /ReportDefinition/page 未定位到唯一触发操作"
         ],
         "request": {
           "kind": "read",
@@ -8723,7 +8723,7 @@
         "paths": [
           {
             "action": "ReportDesignEditor · @preview-saved-dataset · preview",
-            "at": "views/report-designer/index.vue:921",
+            "at": "views/report-designer/index.vue:931",
             "type": "模板事件",
             "chain": [
               "preview",
@@ -8733,7 +8733,7 @@
           },
           {
             "action": "Button · @click · saveAndPreview",
-            "at": "views/report-designer/index.vue:897",
+            "at": "views/report-designer/index.vue:907",
             "type": "模板事件",
             "chain": [
               "saveAndPreview",
@@ -8744,7 +8744,7 @@
           },
           {
             "action": "ReportDesignEditor · @save-preview-dataset · savePreviewDataset",
-            "at": "views/report-designer/index.vue:921",
+            "at": "views/report-designer/index.vue:931",
             "type": "模板事件",
             "chain": [
               "savePreviewDataset",
@@ -8758,16 +8758,16 @@
       },
       {
         "ref": "/ReportDefinition/getDraft",
-        "at": "views/report-designer/index.vue:711",
+        "at": "views/report-designer/index.vue:725",
         "actionName": "查看详情",
         "uses": [],
         "issues": [
-          "views/report-designer/index.vue:711 /ReportDefinition/getDraft 未定位到唯一触发操作"
+          "views/report-designer/index.vue:725 /ReportDefinition/getDraft 未定位到唯一触发操作"
         ],
         "paths": [
           {
             "action": "ReportDesignEditor · @preview-saved-dataset · preview",
-            "at": "views/report-designer/index.vue:921",
+            "at": "views/report-designer/index.vue:931",
             "type": "模板事件",
             "chain": [
               "preview"
@@ -8775,7 +8775,7 @@
           },
           {
             "action": "Button · @click · saveAndPreview",
-            "at": "views/report-designer/index.vue:897",
+            "at": "views/report-designer/index.vue:907",
             "type": "模板事件",
             "chain": [
               "saveAndPreview",
@@ -8784,7 +8784,7 @@
           },
           {
             "action": "ReportDesignEditor · @save-preview-dataset · savePreviewDataset",
-            "at": "views/report-designer/index.vue:921",
+            "at": "views/report-designer/index.vue:931",
             "type": "模板事件",
             "chain": [
               "savePreviewDataset",
@@ -8796,11 +8796,11 @@
       },
       {
         "ref": "/ReportDefinition/datasetPage",
-        "at": "views/report-designer/index.vue:728",
+        "at": "views/report-designer/index.vue:742",
         "actionName": "预览",
         "uses": [],
         "issues": [
-          "views/report-designer/index.vue:728 /ReportDefinition/datasetPage 未定位到唯一触发操作"
+          "views/report-designer/index.vue:742 /ReportDefinition/datasetPage 未定位到唯一触发操作"
         ],
         "request": {
           "kind": "read",
@@ -8813,7 +8813,7 @@
         "paths": [
           {
             "action": "ReportDesignEditor · @preview-saved-dataset · preview",
-            "at": "views/report-designer/index.vue:921",
+            "at": "views/report-designer/index.vue:931",
             "type": "模板事件",
             "chain": [
               "preview"
@@ -8822,7 +8822,7 @@
           },
           {
             "action": "Button · @click · saveAndPreview",
-            "at": "views/report-designer/index.vue:897",
+            "at": "views/report-designer/index.vue:907",
             "type": "模板事件",
             "chain": [
               "saveAndPreview",
@@ -8832,7 +8832,7 @@
           },
           {
             "action": "ReportDesignEditor · @save-preview-dataset · savePreviewDataset",
-            "at": "views/report-designer/index.vue:921",
+            "at": "views/report-designer/index.vue:931",
             "type": "模板事件",
             "chain": [
               "savePreviewDataset",
@@ -8854,7 +8854,7 @@
         "paths": [
           {
             "action": "watch · reportId · context",
-            "at": "views/report-designer/index.vue:809",
+            "at": "views/report-designer/index.vue:823",
             "type": "字段监听",
             "chain": [
               "watch",
@@ -8863,7 +8863,7 @@
           },
           {
             "action": "onActivated",
-            "at": "views/report-designer/index.vue:830",
+            "at": "views/report-designer/index.vue:844",
             "type": "生命周期",
             "chain": [
               "resumeDesigner",
@@ -8928,10 +8928,10 @@
       "views/report-designer/index.vue:423 页面初始化 service.startDraft /ReportDefinition/startDraft 需确认归属或动作",
       "views/report-designer/index.vue:425 /ReportDefinition/getDraft 未定位到唯一触发操作",
       "views/report-designer/index.vue:425 页面初始化 service.getDraft /ReportDefinition/getDraft 需确认归属或动作",
-      "views/report-designer/index.vue:609 /ReportDefinition/getDraft 未定位到唯一触发操作",
-      "views/report-designer/index.vue:659 /ReportDefinition/page 未定位到唯一触发操作",
-      "views/report-designer/index.vue:711 /ReportDefinition/getDraft 未定位到唯一触发操作",
-      "views/report-designer/index.vue:728 /ReportDefinition/datasetPage 未定位到唯一触发操作"
+      "views/report-designer/index.vue:623 /ReportDefinition/getDraft 未定位到唯一触发操作",
+      "views/report-designer/index.vue:673 /ReportDefinition/page 未定位到唯一触发操作",
+      "views/report-designer/index.vue:725 /ReportDefinition/getDraft 未定位到唯一触发操作",
+      "views/report-designer/index.vue:742 /ReportDefinition/datasetPage 未定位到唯一触发操作"
     ]
   },
   "modules/com_levin_oak_base/views/report-shared-dataset/index.vue": {

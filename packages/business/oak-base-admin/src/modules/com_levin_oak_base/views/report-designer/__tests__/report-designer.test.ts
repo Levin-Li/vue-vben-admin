@@ -103,7 +103,8 @@ describe('独立报表设计页面', () => {
       await flushPromises();
       if (confirmed) {
         expect(state.startDraft).toHaveBeenCalledWith({ reportId: 'report-1', expectedLock: 1, expectedDefinitionVersion: 2 }, 2);
-        expect(wrapper.text()).toContain('基于 V2 · 2026-12-01 11:00:00.000');
+        expect(wrapper.text()).not.toContain('基于 V2 · 2026-12-01 11:00:00.000');
+        expect(wrapper.get('[data-editor]').exists()).toBe(true);
         expect(state.acquireEditLease).toHaveBeenCalledTimes(1);
       } else {
         expect(state.startDraft).not.toHaveBeenCalled();
@@ -180,7 +181,9 @@ describe('独立报表设计页面', () => {
         await wrapper.findAll('button').find(item=>item.text()===label)!.trigger('click');
         await flushPromises();
       };
-      await click('返回当前设计');
+      expect(wrapper.text()).not.toContain('返回当前设计');
+      expect(wrapper.get('[data-vno]').attributes('data-vno')).toBe('current');
+      await click('当前设计');
       const title=()=>wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue').title;
       expect(title()).toBe('修改');
       await click('撤销'); expect(title()).toBe(initial.draft.title);
@@ -203,7 +206,9 @@ describe('独立报表设计页面', () => {
       await wrapper.get('[data-editor]').trigger('click');
       await wrapper.get('[data-open]').trigger('click'); await flushPromises();
       await wrapper.get('[data-vno="1"]').trigger('click'); await flushPromises();
-      await wrapper.findAll('button').find(item=>item.text()==='返回当前设计')!.trigger('click');
+      state.history.mockImplementationOnce(() => new Promise(() => {}));
+      await wrapper.get('[data-open]').trigger('click'); await flushPromises();
+      await wrapper.get('[data-vno="current"]').trigger('click');
       finish({title:'迟到的快照',components:[]}); await flushPromises();
       expect(wrapper.find('[aria-label="只读历史版本"]').exists()).toBe(false);
       expect(wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue').title).toBe('修改');

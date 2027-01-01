@@ -466,10 +466,20 @@ function draftTarget(draft: ReportManagementInfo): ReportVersion {
 // 历史预览仅使用服务端正式版本，始终与本地编辑副本及撤销栈隔离。
 const allowHistory = computed(() => !!current.value?.latestApprovedVersion && canPreview.value &&
   hasPermission(buildApiMethodPermissions(service, 'history')));
-const historyOptions = computed(() => historyChoices.value.map(item => ({
-  value: item.revision,
-  label: [formatVersionLabel(item.revision, item.recordedAt), item.latest && '最新审核', item.online && '当前线上'].filter(Boolean).join('  '),
-})));
+// 首项始终在本地可用，不依赖版本列表返回，也不触发草稿回读。
+const currentDesign = 'current';
+const historyOptions = computed(() => [
+  { value: currentDesign, label: pending.value ? '当前设计（待审核）' : '当前设计' },
+  ...historyChoices.value.map(item => ({
+    value: item.revision,
+    label: [
+      formatVersionLabel(item.revision, item.recordedAt),
+      item.latest && '最新审核',
+      item.online && '当前线上',
+      current.value?.baseVersion === item.revision && '草稿来源',
+    ].filter(Boolean).join('  '),
+  })),
+]);
 
 function resetHistoryView() {
   ++listRequest;
@@ -500,6 +510,10 @@ async function openHistory(open: boolean) {
 }
 
 async function viewHistory(revision: unknown) {
+  if (revision === currentDesign) {
+    if (switching.value) resetHistoryView();
+    return;
+  }
   const draft = current.value;
   const item = historyChoices.value.find(row => row.revision === revision);
   if (historyLoading.value || !item || !draft || inactive || !allowHistory.value || saving.value || previewOpen.value) return;
@@ -863,10 +877,8 @@ onBeforeUnmount(() => { clearHistory(); unregisterViewBlocker(); inactive = true
   <Page>
     <div class="report-designer-shell">
       <div class="report-designer-toolbar">
-        <Button @click="router.push(reportListPath(router))"><template #icon><IconifyIcon icon="lucide:arrow-left" aria-hidden="true"/></template>返回报表管理</Button>
+        <Button @click="router.push(reportListPath(router))"><template #icon><IconifyIcon icon="lucide:arrow-left" aria-hidden="true"/></template>返回</Button>
         <strong v-if="current">{{ current.name }}</strong>
-        <span v-if="current">当前线上 {{ current.onlineVersion ? formatVersionLabel(current.onlineVersion, current.onlineApprovedAt) : '未上线' }}</span>
-        <span v-if="current && current.hasDraft !== false">{{ pending ? '待审核' : '草稿' }} · {{ current.baseVersion ? '基于 ' + formatVersionLabel(current.baseVersion, current.baseApprovedAt) : '首次设计' }}</span>
         <Alert v-if="current?.rejectionReason" type="warning" class="report-designer-notice" show-icon :message="'打回意见　' + current.rejectionReason" />
         <Alert v-if="pending && current?.changeDescription" type="info" class="report-designer-notice" :message="'变更说明　' + current.changeDescription" />
         <Alert v-if="error" class="report-designer-notice" type="error" show-icon :message="error" />
@@ -883,15 +895,13 @@ onBeforeUnmount(() => { clearHistory(); unregisterViewBlocker(); inactive = true
             <Button :disabled="!canChangeHistory || cursor<1" @click="travel(-1)">撤销</Button>
             <Button :disabled="!canChangeHistory || cursor+1>=history.length" @click="travel(1)">重做</Button>
           </template>
-          <Select v-if="allowHistory" aria-label="历史版本" placeholder="历史版本"
+          <Select v-if="allowHistory" aria-label="切换报表版本" :show-search="false"
             class="history-select" :class="{ 'history-selected': switching }"
-            :value="selectedHistory?.revision"
+            :value="selectedHistory?.revision ?? currentDesign"
             :disabled="saving || loading || imagePending || externalMetadataLoading || !!designEditor?.isEditing?.()"
             :loading="historyLoading" :options="historyOptions" :dropdown-match-select-width="false"
-            :not-found-content="historyLoading ? '正在加载…' : '暂无历史版本'"
             @dropdown-visible-change="openHistory" @select="viewHistory" />
-          <Button v-if="switching" @click="returnToDesign">返回当前设计</Button>
-          <template v-else>
+          <template v-if="!switching">
           <Button v-if="!readonly" :loading="saving" :disabled="!dirty || blocked || switching || imagePending || externalMetadataLoading || previewLoading" @click="dirty && save()">保存</Button>
           <Button v-if="canPreview" :disabled="!canOpenPreview" :loading="previewLoading"
             :aria-label="readonly ? '预览' : '保存+预览'" @click="saveAndPreview">{{ readonly ? '预览' : '保存+预览' }}</Button>

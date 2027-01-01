@@ -188,7 +188,7 @@ try {
           () => !document.querySelector('.ant-modal .ant-spin-spinning'),
         );
         await page.locator('.ant-modal-close').last().click();
-        await page.getByText('返回报表管理', { exact: true }).click();
+        await page.getByRole('button', { name: '返回', exact: true }).click();
         await page
           .locator('.report-designer-toolbar')
           .waitFor({ state: 'detached' });

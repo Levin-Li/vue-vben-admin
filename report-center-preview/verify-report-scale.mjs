@@ -59,7 +59,7 @@ try {
     const release = page.waitForResponse((r) =>
       r.url().endsWith('/editLease/release'),
     );
-    await page.getByText('返回报表管理', { exact: true }).click();
+    await page.getByRole('button', { name: '返回', exact: true }).click();
     assert((await release).ok());
     console.log('缩放、场景、字段、关闭、租约释放通过', scale);
   }

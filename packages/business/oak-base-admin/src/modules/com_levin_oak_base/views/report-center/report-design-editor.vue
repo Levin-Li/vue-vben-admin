@@ -186,12 +186,22 @@ let datasetResizeObserver: ResizeObserver | undefined;
 function updateDatasetScroll() {
   const element = datasetScroll.value;
   if (!element) return;
-  datasetOverflow.value = element.scrollWidth > element.clientWidth + 1;
+  // 按不占用箭头的可用宽度判断，避免窗口变宽后箭头挤占空间导致无法消失。
+  const strip = element.parentElement;
+  const arrow = strip?.querySelector<HTMLElement>('.dataset-scroll-arrow');
+  const reserved = strip && arrow
+    ? 2 * (arrow.offsetWidth + (parseFloat(getComputedStyle(strip).columnGap) || 0))
+    : 0;
+  datasetOverflow.value = element.scrollWidth > element.clientWidth + reserved + 1;
   datasetCanScrollLeft.value = element.scrollLeft > 1;
   datasetCanScrollRight.value = element.scrollLeft + element.clientWidth < element.scrollWidth - 1;
 }
 function scrollDatasets(direction: number) {
-  datasetScroll.value?.scrollBy({ left: direction * 182, behavior: 'smooth' });
+  const strip = datasetScroll.value;
+  if (!strip) return;
+  const card = strip.querySelector<HTMLElement>('.dataset-card');
+  const step = (card?.offsetWidth ?? strip.clientWidth) + (parseFloat(getComputedStyle(strip).columnGap) || 0);
+  strip.scrollBy({ left: direction * Math.min(step, strip.clientWidth), behavior: 'smooth' });
 }
 onMounted(() => {
   if (datasetScroll.value && typeof ResizeObserver !== 'undefined') {
@@ -855,7 +865,7 @@ function copyDataset(index: number) {
             aria-label="隐藏无权查看的图表" @change="checked=>{design.styleDefaults??={};design.styleDefaults.hideRestrictedCharts=!!checked}"/>
           隐藏无权查看的图表
         </label>
-        <span>内边距</span><ReportDesignLength :value="design.background.padding ?? 12" :max="999" :disabled="disabled" aria-label="页面内边距" @change="(value) => { if (typeof value === 'number') design.background.padding = value; }" />
+        <span>内边距</span><ReportDesignLength :value="design.background.padding ?? 12" :max="999" :disabled="disabled" aria-label="页面内边距" style="width: 4.5rem" @change="(value) => { if (typeof value === 'number') design.background.padding = value; }" />
         <Popover v-for="kind in [{ key: 'layout', label: '布局' }, { key: 'chart', label: '图表' }]" :key="kind.key" trigger="click" placement="bottomLeft">
           <template #content><div class="chart-spacing-settings"><strong class="col-span-2">{{ kind.label }}默认内边距与圆角</strong><label v-for="side in [{ key: 'top', label: '上' }, { key: 'right', label: '右' }, { key: 'bottom', label: '下' }, { key: 'left', label: '左' }]" :key="side.key">{{ side.label }} <ReportDesignLength :value="design.styleDefaults?.[kind.key as 'layout' | 'chart']?.padding?.[side.key as 'top' | 'right' | 'bottom' | 'left'] ?? (kind.key === 'chart' ? (side.key === 'top' ? 20 : 24) : 0)" :disabled="disabled" :aria-label="`${kind.label}默认${side.label}内边距`" @change="(value) => setDefaultSpacing(kind.key as 'layout' | 'chart', side.key as 'top' | 'right' | 'bottom' | 'left', value)" /></label><label>圆角 <ReportDesignLength :value="design.styleDefaults?.[kind.key as 'layout' | 'chart']?.radius ?? (kind.key === 'chart' ? 12 : 0)" :disabled="disabled" :aria-label="`${kind.label}默认圆角`" @change="(value) => setDefaultSpacing(kind.key as 'layout' | 'chart', 'radius', value)" /></label></div></template>
           <Tooltip :title="`${kind.label}默认内边距设置`">
@@ -907,8 +917,8 @@ function copyDataset(index: number) {
             <Popconfirm v-if="!datasetOnly" title="删除报表数据及使用它的图表？" @confirm="removeDataset(index)"><Tooltip title="删除"><Button size="small" danger type="text" :disabled="disabled" :aria-label="`删除数据集 ${index + 1}`"><IconifyIcon icon="lucide:trash-2" aria-hidden="true" /></Button></Tooltip></Popconfirm>
           </div>
         </div></Tooltip>
-        <Tooltip v-if="datasetOverflow" title="向右滚动数据集" :trigger="['hover','focus']"><Button  class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollRight" aria-label="向右滚动数据集" @click="scrollDatasets(1)"><IconifyIcon icon="lucide:chevron-right" aria-hidden="true" /></Button></Tooltip>
         </div>
+        <Tooltip v-if="datasetOverflow" title="向右滚动数据集" :trigger="['hover','focus']"><Button  class="dataset-scroll-arrow" type="text" :disabled="!datasetCanScrollRight" aria-label="向右滚动数据集" @click="scrollDatasets(1)"><IconifyIcon icon="lucide:chevron-right" aria-hidden="true" /></Button></Tooltip>
       </div>
       <Modal v-for="(dataset, index) in design.datasets" :key="dataset.id" :open="editingDataset === dataset.id" :width="designModalWidth('62.5rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="finishDataset(true)" @cancel="finishDataset(false)">
       <template #title>
@@ -1600,7 +1610,8 @@ function copyDataset(index: number) {
 .source-menu { max-height: min(30rem, 65vh); overflow-y: auto; max-width: calc(100vw - 3rem); }
 .dataset-strip { display: flex; align-items: center; min-width: 0; gap: 0.5rem; }
 .dataset-strip > strong { flex: none; }
-.dataset-scroll { display: flex; flex: 1 1 0; min-width: 0; gap: 0.5rem; overflow-x: auto; }
+.dataset-scroll { display: flex; flex: 1 1 0; min-width: 0; gap: 0.5rem; overflow-x: auto; scrollbar-width: none; }
+.dataset-scroll::-webkit-scrollbar { display: none; }
 .dataset-card { display: flex; flex: 0 0 10.875rem; align-items: center; height: 3.125rem; min-width: 0; gap: 0.25rem; padding: 0.5rem; border: 1px solid #e1e7f0; border-radius: 0.5rem; }
 .dataset-card-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .dataset-card-copy strong, .dataset-card-copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
