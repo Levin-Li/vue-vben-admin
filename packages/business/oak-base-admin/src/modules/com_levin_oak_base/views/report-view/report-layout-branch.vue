@@ -13,11 +13,13 @@ import {
 import { layoutPadding } from '../report-center/report-spacing';
 import { computed } from 'vue';
 import { cellStyle, flowStyle, groupHeight, type Group } from '../report-center/report-responsive';
+import { useLayoutBackground } from '../report-view/visuals/theme-context';
 import { reportBackground } from './report-background';
 
 import {useColumnRule} from '../report-center/report-container';
 import '../report-center/report-container.css';
 defineOptions({ name: 'ReportLayoutBranch' });
+const layoutBackground = useLayoutBackground();
 const props = defineProps<{
   bounded?: boolean;
   percentages?: ReadonlyMap<string, number>;
@@ -75,7 +77,7 @@ const {bindContainer,rule}=useColumnRule(()=>props.node);
     ]"
     :style="{
       ...layoutAlignment(node),
-      ...reportBackground(node.background),
+      ...reportBackground(node.background ?? layoutBackground),
       flex:bounded && parent?.type==='VERTICAL' ? (node.heightMode==='PERCENT'?'0 0 auto':`${node.weight||1} 1 0`):undefined,
       '--report-columns':rule, ...flowStyle(node),
       ...cellStyle(node,parent),

@@ -5,8 +5,10 @@ import { toDesignRem } from '@levin/admin-framework/framework-commons/shared/des
 import { layoutPadding } from '../report-center/report-spacing';
 import type { ReportComponent, ReportDataset, ReportLayoutNode, ReportParameter, ReportSourceCatalog, ReportSpacing } from '../../api/report-definition-management-service';
 import { computed } from 'vue';
-import { Button, Input, message, Popconfirm, Popover, Radio, Select, Tooltip } from 'ant-design-vue';
-import { backgroundImage, reportBackground } from '../report-view/report-background';
+import { Button, Input, Popconfirm, Popover, Radio, Select, Tooltip } from 'ant-design-vue';
+import ReportBackgroundControl from './ReportBackgroundControl.vue';
+import { useLayoutBackground } from '../report-view/visuals/theme-context';
+import { reportBackground } from '../report-view/report-background';
 import { IconifyIcon } from '@vben/runtime/icons';
 import ReportDimensions from './report-dimensions.vue';
 import { flowStyle, cellStyle, groupHeight, type Group } from './report-responsive';
@@ -19,38 +21,18 @@ import { useSelectViewport } from '@levin/admin-framework/framework-commons/shar
 
 const selectViewport = useSelectViewport();
 defineOptions({ name: 'ReportDesignBranch' });
+const layoutBackground = useLayoutBackground();
 const props = defineProps<{ node: ReportLayoutNode; parent?: Group; components: ReportComponent[]; datasets: ReportDataset[]; parameters: ReportParameter[]; catalog: ReportSourceCatalog; catalogForDataset?: (dataset?: ReportDataset) => ReportSourceCatalog; disabled?: boolean; root?: boolean; layoutDefaults?: ReportSpacing; chartDefaults?: ReportSpacing }>();
-const emit = defineEmits<{ editStyle: [string]; editDataset: [string]; remove: [ReportLayoutNode]; addChart: [string]; addContainer: [string, 'HORIZONTAL' | 'VERTICAL']; direction: [string, 'HORIZONTAL' | 'VERTICAL']; padding: [string, 'top' | 'right' | 'bottom' | 'left', number]; radius: [string, number]; chartSpacing: [string, 'top' | 'right' | 'bottom' | 'left' | 'radius', number]; imagePending: [boolean]; prepare: [string, 'HORIZONTAL' | 'VERTICAL'] }>();
-// 布局背景仅接受受限位图，异步读取期间通知上层避免保存未完成的图片。
-function chooseLayoutImage(event: Event) {
-  if (props.node.type === 'CHART' || props.disabled) return;
+const emit = defineEmits<{ editStyle: [string]; editDataset: [string]; remove: [ReportLayoutNode]; addChart: [string]; addContainer: [string, 'HORIZONTAL' | 'VERTICAL']; direction: [string, 'HORIZONTAL' | 'VERTICAL']; padding: [string, 'top' | 'right' | 'bottom' | 'left', number]; radius: [string, number]; chartSpacing: [string, 'top' | 'right' | 'bottom' | 'left' | 'radius', number]; prepare: [string, 'HORIZONTAL' | 'VERTICAL'] }>();
+// 保留旧布局的图片数据。切换为单色或渐变后仅显示新设置，未勾选即跟随默认。
+function setLayoutBackground(value?: ReportComponent['background']) {
   const node = props.node;
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0]; input.value = '';
-  if (!file) return;
-  if (!['image/png', 'image/jpeg'].includes(file.type) || file.size < 1 || file.size > 256 * 1024) { message.warning('请选择不超过 256 KiB 的 PNG 或 JPEG 图片'); return; }
-  emit('imagePending', true);
-  const reader = new FileReader();
-  reader.onerror = () => { message.warning('图片读取失败'); emit('imagePending', false); };
-  reader.onload = () => {
-    const value = reader.result;
-    if (typeof value !== 'string' || !backgroundImage(value)) { message.warning('图片格式不受支持'); emit('imagePending', false); return; }
-    const image = new Image();
-    image.onerror = () => { message.warning('图片无法解析'); emit('imagePending', false); };
-    image.onload = () => {
-      if (!props.disabled && image.naturalWidth <= 2048 && image.naturalHeight <= 2048 && image.naturalWidth > 0 && image.naturalHeight > 0) node.background = { mode: 'IMAGE', image: value, imageFit: 'COVER' };
-      else if (!props.disabled) message.warning('图片宽高均不能超过 2048 像素');
-      emit('imagePending', false);
-    };
-    image.src = value;
-  };
-  reader.readAsDataURL(file);
-}
-function setLayoutBackground(mode: string) {
-  if (props.node.type === 'CHART' || props.disabled) return;
-  if (mode === 'NONE') delete props.node.background;
-  else if (mode === 'GRADIENT') props.node.background = { mode: 'GRADIENT', gradient: { from: '#e8f2ff', to: '#f1eaff', direction: 'DIAGONAL' } };
-  else props.node.background = { mode: 'IMAGE' };
+  if (node.type === 'CHART' || props.disabled) return;
+  if (!value) delete node.background;
+  else if (node.background?.image) {
+    const { image, imageFit } = node.background;
+    node.background = { ...value, image, imageFit, mode: 'GRADIENT' };
+  } else node.background = value;
 }
 const chart = computed(() => {
   const id = props.node.type === 'CHART' ? props.node.componentId : undefined;
@@ -82,11 +64,14 @@ const {bindContainer,rule}=useColumnRule(()=>props.node);
       <Popconfirm title="删除这张图表？报表数据会保留。" @confirm="emit('remove', node)"><Tooltip title="删除图表"><Button danger size="small" :disabled="disabled" :aria-label="`删除${chart?.title || '图表'}`"><IconifyIcon icon="lucide:trash-2" aria-hidden="true"/></Button></Tooltip></Popconfirm>
     </div>
   </div>
-  <div v-else class="design-group" :class="[node.type === 'HORIZONTAL' ? 'is-horizontal' : 'is-vertical', { 'is-root': root }]" :style="{ ...reportBackground(node.background), ...cellStyle(node,parent), borderRadius: toDesignRem(node.radius ?? layoutDefaults?.radius ?? 9) }" :data-layout-group="node.id">
+  <div v-else class="design-group" :class="[node.type === 'HORIZONTAL' ? 'is-horizontal' : 'is-vertical', { 'is-root': root }]" :style="{ ...reportBackground(node.background ?? layoutBackground), ...cellStyle(node,parent), borderRadius: toDesignRem(node.radius ?? layoutDefaults?.radius ?? 9) }" :data-layout-group="node.id">
     <div class="design-group-toolbar">
       <span class="layout-direction"><Radio.Group size="small" :value="node.type" :disabled="disabled" :aria-label="`${root ? '布局' : '子布局'}方向`" button-style="solid" @change="(event) => node.type !== 'CHART' && emit('direction', node.id, event.target.value)"><Radio.Button value="HORIZONTAL">横向布局</Radio.Button><Radio.Button value="VERTICAL">纵向布局</Radio.Button></Radio.Group>
         <Popover trigger="click" placement="bottomLeft">
-          <template #content><div class="layout-settings-scroll"><ReportDimensions :node="node" :disabled="disabled"/><div class="layout-style-settings"><label>标题 <Input :value="node.title" :maxlength="128" :disabled="disabled" aria-label="布局标题" placeholder="可选" @update:value="(value) => { if (node.type !== 'CHART') { if (value.trim()) node.title = value; else delete node.title; } }" /></label><label>背景 <Select v-bind="selectViewport.select" :value="node.background?.mode || 'NONE'" :disabled="disabled" aria-label="布局背景" :options="[{ label: '透明', value: 'NONE' }, { label: '渐变色', value: 'GRADIENT' }, { label: '图片填充', value: 'IMAGE' }]" @change="(value) => setLayoutBackground(String(value))" /></label><template v-if="node.background?.gradient"><label>起始色 <input v-model="node.background.gradient.from" type="color" :disabled="disabled" aria-label="布局渐变起始色" /></label><label>结束色 <input v-model="node.background.gradient.to" type="color" :disabled="disabled" aria-label="布局渐变结束色" /></label><label>方向 <Select v-bind="selectViewport.select" v-model:value="node.background.gradient.direction" :disabled="disabled" aria-label="布局渐变方向" :options="[{ label: '从左到右', value: 'HORIZONTAL' }, { label: '从上到下', value: 'VERTICAL' }, { label: '斜向', value: 'DIAGONAL' }]" /></label></template><template v-if="node.background?.mode === 'IMAGE'"><label>图片 <input type="file" accept="image/png,image/jpeg" :disabled="disabled" aria-label="布局背景图片" @change="chooseLayoutImage" /></label><label v-if="node.background.image">填充 <Select v-bind="selectViewport.select" v-model:value="node.background.imageFit" :disabled="disabled" aria-label="布局背景填充方式" :options="[{ label: '铺满', value: 'COVER' }, { label: '完整显示', value: 'CONTAIN' }, { label: '拉伸', value: 'STRETCH' }, { label: '平铺', value: 'TILE' }]" /></label></template><label>水平对齐 <Select v-bind="selectViewport.select" :value="node.horizontalAlign || 'AUTO'" :disabled="disabled" aria-label="布局水平对齐" :options="[{label:'默认',value:'AUTO'}, {label:'靠左',value:'START'}, {label:'居中',value:'CENTER'}, {label:'靠右',value:'END'}]" @change="(value) => { if (node.type !== 'CHART') { if (value === 'AUTO') delete node.horizontalAlign; else node.horizontalAlign = value as 'START' | 'CENTER' | 'END'; } }" /></label><label>垂直对齐 <Select v-bind="selectViewport.select" :value="node.verticalAlign || 'AUTO'" :disabled="disabled" aria-label="布局垂直对齐" :options="[{label:'默认',value:'AUTO'}, {label:'靠上',value:'START'}, {label:'居中',value:'CENTER'}, {label:'靠下',value:'END'}]" @change="(value) => { if (node.type !== 'CHART') { if (value === 'AUTO') delete node.verticalAlign; else node.verticalAlign = value as 'START' | 'CENTER' | 'END'; } }" /></label></div><div class="layout-padding-settings"><label v-for="side in [{ key: 'top', label: '上' }, { key: 'right', label: '右' }, { key: 'bottom', label: '下' }, { key: 'left', label: '左' }]" :key="side.key">{{ side.label }} <ReportDesignLength :value="node.padding?.[side.key as 'top' | 'right' | 'bottom' | 'left'] ?? layoutDefaults?.padding?.[side.key as 'top' | 'right' | 'bottom' | 'left'] ?? 0" :disabled="disabled" :aria-label="`布局${side.label}内边距`" @change="(value) => node.type !== 'CHART' && typeof value === 'number' && emit('padding', node.id, side.key as 'top' | 'right' | 'bottom' | 'left', value)" /></label><label>圆角 <ReportDesignLength :value="node.radius ?? layoutDefaults?.radius ?? 0" :disabled="disabled" aria-label="布局圆角" @change="(value) => node.type !== 'CHART' && typeof value === 'number' && emit('radius', node.id, value)" /></label></div></div></template>
+          <template #content><div class="layout-settings-scroll"><ReportDimensions :node="node" :disabled="disabled"/><div class="layout-style-settings"><label>标题 <Input :value="node.title" :maxlength="128" :disabled="disabled" aria-label="布局标题" placeholder="可选" @update:value="(value) => { if (node.type !== 'CHART') { if (value.trim()) node.title = value; else delete node.title; } }" /></label>
+            <ReportBackgroundControl class="layout-background" label="布局背景" inheritable
+              :value="node.background" :disabled="disabled" @change="setLayoutBackground" />
+            <label>水平对齐 <Select v-bind="selectViewport.select" :value="node.horizontalAlign || 'AUTO'" :disabled="disabled" aria-label="布局水平对齐" :options="[{label:'默认',value:'AUTO'}, {label:'靠左',value:'START'}, {label:'居中',value:'CENTER'}, {label:'靠右',value:'END'}]" @change="(value) => { if (node.type !== 'CHART') { if (value === 'AUTO') delete node.horizontalAlign; else node.horizontalAlign = value as 'START' | 'CENTER' | 'END'; } }" /></label><label>垂直对齐 <Select v-bind="selectViewport.select" :value="node.verticalAlign || 'AUTO'" :disabled="disabled" aria-label="布局垂直对齐" :options="[{label:'默认',value:'AUTO'}, {label:'靠上',value:'START'}, {label:'居中',value:'CENTER'}, {label:'靠下',value:'END'}]" @change="(value) => { if (node.type !== 'CHART') { if (value === 'AUTO') delete node.verticalAlign; else node.verticalAlign = value as 'START' | 'CENTER' | 'END'; } }" /></label></div><div class="layout-padding-settings"><label v-for="side in [{ key: 'top', label: '上' }, { key: 'right', label: '右' }, { key: 'bottom', label: '下' }, { key: 'left', label: '左' }]" :key="side.key">{{ side.label }} <ReportDesignLength :value="node.padding?.[side.key as 'top' | 'right' | 'bottom' | 'left'] ?? layoutDefaults?.padding?.[side.key as 'top' | 'right' | 'bottom' | 'left'] ?? 0" :disabled="disabled" :aria-label="`布局${side.label}内边距`" @change="(value) => node.type !== 'CHART' && typeof value === 'number' && emit('padding', node.id, side.key as 'top' | 'right' | 'bottom' | 'left', value)" /></label><label>圆角 <ReportDesignLength :value="node.radius ?? layoutDefaults?.radius ?? 0" :disabled="disabled" aria-label="布局圆角" @change="(value) => node.type !== 'CHART' && typeof value === 'number' && emit('radius', node.id, value)" /></label></div></div></template>
           <Tooltip title="布局样式设置：调整当前容器的排列方式、尺寸、背景和内边距"><Button size="small" :disabled="disabled" aria-label="设置布局样式" @click="emit('prepare', node.id, node.type)"><IconifyIcon icon="lucide:panels-top-left" aria-hidden="true" /> 设置布局样式</Button></Tooltip>
         </Popover>
       </span>
@@ -98,18 +83,19 @@ const {bindContainer,rule}=useColumnRule(()=>props.node);
     </div>
     <div class="design-group-children" :ref="bindContainer" :data-columns="rule" :class="[node.type === 'HORIZONTAL' ? 'is-horizontal' : 'is-vertical', { 'weighted-flow': node.type==='HORIZONTAL' && (!node.layoutMode||node.layoutMode==='WEIGHT'), 'has-main-alignment': node.type === 'HORIZONTAL' ? node.horizontalAlign : node.verticalAlign }]" :style="{ ...layoutAlignment(node), '--report-columns':rule, ...flowStyle(node), ...groupHeight(node,false), boxSizing: 'border-box',  padding: layoutPadding(node, layoutDefaults) }">
       <div v-if="node.title && !layoutHasChart(node)" class="layout-title">{{ node.title }}</div>
-      <ReportDesignBranch v-for="(child, index) in node.children" :key="child.type === 'CHART' ? child.componentId : child.id || index" :node="child" :parent="node" :components="components" :datasets="datasets" :parameters="parameters" :catalog="catalog" :catalog-for-dataset="catalogForDataset" :disabled="disabled" :layout-defaults="layoutDefaults" :chart-defaults="chartDefaults" @edit-style="(id) => emit('editStyle', id)" @edit-dataset="(id) => emit('editDataset', id)" @remove="(value) => emit('remove', value)" @add-chart="(id) => emit('addChart', id)" @add-container="(id, type) => emit('addContainer', id, type)" @direction="(id, direction) => emit('direction', id, direction)" @padding="(id, side, value) => emit('padding', id, side, value)" @radius="(id, value) => emit('radius', id, value)" @chart-spacing="(id, side, value) => emit('chartSpacing', id, side, value)" @image-pending="(value) => emit('imagePending', value)" @prepare="(id, type) => emit('prepare', id, type)" />
+      <ReportDesignBranch v-for="(child, index) in node.children" :key="child.type === 'CHART' ? child.componentId : child.id || index" :node="child" :parent="node" :components="components" :datasets="datasets" :parameters="parameters" :catalog="catalog" :catalog-for-dataset="catalogForDataset" :disabled="disabled" :layout-defaults="layoutDefaults" :chart-defaults="chartDefaults" @edit-style="(id) => emit('editStyle', id)" @edit-dataset="(id) => emit('editDataset', id)" @remove="(value) => emit('remove', value)" @add-chart="(id) => emit('addChart', id)" @add-container="(id, type) => emit('addContainer', id, type)" @direction="(id, direction) => emit('direction', id, direction)" @padding="(id, side, value) => emit('padding', id, side, value)" @radius="(id, value) => emit('radius', id, value)" @chart-spacing="(id, side, value) => emit('chartSpacing', id, side, value)" @prepare="(id, type) => emit('prepare', id, type)" />
       <div v-if="!node.children.length && !node.title" class="design-empty">在这里添加图表或容器</div>
     </div>
   </div>
 </template>
 <style scoped>
-.design-group { min-width: 0; padding: 0.5rem; border: 1px dashed #d5ddef; border-radius: 0.5625rem; background: rgb(249 250 255 / 70%); }
+.design-group { min-width: 0; padding: 0.5rem; border: 1px dashed #d5ddef; border-radius: 0.5625rem; background: transparent; }
 .design-group-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; color: #77849a; font-size: 0.75rem; }
 .design-group-toolbar > div { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .layout-direction {display:inline-flex;align-items:center;gap:.75rem;flex-wrap:wrap}
 .layout-direction :deep(.ant-radio-group-solid .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled)) { color: hsl(var(--primary-foreground, 0 0% 100%)); border-color: hsl(var(--primary, 245 82% 67%)); background: hsl(var(--primary, 245 82% 67%)); }
 .layout-style-settings { display: grid; grid-template-columns: repeat(2, minmax(7.5rem, auto)); gap: 0.5rem; margin-bottom: 0.625rem; }
+.layout-background { grid-column: 1 / -1; }
 .layout-style-settings label { display: flex; align-items: center; gap: 0.375rem; }
 .layout-style-settings :deep(.ant-select), .layout-style-settings :deep(.ant-input-number) { min-width: 6.875rem; }
 .layout-padding-settings { display: grid; width: min(32rem, 78vw); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }

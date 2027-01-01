@@ -17,6 +17,7 @@ import {
 import { registerMap, use } from 'echarts/core';
 
 import { provinceData } from './china-geo';
+import { chartPalette, mixChartColor } from './theme';
 
 use([
   MapChart,
@@ -132,9 +133,12 @@ export function geography(
   still = false,
   format: (value: unknown) => string = String,
 ) {
-  // 固定数据可视化色板，交互地图与打印共享同一数值配色。
-  const color = v.color || '#4156c9',
-    end = v.endColor || '#14b8a6';
+  const primary = chartPalette(v.color || v.themeColor)[0]!;
+  const color = v.color || primary.color;
+  const end = v.endColor || primary.endColor;
+  // 使用实色以兼容静态 SVG。底图比最低档数据更浅，边界和文字保持深色。
+  const paper = '#ffffff';
+  const ink = mixChartColor(color, '#111827', 75);
   const points = rows.map(([label, x], rowIndex) => {
     const name = String(label).trim(),
       pos = locations.get(name),
@@ -169,11 +173,14 @@ export function geography(
     layoutCenter: ['50%', '47%'],
     layoutSize: '93%',
     itemStyle: {
-      areaColor: '#e3ebf7',
-      borderColor: '#90a9cc',
+      areaColor: mixChartColor(color, paper, 92),
+      borderColor: mixChartColor(ink, paper, 58),
       borderWidth: 0.7,
     },
-    emphasis: { label: { show: false }, itemStyle: { areaColor: '#acccfa' } },
+    emphasis: {
+      label: { show: false },
+      itemStyle: { areaColor: mixChartColor(end, paper, 58) },
+    },
   };
   const scale = {
     show: false,
@@ -181,7 +188,7 @@ export function geography(
     max: max === min ? 1 : max,
     dimension: 0,
     seriesIndex: 0,
-    inRange: { color: ['#d8edff', end, color] },
+    inRange: { color: [mixChartColor(end, paper, 72), end, color] },
   };
   const tooltip = {
     renderMode: 'richText',
@@ -215,8 +222,8 @@ export function geography(
       position: 'top',
       formatter: ({ data }: { data: (typeof points)[number] }) =>
         still ? data.name + ' ' + data.text : data.name,
-      color: '#354e77',
-      textBorderColor: '#fff',
+      color: ink,
+      textBorderColor: paper,
       textBorderWidth: 2,
       fontSize: chartFont(0.6875),
     },

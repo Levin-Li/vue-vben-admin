@@ -7895,10 +7895,10 @@
       }
     ],
     "selectorBindings": [
-      "views/report-view/report-runtime-card.vue:169 · orgLoadApi · 仅组织",
-      "views/report-view/report-runtime-card.vue:169 · 未传入可选组织加载器，回退到授权组织树",
-      "views/report-view/report-runtime-card.vue:169 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:601",
-      "views/report-view/report-runtime-view.vue:488 · orgLoadApi · 仅组织"
+      "views/report-view/report-runtime-card.vue:172 · orgLoadApi · 仅组织",
+      "views/report-view/report-runtime-card.vue:172 · 未传入可选组织加载器，回退到授权组织树",
+      "views/report-view/report-runtime-card.vue:172 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:604",
+      "views/report-view/report-runtime-view.vue:491 · orgLoadApi · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {
@@ -8902,10 +8902,10 @@
       }
     ],
     "selectorBindings": [
-      "views/report-view/report-runtime-card.vue:169 · orgLoadApi · 仅组织",
-      "views/report-view/report-runtime-card.vue:169 · 未传入可选组织加载器，回退到授权组织树",
-      "views/report-view/report-runtime-card.vue:169 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:601",
-      "views/report-view/report-runtime-view.vue:488 · orgLoadApi · 仅组织"
+      "views/report-view/report-runtime-card.vue:172 · orgLoadApi · 仅组织",
+      "views/report-view/report-runtime-card.vue:172 · 未传入可选组织加载器，回退到授权组织树",
+      "views/report-view/report-runtime-card.vue:172 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:604",
+      "views/report-view/report-runtime-view.vue:491 · orgLoadApi · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {},
@@ -9145,8 +9145,8 @@
       }
     ],
     "selectorBindings": [
-      "views/report-view/report-runtime-card.vue:169 · orgLoadApi · 仅组织",
-      "views/report-view/report-runtime-card.vue:169 · 未传入可选组织加载器，回退到授权组织树"
+      "views/report-view/report-runtime-card.vue:172 · orgLoadApi · 仅组织",
+      "views/report-view/report-runtime-card.vue:172 · 未传入可选组织加载器，回退到授权组织树"
     ],
     "modelOperations": [],
     "contracts": {
@@ -9237,10 +9237,10 @@
     "conditional": [],
     "selectorBindings": [
       "views/report-view/index.vue:283 · 默认组织树 · 仅组织",
-      "views/report-view/report-runtime-card.vue:169 · orgLoadApi · 仅组织",
-      "views/report-view/report-runtime-card.vue:169 · 未传入可选组织加载器，回退到授权组织树",
-      "views/report-view/report-runtime-card.vue:169 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:601",
-      "views/report-view/report-runtime-view.vue:488 · orgLoadApi · 仅组织"
+      "views/report-view/report-runtime-card.vue:172 · orgLoadApi · 仅组织",
+      "views/report-view/report-runtime-card.vue:172 · 未传入可选组织加载器，回退到授权组织树",
+      "views/report-view/report-runtime-card.vue:172 · 转发 orgLoadApi · packages/business/oak-base-admin/src/modules/com_levin_oak_base/views/report-view/report-runtime-view.vue:604",
+      "views/report-view/report-runtime-view.vue:491 · orgLoadApi · 仅组织"
     ],
     "modelOperations": [],
     "contracts": {},

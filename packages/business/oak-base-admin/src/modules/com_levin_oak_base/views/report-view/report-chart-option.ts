@@ -1,3 +1,4 @@
+import { chartPalette } from './visuals/theme';
 import type { VisualStyle } from './visuals/options';
 import type { EChartsOption } from 'echarts';
 import { isExtendedPlot } from '../report-center/report-plot-modes';
@@ -24,14 +25,6 @@ export type ChartProps = {
   cells?: Record<string, string>[];
   type: 'BAR' | 'LINE' | 'PIE';
 };
-const colors = [
-  '#6d5df5',
-  '#ec5c9b',
-  '#18a67a',
-  '#f5a12b',
-  '#4387f2',
-  '#9162e9',
-];
 export function safeLabel(value: unknown, limit = 128) {
   return String(value ?? '')
     .replaceAll(/[{}|\r\n]/g, ' ')
@@ -51,6 +44,27 @@ export function chartOption(
   saved?: { start: number; end: number },
 ): EChartsOption {
   const interactive = !!tooltip;
+  // 单图优先，后备色按报表主题展开。静态打印和交互共用同一套颜色。
+  const visual = props.visual ?? {};
+  let palette = chartPalette(visual.themeColor);
+  if (visual.color) {
+    const custom = chartPalette(visual.color);
+    // 单图首色与辅助色重合时重新选取辅助色，保持多系列可读性。
+    const first = custom[0]!;
+    if (
+      palette
+        .slice(1)
+        .some(
+          (entry) => entry.color.toLowerCase() === first.color.toLowerCase(),
+        )
+    ) {
+      palette = custom;
+    } else {
+      palette[0] = first;
+    }
+  }
+  if (visual.endColor) palette[0]!.endColor = visual.endColor;
+  const colors = palette.map((entry) => entry.color);
   const categories = value.categories;
 
   const byGroup = new Map<string, number>();
@@ -221,6 +235,8 @@ export function chartOption(
             : props.columns.slice(1),
           props.referenceLine,
           root,
+          palette,
+          visual.endColor,
         ),
       }
     : props.type === 'PIE'
@@ -359,18 +375,6 @@ export function chartOption(
         };
 
   // 打印与交互共用图形样式，条件格式仍能逐点覆盖系列颜色。
-  const visual = props.visual ?? {};
-  // 只替换调色板首色，组合图的不同指标和饼图的各个分类仍可区分。
-  const palette = visual.color ? [visual.color, ...colors.slice(1)] : colors;
-  option.color = palette;
-  if (
-    visual.color &&
-    props.plotMode === 'HEATMAP' &&
-    option.visualMap &&
-    !Array.isArray(option.visualMap)
-  ) {
-    option.visualMap.inRange = { color: ['#dbeafe', visual.color] };
-  }
   const series = Array.isArray(option.series) ? option.series : [option.series];
   for (const [index, item] of series.entries()) {
     if (!item) continue;
@@ -398,7 +402,7 @@ export function chartOption(
     if (item.type !== 'bar' && item.type !== 'line' && item.type !== 'scatter')
       continue;
     if (visual.color || visual.gradient) {
-      const start = palette[index % palette.length]!;
+      const { color: start, endColor } = palette[index % palette.length]!;
       const color = visual.gradient
         ? {
             type: 'linear' as const,
@@ -408,7 +412,7 @@ export function chartOption(
             y2: horizontal ? 0 : 1,
             colorStops: [
               { offset: 0, color: start },
-              { offset: 1, color: visual.endColor || '#21bca6' },
+              { offset: 1, color: visual.endColor || endColor },
             ],
           }
         : start;

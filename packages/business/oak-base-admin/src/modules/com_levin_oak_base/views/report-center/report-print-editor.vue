@@ -78,7 +78,7 @@ function open() {
         id: c.id,
         title: c.title,
         sheet: !!c.sheet,
-        graph: ['BAR', 'LINE', 'PIE'].includes(c.type),
+        graph: !!c.visual?.kind || ['BAR', 'LINE', 'PIE'].includes(c.type),
         labels: Object.fromEntries(fields.map((f) => [f.id, f.label])),
         options,
       },

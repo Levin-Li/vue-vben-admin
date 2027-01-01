@@ -22,9 +22,9 @@ import {
   surfaceGradientValue,
   updatePreferences,
 } from '@vben-core/foundation/preferences';
-import { ColorPicker, GradientPicker } from '@vben/common-ui/color-picker';
+import { GradientPicker } from '@vben/common-ui/color-picker';
 
-defineProps<{ disabled: boolean }>();
+const props = defineProps<{ disabled: boolean }>();
 const { token: antTokens } = antTheme.useToken();
 type ColorField = {
   section: 'theme' | 'tabbar' | 'footer';
@@ -325,7 +325,7 @@ function customMode(item: BackgroundItem): 'theme' | 'solid' | 'gradient' {
     ? 'solid'
     : 'theme';
 }
-// 默认模式的两个预览均取主题定义，和自定义编辑值分开读取。
+// 默认预览取主题定义，和自定义编辑值分开读取。
 function solidColor(item: BackgroundItem) {
   if (customMode(item) === 'theme' && defaultPreviews.value[item.target])
     return defaultPreviews.value[item.target]!.color;
@@ -377,7 +377,6 @@ function preset(item: BackgroundItem): GradientPreset {
     transparency: value.transparency,
   };
 }
-// 未选择过渐变时从已有列表开始，避免每个背景自动产生重复占位项。
 // 令牌与主题绘制共用来源，不挂载假弹窗或业务节点来读取默认颜色。
 function defaultThemeFallback(item: BackgroundItem): DefaultBackgroundPreview {
   const base = themeDefinition.value;
@@ -448,15 +447,28 @@ function defaultType(item: BackgroundItem): 'solid' | 'gradient' {
     ? 'gradient'
     : 'solid';
 }
-function gradientSelection(item: BackgroundItem): GradientPreset | undefined {
-  if (customMode(item) === 'theme') return undefined;
-  const value = surfaceGradientValue(preferences, item.target);
-  return value.enabled || value.colors ? preset(item) : undefined;
+// 当前单色映射为一个色块，保持原始颜色和透明度，不生成伪造的双色渐变。
+function currentPalette(item: BackgroundItem): GradientPreset {
+  const mode = customMode(item);
+  if (
+    mode === 'gradient' ||
+    (mode === 'theme' && defaultType(item) === 'gradient')
+  )
+    return preset(item);
+  return {
+    name: item.label,
+    colors: [{ color: solidColor(item), weight: 1 }],
+    angle: 90,
+    transparency: solidTransparency(item),
+  };
 }
-function gradientPreview(item: BackgroundItem): GradientPreset | undefined {
-  return customMode(item) !== 'theme' || defaultType(item) === 'gradient'
-    ? preset(item)
-    : undefined;
+
+// 主题原生材质只用于预览，不把样式文本加入可编辑的颜色列表。
+function selection(item: BackgroundItem) {
+  return customMode(item) === 'theme' &&
+    defaultPreviews.value[item.target]?.image
+    ? undefined
+    : currentPalette(item);
 }
 function updateRegion(
   item: BackgroundItem,
@@ -502,15 +514,18 @@ function selectSolid(
     extra,
   );
 }
-function selectGradient(
-  item: BackgroundItem,
-  result: { value?: GradientPreset; presets: GradientPreset[] },
-) {
-  updatePreferences({ theme: { gradientPresets: result.presets } });
-  if (!result.value) return;
+// 单色折算色块及整体透明度，继续写入原有区域字段。渐变保留全部色标。
+function applyPalette(item: BackgroundItem, value: GradientPreset) {
+  if (value.colors.length === 1) {
+    const stop = value.colors[0]!;
+    const alpha =
+      (1 - (stop.transparency ?? 0) / 100) * (1 - value.transparency / 100);
+    selectSolid(item, stop.color, Math.round(100 * (1 - alpha)));
+    return;
+  }
+  if (value.colors.length < 2) return;
   const field = item.field;
   const extra = field ? { [field.section]: { [field.enabled]: false } } : {};
-  const value = result.value;
   updateRegion(
     item,
     {
@@ -528,7 +543,22 @@ function selectGradient(
     extra,
   );
 }
-// 两个 Checkbox 由同一模式派生，允许均不选，取消时回到主题定义。
+// 选中单色时不改写原渐变库，避免将临时单色保存为渐变或移除原预设。
+function confirmPalette(
+  item: BackgroundItem,
+  result: { value?: GradientPreset; presets: GradientPreset[] },
+) {
+  if (props.disabled) return;
+  if (result.value?.colors.length !== 1) {
+    const gradientPresets = result.presets.filter(
+      (entry) => entry.colors.length >= 2,
+    );
+    updatePreferences({ theme: { gradientPresets } });
+  }
+  if (result.value) applyPalette(item, result.value);
+}
+
+// 取消勾选只恢复当前区域的主题定义。
 function clearBackground(item: BackgroundItem) {
   const base = themeDefinition.value;
   const field = item.field;
@@ -558,22 +588,10 @@ function clearBackground(item: BackgroundItem) {
     extra,
   );
 }
-function toggleMode(
-  item: BackgroundItem,
-  mode: 'solid' | 'gradient',
-  checked: boolean,
-) {
-  if (!checked) {
-    clearBackground(item);
-    return;
-  }
-  if (mode === 'solid')
-    selectSolid(item, solidColor(item), solidTransparency(item));
-  else
-    selectGradient(item, {
-      value: preset(item),
-      presets: preferences.theme.gradientPresets ?? [],
-    });
+function toggleMode(item: BackgroundItem, checked: boolean) {
+  if (props.disabled) return;
+  if (checked) applyPalette(item, currentPalette(item));
+  else clearBackground(item);
 }
 </script>
 
@@ -596,64 +614,36 @@ function toggleMode(
           >默认</Tag
         ></span
       >
-      <div role="group" :aria-label="`${item.label}模式`" class="mode-options">
-        <ColorPicker
-          :model-value="solidColor(item)"
-          :show-preview="
-            customMode(item) !== 'theme' || defaultType(item) === 'solid'
-          "
-          :transparency="solidTransparency(item)"
-          :disabled="disabled"
-          :z-index="12000"
-          :label="`${item.label}单色`"
-          :data-selected="customMode(item) === 'solid'"
-          class="mode-choice"
-          @confirm="
-            (color, transparency) => selectSolid(item, color, transparency)
-          "
-        >
-          <template #prefix
-            ><Checkbox
-              :checked="customMode(item) === 'solid'"
-              :disabled="disabled"
-              :aria-label="`${item.label}自定义单色`"
-              @change="
-                (event) =>
-                  toggleMode(item, 'solid', event.target.checked === true)
-              " /></template
-          >单色
-        </ColorPicker>
-        <GradientPicker
-          :model-value="gradientSelection(item)"
-          :preview-value="gradientPreview(item)"
-          :preview-image="
-            customMode(item) === 'theme'
-              ? defaultPreviews[item.target]?.image
-              : undefined
-          "
-          :preview-base-color="
-            customMode(item) === 'theme' ? defaultBaseColor(item) : undefined
-          "
-          :presets="preferences.theme.gradientPresets"
-          :disabled="disabled"
-          :z-index="12000"
-          :label="`${item.label}渐变`"
-          :data-selected="customMode(item) === 'gradient'"
-          class="mode-choice"
-          @confirm="selectGradient(item, $event)"
-        >
-          <template #prefix
-            ><Checkbox
-              :checked="customMode(item) === 'gradient'"
-              :disabled="disabled"
-              :aria-label="`${item.label}自定义渐变`"
-              @change="
-                (event) =>
-                  toggleMode(item, 'gradient', event.target.checked === true)
-              " /></template
-          >渐变
-        </GradientPicker>
-      </div>
+      <GradientPicker
+        :allow-single="true"
+        :model-value="selection(item)"
+        :preview-value="currentPalette(item)"
+        :preview-image="
+          customMode(item) === 'theme'
+            ? defaultPreviews[item.target]?.image
+            : undefined
+        "
+        :preview-base-color="
+          customMode(item) === 'theme' ? defaultBaseColor(item) : undefined
+        "
+        :presets="preferences.theme.gradientPresets"
+        :disabled="disabled"
+        :z-index="12000"
+        :label="'设置' + item.label"
+        :data-selected="customMode(item) !== 'theme'"
+        class="mode-choice"
+        @confirm="confirmPalette(item, $event)"
+      >
+        <template #prefix>
+          <Checkbox
+            :checked="customMode(item) !== 'theme'"
+            :disabled="disabled"
+            :aria-label="item.label + '自定义颜色'"
+            @change="(event) => toggleMode(item, event.target.checked === true)"
+          />
+        </template>
+        颜色
+      </GradientPicker>
     </div>
   </section>
 </template>
@@ -674,102 +664,49 @@ function toggleMode(
   margin-bottom: 0.75rem;
 }
 .background-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6.25rem;
   align-items: center;
-  justify-content: space-between;
   gap: 0.5rem;
+  min-height: 2.75rem;
   padding: 0.625rem 0;
 }
 .background-label {
-  font-size: 0.8125rem;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
   min-width: 0;
-}
-.mode-options {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  flex: none;
-}
-</style>
-
-<style scoped>
-/* 状态标记放在按钮框内，不依赖焦点或悬停颜色表达选中。 */
-.background-group :deep(.mode-choice[data-selected='true']) {
-  color: #16866b;
-  border-color: #16866b;
-  background: rgb(22 134 107 / 6%);
-}
-.mode-checkbox {
-  display: inline-flex;
-  align-items: center;
-  pointer-events: none;
-}
-.background-group :deep(.ant-checkbox-checked .ant-checkbox-inner) {
-  border-color: #16866b;
-  background-color: #16866b;
-}
-.background-group :deep(.mode-choice) {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  font-size: 0.75rem;
-  padding-inline: 0.375rem;
-}
-</style>
-
-<style scoped>
-.background-group :deep(.mode-choice) {
-  border: 1px solid hsl(var(--border));
-  border-radius: 0.25rem;
-  padding-inline: 0.25rem;
-  gap: 0.125rem;
-}
-.background-label {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem;
+  font-size: 0.8125rem;
 }
 .background-default {
+  flex: none;
   margin: 0;
   padding-inline: 0.1875rem;
   font-size: 0.625rem;
   line-height: 1.1rem;
 }
-</style>
-
-<style scoped>
-/* 保留默认标记与选项的固定占位，切换状态不影响滚动位置及相邻行。 */
-.background-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 11.5rem;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-}
-.background-label {
-  display: flex;
-  flex-wrap: nowrap;
-  min-width: 0;
-  font-size: 0.78125rem;
-}
-.background-default {
-  flex: none;
-  width: 1.75rem;
-  text-align: center;
-}
 .background-default.is-custom {
   visibility: hidden;
 }
-.mode-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.25rem;
-  width: 11.5rem;
-}
+
+/* 操作和预览合并到同一入口，保留勾选框的独立焦点及选中标识。 */
 .background-group :deep(.mode-choice) {
-  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
   min-width: 0;
-  padding-inline: 0.125rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.25rem;
+  padding-inline: 0.25rem;
+}
+.background-group :deep(.mode-choice[data-selected='true']) {
+  color: #16866b;
+  border-color: #16866b;
+  background: rgb(22 134 107 / 6%);
+}
+.background-group :deep(.ant-checkbox-checked .ant-checkbox-inner) {
+  border-color: #16866b;
+  background-color: #16866b;
 }
 .background-group :deep(.mode-choice .ant-btn) {
   flex: 1;
@@ -778,7 +715,6 @@ function toggleMode(
   padding-inline: 0.125rem;
   gap: 0.25rem;
 }
-.background-group :deep(.mode-choice .color-swatch),
 .background-group :deep(.mode-choice .trigger-swatch) {
   width: 1.25rem;
   height: 0.875rem;

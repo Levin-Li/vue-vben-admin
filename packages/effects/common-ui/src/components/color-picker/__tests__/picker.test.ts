@@ -166,3 +166,44 @@ it('主题材质可以只读预览，但拒绝资源 URL 和可注入声明', as
     wrapper.unmount();
   }
 });
+
+it('允许单色时删除至一个颜色，自动收起占比和角度并保留透明度', async () => {
+  const wrapper = mount(GradientPicker, {
+    props: { allowSingle: true, modelValue: preset },
+    attachTo: document.body,
+  });
+  try {
+    await wrapper.get('button[aria-label="选择渐变"]').trigger('click');
+    await flushPromises();
+    const dialog = document.body.querySelector('[role="dialog"]')!;
+    const remove = () =>
+      dialog
+        .querySelector<HTMLButtonElement>('[aria-label="删除第2个颜色"]')!
+        .click();
+    remove();
+    await flushPromises();
+    expect(dialog.textContent).not.toContain('占比');
+    expect(dialog.textContent).not.toContain('恢复等分');
+    expect(dialog.querySelector('[aria-label="渐变角度"]')).toBeNull();
+    expect(dialog.querySelector('[aria-label="渐变透明度"]')).not.toBeNull();
+    const buttons = () => [...dialog.querySelectorAll('button')];
+    buttons()
+      .find((button) => button.textContent?.includes('添加颜色'))!
+      .click();
+    await flushPromises();
+    expect(dialog.querySelector('[aria-label="渐变角度"]')).not.toBeNull();
+    remove();
+    await flushPromises();
+    buttons()
+      .find((button) => button.textContent?.replace(/\s/g, '') === '确定')!
+      .click();
+    await flushPromises();
+    expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toMatchObject({
+      colors: [preset.colors[0]],
+      transparency: 25,
+    });
+    expect(preset.colors).toHaveLength(2);
+  } finally {
+    wrapper.unmount();
+  }
+});

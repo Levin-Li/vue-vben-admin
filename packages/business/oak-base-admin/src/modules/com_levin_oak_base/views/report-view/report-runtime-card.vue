@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useVisualTheme, useChartBackground } from '../report-view/visuals/theme-context';
 import MetricReading from '../report-view/visuals/metric.vue';
 import ReportVisual from '../report-view/visuals/visual.vue';
 import ReportDateRange from './report-date-range.vue';
@@ -36,6 +37,8 @@ const emit = defineEmits<{ sortChange:[string, ReportSort | undefined]; print:[s
 const pivotAxes=ref<PivotAxes>();
 const openData = ref<boolean>();
 const selectionRevision = ref(0);
+const chartBackground = useChartBackground(() => props.component);
+const themedVisual = useVisualTheme(() => props.component.visual);
 const isDataOpen = computed(() => openData.value ?? Boolean(props.component.showTable));
 const queryFailed=computed(()=>props.componentState?.error && !props.componentState.versionMismatch && !props.componentState.cancelled);
 const restricted=computed(()=>!!props.component.outputRestricted||!!props.componentState?.restricted);
@@ -153,7 +156,7 @@ function changeMetrics(value: string | string[]) {
 </script>
 
 <template>
-  <Card class="report-card" :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-restricted': restricted, 'report-card-auto': !size.height && !size.maxHeight, 'report-fit-card': !!(size.height || size.maxHeight || size.minHeight) }]" :style="{ ...reportBackground(component.background, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), height: component.heightMode==='PERCENT' && size.height ? `var(--report-assigned-height, ${size.height})` : size.height, minHeight:size.minHeight, maxHeight:size.maxHeight, '--report-title-size': reportFontSize(component.titleFontScale) }">
+  <Card class="report-card" :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-restricted': restricted, 'report-card-auto': !size.height && !size.maxHeight, 'report-fit-card': !!(size.height || size.maxHeight || size.minHeight) }]" :style="{ ...reportBackground(chartBackground, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), height: component.heightMode==='PERCENT' && size.height ? `var(--report-assigned-height, ${size.height})` : size.height, minHeight:size.minHeight, maxHeight:size.maxHeight, '--report-title-size': reportFontSize(component.titleFontScale) }">
     <CardHeader v-if="!restricted && component.type !== 'DECORATION'" class="report-card-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
       <CardTitle class="report-card-title">{{ component.title }}</CardTitle>
       <div v-if="!designPreview && !restricted && component.chartSelection && selection" class="report-local-parameters" aria-label="图表维度和指标">
@@ -228,14 +231,14 @@ function changeMetrics(value: string | string[]) {
       <div v-else-if="componentState?.missingRequired" role="status" class="text-muted-foreground p-3">{{componentState.hint||'请选择该图表的必填条件'}}</div>
       <template v-else-if="result">
         <div v-if="actions.length" class="report-hint">{{indexes.includes(-1)?'请切回已配置的分组字段':'点击分组数据可'+actionLabel+(actions.some(a=>a.mode==='DRILL') && actions.some(a=>a.mode==='LINK')?'并联动筛选':'')}}</div>
-        <ReportVisual v-if="component.visual?.kind" :visual="component.visual" :height="size.plot" :formats="formats" :rows="result.rows" :partial="result.hasMore||!!result.stats&&(result.stats.pageIndex!==1||result.stats.total>result.rows.length)" />
+        <ReportVisual :columns="titles" v-if="component.visual?.kind" :visual="themedVisual" :height="size.plot" :formats="formats" :rows="result.rows" :partial="result.hasMore||!!result.stats&&(result.stats.pageIndex!==1||result.stats.total>result.rows.length)" />
         <ReportTree @pick="pick" :interactive="!!actions.length" v-else-if="component.treeFields" :levels="component.treeFields" :ids="result.outputFieldIds??[]" :rows="result.rows" :columns="titles" :formats="formats" :partial="result.hasMore||!!result.stats&&result.stats.total>result.rows.length" />
         <ReportSheetView v-else-if="component.sheet" :cells="result.cells" :partial="result.hasMore||!!result.stats&&(result.stats.total>result.rows.length||result.stats.pageIndex!==1)"  :sheet="component.sheet" :fields="result.outputFieldIds??[]" :rows="result.rows"/>
         <ReportPivotTable @print-page="emit('printPage',component.id,$event)" v-else-if="result.pivot" :rules="component.formatRules" :output-ids="result.outputFieldIds" :action-indexes="indexes" :action-label="actionLabel" @pick="pick" :data="result.pivot" :titles="titles" :formats="formats"  :restored="restoredPivot" @change="pivotAxes=$event; if(result.pivot.interactive) emit('layoutChange',component.id,$event)" />
-        <div v-else-if="component.type === 'METRIC'" class="report-metric" :style="css(styles[0]?.[0])"><MetricReading :rows="result.rows" :formats="formats" :visual="component.visual ?? {}" :rule-icon="styles[0]?.[0]?.icon" /></div>
+        <div v-else-if="component.type === 'METRIC'" class="report-metric" :style="css(styles[0]?.[0])"><MetricReading :rows="result.rows" :formats="formats" :visual="themedVisual" :rule-icon="styles[0]?.[0]?.icon" /></div>
         <template v-else>
           <div v-if="repeatedGroups" role="status" class="report-hint">当前维度组合有重复，已按原分组显示数据。</div>
-          <ReportChart :visual="component.visual" :cells="result.cells" :partial="result.hasMore || !!result.stats && (result.stats.pageIndex!==1||result.stats.total>result.rows.length)" :reference-line="component.referenceLine" :plot-mode="component.plotMode" :pie-style="component.pieStyle" v-else-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" @pie-change="emit('pieChange',component.id,$event)" :paints="styles" @pick="pick" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :aspect-ratio="!size.height && (!component.heightMode || component.heightMode==='AUTO') ? component.aspectRatio : undefined" :height="size.plot" />
+          <ReportChart :visual="themedVisual" :cells="result.cells" :partial="result.hasMore || !!result.stats && (result.stats.pageIndex!==1||result.stats.total>result.rows.length)" :reference-line="component.referenceLine" :plot-mode="component.plotMode" :pie-style="component.pieStyle" v-else-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" @pie-change="emit('pieChange',component.id,$event)" :paints="styles" @pick="pick" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :aspect-ratio="!size.height && (!component.heightMode || component.heightMode==='AUTO') ? component.aspectRatio : undefined" :height="size.plot" />
           <div v-if="component.type !== 'TABLE' && (repeatedGroups || isDataOpen)" class="report-data-details"><Table @change="sortTable" :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" /></div>
           <div v-if="component.type==='TABLE'" class="report-responsive-table">
             <div class="table-scroll"><div :style="{minWidth:tableColumns.length*8+'rem'}"><Table @change="sortTable" :columns="tableColumns" :data-source="rows" :pagination="false" size="small" /></div></div>

@@ -24,6 +24,7 @@ import {
   type Sheet,
   type SourceData,
 } from './print-types';
+import { resolveChartTheme } from '../visuals/theme';
 import { printRead } from './print-read';
 import { browserPrint, renderPage } from './print-svg';
 import { fonts } from './print-fonts';
@@ -341,6 +342,8 @@ async function generate() {
         opacity: base.opacity,
       });
     const job: Job = {
+      // Worker 无法读取页面主题。排版前固定颜色，让预览和 PDF 共用同一份结果。
+      themeColor: resolveChartTheme(props.page.styleDefaults?.chartColor),
       template: t,
       parts,
       color:

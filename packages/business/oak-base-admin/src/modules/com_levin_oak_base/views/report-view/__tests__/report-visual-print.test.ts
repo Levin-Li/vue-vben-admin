@@ -3,6 +3,9 @@ import type { VisualKind, VisualStyle } from '../visuals/options';
 import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 
+import { newRule } from '../../report-center/report-formats';
+import { singlePalette } from '../visuals/options';
+import { paginate } from '../printing/print-layout';
 import { prepare } from '../printing/print-data';
 import { graphSvg } from '../printing/print-svg';
 import { defaults, optionsFor } from '../printing/print-types';
@@ -91,7 +94,22 @@ const links = [
   ['上海', '北京', 12],
   ['广东', '北京', 8],
 ];
+const single: VisualStyle = {
+  kind: 'SINGLE',
+  displays: [
+    'NUMBER',
+    'CARD',
+    'FLIP',
+    'DIAL',
+    'GAUGE',
+    'RING',
+    'PROGRESS',
+    'LIQUID',
+    'HIDDEN',
+  ],
+};
 const samples: Record<VisualKind, unknown[][]> = {
+  SINGLE: [[12, 28, 34, 60, 75, 90, 98, 99, 111]],
   CARD: [[68]],
   DIAL: [[68]],
   LIQUID: [[68]],
@@ -116,7 +134,13 @@ it.each(Object.keys(samples) as VisualKind[])(
   '%s 以无动画的矢量图形输出',
   (kind) => {
     const input = job(
-      { kind, enabled: true, loop: true, delay: 5000 },
+      {
+        ...(kind === 'SINGLE' ? single : {}),
+        kind,
+        enabled: true,
+        loop: true,
+        delay: 5000,
+      },
       samples[kind],
     );
     const svg = graphSvg(prepare(input)[0]!.chart!, 500, 250, true);
@@ -158,7 +182,6 @@ it('指标、热力图和图表通过打印入口生成静态 PDF', async () => 
   vi.doMock('svg2pdf.js', () => import('svg2pdf.js/dist/svg2pdf.es.min.js'));
   try {
     const { createPdf } = await import('../printing/print-pdf');
-    const { paginate } = await import('../printing/print-layout');
     const root =
       'packages/business/oak-base-admin/node_modules/@yudaocode/univer-pdf-fonts/fonts/NotoSansSC-';
     vi.stubGlobal(
@@ -171,7 +194,10 @@ it('指标、热力图和图表通过打印入口生成静态 PDF', async () => 
         ),
     );
     const pages = (Object.keys(samples) as VisualKind[]).flatMap((kind) => {
-      const input = job({ kind, icon: 'target' }, samples[kind]);
+      const input = job(
+        { ...(kind === 'SINGLE' ? single : {}), kind, icon: 'target' },
+        samples[kind],
+      );
       return paginate(prepare(input), input.template, input.values);
     });
     const file = await createPdf(
@@ -190,3 +216,216 @@ it('指标、热力图和图表通过打印入口生成静态 PDF', async () => 
     vi.doUnmock('svg2pdf.js');
   }
 }, 30000);
+
+it('单值组合图按原位保留标题、格式和配色，打印列重排只影响表格', () => {
+  const input = job(
+    {
+      kind: 'SINGLE',
+      displays: ['NUMBER', 'HIDDEN', 'GAUGE', 'FLIP'],
+      digits: 4,
+    },
+    [
+      ['5.000', '不能出现', 62, '-3.400'],
+      [12, 13, 14, 15],
+    ],
+  );
+  const item = input.parts[0]!;
+  expect(item.options.columns.map((c) => c.id)).toEqual(['列0', '列2', '列3']);
+  item.file.columns = ['成交量', '隐藏指标', '完成率', '增长'];
+  item.component.columns = item.file.columns;
+  item.file.formats[0] = { kind: 'QUANTITY', unit: '件' };
+  item.file.formats[2] = { kind: 'QUANTITY', unit: '%' };
+  item.options.columns.reverse();
+  item.options.mode = 'BOTH';
+  const part = prepare(input)[0]!;
+  expect(part.headers[0]?.map((c) => c.text)).toEqual([
+    '增长',
+    '完成率',
+    '成交量',
+  ]);
+  expect(JSON.stringify(part)).not.toMatch(/不能出现|隐藏指标/);
+  const svg = graphSvg(part.chart!, 160, 468, false);
+  expect(svg.textContent).toBe('成交量5.000件完成率62%增长-0003.400');
+  expect(svg.outerHTML).toContain(singlePalette(2).color);
+  expect(svg.children).toHaveLength(3);
+  expect(svg.children[1]?.getAttribute('transform')).toContain(
+    'translate(0 156)',
+  );
+});
+it('单值组合图取趋势末行和自选色，打印禁用项不可泄漏或影响其余字段顺序', () => {
+  const input = job(
+    {
+      kind: 'SINGLE',
+      trend: true,
+      color: '#194488',
+      displays: ['CARD', 'FLIP', 'NUMBER'],
+    },
+    [
+      [1, 2, 3],
+      [4, 55, 6],
+    ],
+  );
+  const item = input.parts[0]!;
+  item.component.printOptions = {
+    ...item.options,
+    columns: [{ ...item.options.columns[1]!, blocked: true }],
+  };
+  const part = prepare(input)[0]!;
+  const svg = graphSvg(part.chart!, 400, 156, false);
+  expect(svg.textContent).toBe('列04列26');
+  expect(svg.querySelectorAll('polyline')).toHaveLength(2);
+  expect(svg.outerHTML).toContain('#194488');
+  expect(svg.children[1]?.getAttribute('transform')).toContain(
+    'translate(200 0)',
+  );
+});
+it('单值组合图拒绝错位授权和全隐藏选项', () => {
+  const input = job({ kind: 'SINGLE', displays: ['NUMBER', 'CARD'] }, [
+    [10, 20],
+  ]);
+  const item = input.parts[0]!;
+  item.file.outputFieldIds = ['列1', '列0'];
+  expect(() => prepare(input)).toThrow('授权字段');
+  item.file.outputFieldIds = ['列0', '列1'];
+  item.file.rows = [[10]];
+  expect(() => prepare(input)).toThrow('授权字段');
+  item.file.rows = [[10, 20]];
+  item.component.visual!.displays = ['HIDDEN', 'HIDDEN'];
+  expect(() => prepare(input)).toThrow('没有可打印的列');
+});
+it('单值组合图窄页换行且数据表分栏只绘制一张图', () => {
+  const input = job(single, samples.SINGLE);
+  const item = input.parts[0]!;
+  input.template.direction = 'PORTRAIT';
+  input.template.paper = 'A5';
+  item.options.mode = 'BOTH';
+  item.options.columns.forEach((c) => (c.width = 240));
+  const pages = paginate(prepare(input), input.template, input.values);
+  expect(pages.length).toBeGreaterThan(1);
+  const charts = pages.flatMap((p) => p.draw.filter((d) => d.chart));
+  expect(charts).toHaveLength(1);
+  expect(charts[0]!.h).toBeGreaterThan(300);
+});
+it('按记录打印使用名称和值，隐藏的原始位置不出现在图形或表格', () => {
+  const input = job(
+    { kind: 'SINGLE', byRow: true, displays: ['GAUGE', 'HIDDEN'] },
+    [
+      ['甲', 40],
+      ['保密', 52],
+      ['丙', 60],
+    ],
+  );
+  const item = input.parts[0]!;
+  item.options.mode = 'BOTH';
+  const part = prepare(input)[0]!;
+  expect(JSON.stringify(part)).not.toContain('保密');
+  expect(part.rows).toHaveLength(2);
+  const svg = graphSvg(part.chart!, 380, 156, false);
+  expect(svg.textContent).toEqual('甲40%丙60');
+  expect(svg.querySelector('circle')).toBeTruthy();
+  expect(svg.outerHTML).toContain(singlePalette(2).color);
+  item.options.columns[0]!.hidden = true;
+  expect(() => prepare(input)).toThrow('打印列');
+  item.options.mode = 'DATA';
+  expect(prepare(input)[0]?.rows.map((r) => r[0]?.text)).toEqual(['40', '60']);
+  item.current = true;
+  item.total = 12;
+  expect(() => prepare(input)).toThrow('完整数据');
+});
+it('按记录严格限定标题和数值两列，单列和多余列均拒绝', () => {
+  for (const row of [[5], ['标题', 5, 10]]) {
+    const input = job({ kind: 'SINGLE', byRow: true }, [row]);
+    expect(() => prepare(input)).toThrow('第一列为标题，第二列为数值');
+  }
+});
+it('按记录窄纸张跨页时每条记录只绘制一次并保持原始顺序', () => {
+  const input = job(
+    { kind: 'SINGLE', byRow: true, displays: ['CARD', 'HIDDEN', 'FLIP'] },
+    Array.from({ length: 70 }, (_, i) => ['标题' + i, i + 1]),
+  );
+  input.template.paper = 'A5';
+  const pages = paginate(prepare(input), input.template, input.values);
+  expect(pages.length).toBeGreaterThan(1);
+  const values = pages.flatMap((page) =>
+    page.draw.flatMap(({ chart }) =>
+      chart && 'indicators' in chart
+        ? chart.indicators.map((x) => x.rows[0]![0])
+        : [],
+    ),
+  );
+  expect(values).toEqual(
+    Array.from({ length: 70 }, (_, i) => i + 1).filter((i) => i !== 2),
+  );
+});
+
+it('打印主题只传入静态绘图，原设计、查询值和纸张背景互不影响', () => {
+  const cases = [
+    job({}, regions),
+    job({ kind: 'STEP' }, regions),
+    job({ kind: 'RIPPLE' }, regions),
+    job({ kind: 'CARD' }, [[42]]),
+  ];
+  cases[0]!.parts[0]!.component.type = 'BAR';
+  delete cases[0]!.parts[0]!.component.visual;
+  for (const input of cases) {
+    input.color = '#ffffff';
+    input.themeColor = '#184268';
+    const original = JSON.stringify(input.parts);
+    const chart = prepare(input)[0]!.chart!;
+    const visual =
+      'props' in chart
+        ? chart.props.visual
+        : 'visual' in chart
+          ? chart.visual
+          : undefined;
+    expect(visual?.themeColor).toBe('#184268');
+    const svg = graphSvg(chart, 450, 240, false);
+    expect(svg.outerHTML.toLowerCase()).toContain('#184268');
+    expect(
+      graphSvg(chart, 450, 240, true).outerHTML.toLowerCase(),
+    ).not.toContain('#184268');
+    expect(JSON.stringify(input.parts)).toBe(original);
+  }
+});
+it('打印组合图单项手选色高于图表配色，未选颜色时继承主题', () => {
+  const input = job(
+    {
+      kind: 'SINGLE',
+      displays: ['CARD', 'NUMBER'],
+      itemStyles: [{ color: '#243572' }],
+    },
+    [[1, 2]],
+  );
+  input.themeColor = '#a45923';
+  const item = input.parts[0]!;
+  const svg = () =>
+    graphSvg(
+      prepare(input)[0]!.chart!,
+      450,
+      160,
+      false,
+    ).outerHTML.toLowerCase();
+  expect(svg()).toContain('#243572');
+  item.component.visual!.color = '#3a5f71';
+  expect(svg()).toContain('#243572');
+  expect(svg()).toContain('#3a5f71');
+  delete item.component.visual!.color;
+  delete item.component.visual!.itemStyles;
+  expect(svg()).toContain('#a45923');
+  expect(item.component.visual).not.toHaveProperty('themeColor');
+});
+it('旧版指标文字优先使用手选色，未设置则跟随报表主题', () => {
+  const input = job({}, [[12]]);
+  input.themeColor = '#674521';
+  const source = input.parts[0]!;
+  source.component.type = 'METRIC';
+  const color = () => prepare(input)[0]!.rows[0]![0]!.paint?.color;
+  expect(color()).toBe('#674521');
+  source.component.visual!.color = '#122442';
+  expect(color()).toBe('#122442');
+  const rule = newRule('列0', 'NUMBER');
+  rule.tests = [{ op: 'EQ', values: ['12'] }];
+  rule.color = '#c14241';
+  source.component.formatRules = [rule];
+  expect(color()).toBe('#c14241');
+});

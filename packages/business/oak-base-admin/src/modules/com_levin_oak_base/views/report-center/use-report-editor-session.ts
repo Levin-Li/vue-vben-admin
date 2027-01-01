@@ -1,4 +1,4 @@
-import type { VisualKind } from '../report-view/visuals/options';
+import type { SingleDisplay, VisualKind } from '../report-view/visuals/options';
 import { localEditorCycle } from '@levin/admin-framework/framework-commons/shared/ui-semantics';
 import { validHeight } from './report-size';
 import { interactionError } from './report-interactions';
@@ -10,7 +10,7 @@ import { addComponent, addDataset, addParameter, duplicateComponent } from './re
 import { backgroundImage } from '../report-view/report-background';
 import { bindStarts, buildQuickDataset, emptyQuickChart } from './report-quick-chart';
 import { appendLayoutItem } from './report-layout';
-import { defaultProjection, ensureFieldIds, projectionError, projectionOptions, visualProjection } from './report-projection';
+import { defaultProjection, ensureFieldIds, projectionError, projectionOptions, singleMetricIds, syncSingleProjection, visualProjection } from './report-projection';
 import { syncScopeConditions } from './report-scope-conditions';
 import { resultErrors } from './report-result-rules';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './report-source-kind';
@@ -98,6 +98,13 @@ export function useReportEditorSession(
         } else setComponentDataset(chart, dataset.id);
       }
     }
+    // 同一个数据集可被多张组合图引用，完成编辑时统一对齐，取消时沿用原快照。
+    if (save && dataset) {
+      for (const chart of design.value.components) {
+        if (chart.dataset === dataset.id && chart.visual?.kind === 'SINGLE')
+          syncSingleProjection(chart, dataset, catalogFor(dataset));
+      }
+    }
     if (save && chartSnapshot.value) {
       const current = copyDesign();
       chartSnapshot.value.datasets = current.datasets;
@@ -106,8 +113,11 @@ export function useReportEditorSession(
         const latest = current.components.find((item) => item.id === previous.id);
         if (!latest) return previous;
         if (previous.id !== editingChart.value) return latest;
-        return { ...previous, dataset: latest.dataset, bindings: latest.bindings,
+        const restored = { ...previous, dataset: latest.dataset, bindings: latest.bindings,
           selectedFields: latest.selectedFields, chartSelection: latest.chartSelection };
+        if (dataset && restored.dataset === dataset.id && restored.visual?.kind === 'SINGLE')
+          syncSingleProjection(restored, dataset, catalogFor(dataset));
+        return restored;
       });
     }
     // 数据集页面以 v-model 持有草稿；完成时显式提交最新快照。
@@ -121,7 +131,10 @@ export function useReportEditorSession(
     quickChart.value = false;
     chartSnapshot.value = copyDesign(); chartIsNew.value = false; editingChart.value = id;
     const dataset = design.value.datasets.find((item) => item.id === chart.dataset);
-    if (dataset) ensureFieldIds(design.value, dataset);
+    if (dataset) {
+      ensureFieldIds(design.value, dataset);
+      if (!props.disabled) syncSingleProjection(chart, dataset, catalogFor(dataset));
+    }
   }
   function beginAddChart(parentId?: string) {
     if (props.disabled) return;
@@ -137,10 +150,29 @@ export function useReportEditorSession(
     if (design.value.datasets[0]) ensureFieldIds(design.value, design.value.datasets[0]);
     editingChart.value = chart.id;
   }
+  // 仅新建或重新关联时按指标个数升级旧单值入口，不改动已保存的单指标选择。
+  function bindMultipleMetrics(chart: ReportComponent, dataset: ReportDataset) {
+    const kind = chart.visual?.kind;
+    if (kind === 'SINGLE' || chart.visual?.yoy || chart.visual?.mom) return false;
+    const display = chart.type === 'METRIC' ? 'NUMBER' : chart.plotMode === 'GAUGE' ? 'GAUGE' : kind;
+    if (!display || !['NUMBER','CARD','FLIP','DIAL','GAUGE','RING','PROGRESS','LIQUID'].includes(display)) return false;
+    if (singleMetricIds(projectionOptions(dataset, catalogFor(dataset))).length < 2) return false;
+    changeVisual(chart, 'SINGLE', display as SingleDisplay);
+    return true;
+  }
+
+  function adaptNewMetric(chart: ReportComponent) {
+    if (!chartIsNew.value || props.disabled) return;
+    const dataset = design.value.datasets.find(item => item.id === chart.dataset);
+    if (dataset) bindMultipleMetrics(chart, dataset);
+  }
+
   // 图表库和旧类型下拉共用切换入口。专属图表仅复用后台有序列投影。
-  function changeVisual(chart: ReportComponent, kind: VisualKind) {
+  function changeVisual(chart: ReportComponent, kind: VisualKind, initial: SingleDisplay = 'CARD') {
     if (props.disabled || chart.visual?.kind === kind) return;
     const visual = chart.visual;
+    const auxiliary = visual?.kind && ['CARD','FLIP','DIAL','RING','PROGRESS','LIQUID'].includes(visual.kind)
+      ? chart.selectedFields?.slice(1, 1 + Number(!!visual.yoy) + Number(!!visual.mom)) : [];
     if (chart.type !== 'TABLE') changeChartType(chart, 'TABLE');
     delete chart.sheet;
     delete chart.treeFields;
@@ -150,11 +182,22 @@ export function useReportEditorSession(
     delete chart.formatRules;
     delete chart.showTable;
     chart.visual = { ...visual, kind };
-    if (!['DIAL','RING','PROGRESS','LIQUID'].includes(kind)) {
+    delete chart.visual.displays;
+    delete chart.visual.itemStyles;
+    delete chart.visual.byRow;
+    if (!['SINGLE','DIAL','RING','PROGRESS','LIQUID'].includes(kind)) {
       delete chart.visual.min;
       delete chart.visual.max;
     }
     const dataset = design.value.datasets.find(item => item.id === chart.dataset);
+    if (kind === 'SINGLE') {
+      delete chart.visual.yoy;
+      delete chart.visual.mom;
+      chart.selectedFields = [];
+      chart.visual.displays = [];
+      if (dataset) syncSingleProjection(chart, dataset, catalogFor(dataset), initial, auxiliary);
+      return;
+    }
     chart.selectedFields = dataset ? visualProjection(chart.visual, projectionOptions(dataset, catalogFor(dataset)), chart.selectedFields) : [];
   }
 
@@ -163,6 +206,9 @@ export function useReportEditorSession(
     if (type === 'DECORATION' || type === 'TABLE') delete chart.visual;
     else if (chart.visual?.kind) {
       delete chart.visual.kind;
+      delete chart.visual.displays;
+      delete chart.visual.itemStyles;
+      delete chart.visual.byRow;
       delete chart.visual.yoy;
       delete chart.visual.mom;
       delete chart.visual.trend;
@@ -256,6 +302,7 @@ export function useReportEditorSession(
         chart.selectedFields = generated.fields.map(field => field.fieldId!);
       }
       ensureFieldIds(design.value, dataset);
+      if (generated) syncSingleProjection(chart, dataset, catalogFor(dataset));
       const error = projectionError(chart, dataset, catalogFor(dataset)) ||
         (chart.interactions?.length && interactionError(design.value,chart,catalogFor(dataset)));
       if (error) { message.warning(error); return; }
@@ -316,7 +363,11 @@ export function useReportEditorSession(
       const selected = design.value.datasets.find((item) => item.id === dataset);
       if (selected) {
         ensureFieldIds(design.value, selected);
-        if (component.visual?.kind) component.selectedFields = defaultProjection(component, selected, catalogFor(selected));
+        if (component.visual?.kind === 'SINGLE') {
+          syncSingleProjection(component, selected, catalogFor(selected));
+        } else if (!bindMultipleMetrics(component, selected) && (component.visual?.kind || component.type === 'METRIC')) {
+          component.selectedFields = defaultProjection(component, selected, catalogFor(selected));
+        }
       }
     };
     if (Object.keys(component.bindings).length === 0) {
@@ -349,6 +400,7 @@ export function useReportEditorSession(
     beginAddChart,
     changeChartType,
     changeVisual,
+    adaptNewMetric,
     advancedChart,
     closeChart,
     copyChart,

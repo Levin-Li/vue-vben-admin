@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ReportNumberFormat } from '../report-number-format';
-import type { VisualStyle } from './options';
+import type { SingleDisplay, VisualStyle } from './options';
 
 import { computed, ref, useId, watch } from 'vue';
 
@@ -11,9 +11,11 @@ import { Tooltip } from 'ant-design-vue';
 import { decimal, formatReportNumber } from '../report-number-format';
 import { metricEase, metricReading } from './metric-reading';
 import { playChartEffect, useChartSwitch } from './motion';
-import { defaultDuration, roles } from './options';
+import { chartPalette } from './theme';
+import { defaultDuration, roles, singlePalette } from './options';
 
 const props = defineProps<{
+  display?: SingleDisplay;
   formats?: ReportNumberFormat[];
   rows: unknown[][];
   ruleIcon?: string;
@@ -21,7 +23,20 @@ const props = defineProps<{
   visual: VisualStyle;
 }>();
 const v = computed(() => props.visual);
-const kind = computed(() => v.value.kind || 'CARD');
+const kind = computed(() => props.display || v.value.kind || 'CARD');
+const palette = computed(() =>
+  v.value.themeColor ? chartPalette(v.value.themeColor)[0]! : singlePalette(0),
+);
+const circular = computed(() =>
+  ['DIAL', 'GAUGE', 'LIQUID', 'RING'].includes(kind.value),
+);
+const dial = computed(() => kind.value === 'DIAL');
+const gauge = computed(() => kind.value === 'GAUGE');
+const arc = computed(() =>
+  gauge.value
+    ? 'M34.95 165.05A92 92 0 1 1 165.05 165.05'
+    : 'M22.06 145A90 90 0 1 1 177.94 145',
+);
 const row = computed(() => (v.value.trend ? props.rows.at(-1) : props.rows[0]));
 const raw = computed(() => row.value?.[0]);
 const target = computed(() => Number(decimal(raw.value)));
@@ -45,8 +60,8 @@ const animated = computed(
   () => from.value * (1 - progress.value) + target.value * progress.value,
 );
 const ratio = computed(() => {
-  const max = v.value.max ?? 100;
-  const min = v.value.min ?? 0;
+  const max = gauge.value ? 100 : (v.value.max ?? 100);
+  const min = gauge.value ? 0 : (v.value.min ?? 0);
   return max > min
     ? Math.max(0, Math.min(1, (animated.value - min) / (max - min)))
     : 0;
@@ -54,8 +69,19 @@ const ratio = computed(() => {
 const final = computed(() =>
   metricReading(raw.value, props.formats?.[0], v.value),
 );
+// 超长金额移到图形下方，避免数字覆盖仪表、刻度和指针。
+const overlay = computed(
+  () =>
+    circular.value &&
+    final.value.text.length + (v.value.icon ? 2 : 0) <= (dial.value ? 6 : 9),
+);
 const places = computed(() =>
-  Math.min(12, decimal(raw.value)?.split('.')[1]?.length ?? 0),
+  Math.min(
+    12,
+    decimal(raw.value)
+      ?.replace(/(\.\d{2}\d*?)0+$/, '$1')
+      .split('.')[1]?.length ?? 0,
+  ),
 );
 const body = computed(() => {
   if (progress.value === 1) return final.value.body;
@@ -157,11 +183,11 @@ watch(
   <div
     ref="root"
     class="kpi"
-    :class="{ legacy: !v.kind }"
+    :class="{ legacy: !v.kind && !display, standalone: v.kind && !display }"
     :style="{
-      '--ink': v.color || 'hsl(var(--primary))',
+      '--ink': v.color || palette.color,
       '--duration': `${duration}ms`,
-      '--accent': v.endColor || 'hsl(var(--success))',
+      '--accent': v.endColor || palette.endColor,
     }"
     :data-visual="kind"
   >
@@ -169,28 +195,41 @@ watch(
       <!-- 刻度和水位均使用独立 SVG 画布坐标，随容器等比缩放。 -->
       <svg
         aria-hidden="true"
-        v-if="kind === 'RING' || kind === 'LIQUID' || kind === 'DIAL'"
+        v-if="circular"
         viewBox="0 0 200 200"
         class="instrument"
       >
+        <defs>
+          <linearGradient
+            :id="`${id}-fill`"
+            x1="0%"
+            x2="100%"
+            y1="0%"
+            y2="100%"
+          >
+            <stop offset="0%" stop-color="var(--ink)" />
+            <stop offset="100%" stop-color="var(--accent)" />
+          </linearGradient>
+        </defs>
         <circle
-          v-if="kind !== 'DIAL'"
+          v-if="!dial && !gauge"
           cx="100"
           cy="100"
           r="86"
           fill="none"
-          stroke="currentColor"
-          opacity=".13"
-          stroke-width="12"
+          stroke="var(--ink)"
+          opacity=".14"
+          :stroke-width="kind === 'LIQUID' ? 4 : 14"
         />
         <circle
           v-if="kind === 'RING'"
           cx="100"
           cy="100"
           r="86"
-          stroke="var(--ink)"
+          :stroke="`url(#${id}-fill)`"
           fill="none"
-          stroke-width="12"
+          stroke-width="14"
+          :opacity="ratio > 0 ? 1 : 0"
           stroke-linecap="round"
           pathLength="100"
           :stroke-dasharray="`${ratio * 100} 100`"
@@ -211,42 +250,55 @@ watch(
               <path
                 :class="{ waves: running }"
                 style="animation-direction: reverse"
-                fill="var(--ink)"
-                opacity=".35"
+                :fill="`url(#${id}-fill)`"
+                opacity=".52"
                 d="M-100 4q25 12 50 0t50 0t50 0t50 0t50 0t50 0t50 0t50 0v210h-400Z"
               />
             </g>
           </g>
         </g>
-        <g v-if="kind === 'DIAL'">
+        <g
+          v-if="dial || gauge"
+          :stroke-width="gauge ? 15 : 10"
+          stroke-linecap="round"
+          fill="none"
+        >
+          <path :d="arc" stroke="var(--ink)" opacity=".14" />
           <path
-            d="M22 145A90 90 0 1 1 178 145"
-            stroke="var(--ink)"
-            stroke-width="10"
-            fill="none"
-            opacity=".2"
-          />
-          <path
-            d="M22 145A90 90 0 1 1 178 145"
-            stroke="var(--ink)"
-            stroke-width="10"
-            fill="none"
+            :d="arc"
+            :stroke="`url(#${id}-fill)`"
+            :opacity="ratio > 0 ? 1 : 0"
             pathLength="100"
             :stroke-dasharray="`${ratio * 100} 100`"
           />
-          <path
-            v-for="n in 21"
-            :key="n"
-            d="M100 20V28"
-            :transform="`rotate(${-120 + 12 * (n - 1)} 100 100)`"
-            stroke="currentColor"
+          <g v-if="dial">
+            <path
+              v-for="n in 21"
+              :key="n"
+              :d="n % 5 === 1 ? 'M100 20V31' : 'M100 20V25'"
+              :transform="`rotate(${-120 + 12 * (n - 1)} 100 100)`"
+              stroke="currentColor"
+              :opacity="n % 5 === 1 ? 0.75 : 0.32"
+              :stroke-width="n % 5 === 1 ? 2.5 : 1.5"
+            />
+            <path
+              d="M96 100L99 31Q100 27 101 31L104 100Z"
+              :transform="`rotate(${-120 + 240 * ratio} 100 100)`"
+              fill="var(--ink)"
+            />
+            <circle cx="100" cy="100" r="8" fill="var(--ink)" />
+            <circle cx="100" cy="100" r="3" fill="hsl(var(--card))" />
+          </g>
+          <circle
+            v-else
+            cx="100"
+            cy="8"
+            r="4.5"
+            fill="hsl(var(--card))"
+            stroke="var(--ink)"
+            stroke-width="2.5"
+            :transform="`rotate(${-135 + 270 * ratio} 100 100)`"
           />
-          <path
-            d="M96 100L100 34L104 100Z"
-            :transform="`rotate(${-120 + 240 * ratio} 100 100)`"
-            fill="var(--ink)"
-          />
-          <circle cx="100" cy="100" r="6" fill="var(--ink)" />
         </g>
       </svg>
       <!-- 读屏只播报真实值，避免把动画的逐帧插值误读为业务数据。 -->
@@ -257,8 +309,9 @@ watch(
         :aria-hidden="progress < 1"
         class="reading"
         :class="{
-          overlay: ['DIAL', 'RING', 'LIQUID'].includes(kind),
-          dial: kind === 'DIAL',
+          overlay,
+          dial: overlay && dial,
+          compact: final.text.length > 6,
         }"
       >
         <IconifyIcon v-if="v.icon" :icon="icons[v.icon]" aria-hidden="true" />
@@ -304,7 +357,8 @@ watch(
       </svg>
     </template>
     <span v-else>
-      {{ ruleIcon }}{{ kind === 'CARD' ? final.text : '暂无有效指标' }}
+      {{ ruleIcon
+      }}{{ display || kind === 'CARD' ? final.text : '暂无有效指标' }}
     </span>
   </div>
 </template>
@@ -312,15 +366,26 @@ watch(
 .kpi {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  min-width: 0;
   place-items: center;
   gap: 0.75rem;
   min-height: 6rem;
   padding: 0.65rem 0;
   container-type: inline-size;
 }
+.standalone[data-visual='CARD'] {
+  border-radius: 0.875rem;
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--ink) 9%, transparent),
+    color-mix(in srgb, var(--accent) 4%, transparent)
+  );
+}
 .instrument {
   grid-area: 1/1;
-  width: min(100%, 14rem);
+  width: min(100%, 12.5rem);
+  display: block;
 }
 .reading {
   display: flex;
@@ -329,15 +394,30 @@ watch(
   flex-wrap: wrap;
   gap: 0.35rem;
   max-width: 100%;
-  font-size: clamp(1.35rem, 10cqw, 2.6rem);
+  font-size: clamp(1.4rem, 15cqw, 3rem);
   font-variant-numeric: tabular-nums;
-  color: var(--ink);
+  line-height: 1.24;
+  letter-spacing: -0.025em;
+  color: color-mix(in srgb, var(--ink) 80%, hsl(var(--foreground)));
   overflow-wrap: anywhere;
 }
-.overlay {
+.reading strong {
+  font-weight: 720;
+}
+.reading.compact {
+  font-size: clamp(1rem, 10cqw, 2rem);
+}
+[data-visual='NUMBER'] .reading {
+  color: hsl(var(--foreground));
+}
+[data-visual='FLIP'] .reading {
+  font-size: clamp(1rem, 11cqw, 2.3rem);
+}
+.overlay,
+.reading.overlay.compact {
   grid-area: 1/1;
-  font-size: clamp(0.9rem, 7cqw, 1.45rem);
-  max-width: min(65%, 10rem);
+  font-size: clamp(1rem, 13cqw, 1.85rem);
+  max-width: min(67%, 8.375rem);
 }
 [data-visual='LIQUID'] .overlay {
   color: hsl(var(--foreground));
@@ -345,12 +425,17 @@ watch(
   border-radius: 0.5rem;
   padding: 0.125rem 0.375rem;
 }
+.reading.overlay.compact {
+  font-size: clamp(0.75rem, 8.5cqw, 1.125rem);
+}
 .dial {
-  transform: translateY(min(23cqw, 3.25rem));
+  transform: translateY(min(25cqw, 3.125rem));
 }
 .reading small,
 .reading > span:not(.flip) {
-  font-size: 0.6em;
+  font-size: 0.55em;
+  font-weight: 550;
+  letter-spacing: 0;
 }
 .legacy {
   display: block;
@@ -377,9 +462,9 @@ watch(
 }
 .track {
   width: 90%;
-  height: 0.9rem;
+  height: 0.625rem;
   border-radius: 1rem;
-  background: hsl(var(--muted));
+  background: color-mix(in srgb, var(--ink) 12%, hsl(var(--muted)));
 }
 .track div {
   height: 100%;
@@ -394,13 +479,15 @@ watch(
   align-items: center;
 }
 .tile {
-  padding: 0.06em 0.15em;
-  border-radius: 0.13em;
+  padding: 0.14em 0.14em;
+  border-radius: 0.18em;
   color: hsl(var(--primary-foreground));
   background: linear-gradient(
+    color-mix(in srgb, var(--ink) 82%, var(--accent)),
     var(--ink) 49%,
-    hsl(var(--foreground)) 50%,
-    var(--ink) 52%
+    color-mix(in srgb, var(--ink) 70%, transparent) 50%,
+    var(--ink) 52%,
+    color-mix(in srgb, var(--ink) 86%, hsl(var(--foreground)))
   );
   overflow: hidden;
 }

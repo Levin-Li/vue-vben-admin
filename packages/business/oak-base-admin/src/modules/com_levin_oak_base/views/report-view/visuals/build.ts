@@ -25,6 +25,7 @@ import { use } from 'echarts/core';
 import { decimal, formatReportNumber } from '../report-number-format';
 import { geography } from './geography';
 import { kinds, motion, roles } from './options';
+import { chartPalette } from './theme';
 
 use([
   LineChart,
@@ -99,18 +100,19 @@ export function visualOption(
       rowIndex,
     };
   });
-  // 报表配色需在画布和无 CSS 的静态导出中保持一致。
-  const paint = v.color || '#5164d6',
-    second = v.endColor || '#33c6ac';
-  const colors = [
-    paint,
-    second,
-    '#f6ad55',
-    '#8a70e6',
-    '#f07586',
-    '#45a7dd',
-    '#a7c351',
-  ];
+  // 沿用单图自选主色生成渐变，分类避免与手选辅助色重复。
+  const palette = chartPalette(v.color || v.themeColor);
+  const paint = v.color || palette[0]!.color;
+  const second = v.endColor || palette[0]!.endColor;
+  const colors = palette.map((pair) => pair.color);
+  colors[0] = paint;
+  if (v.endColor) {
+    const match = colors.findIndex(
+      (c) => c.toLowerCase() === v.endColor!.toLowerCase(),
+    );
+    if (match > 1) colors[match] = colors[1]!;
+    colors[1] = v.endColor;
+  }
   const format = (n: unknown) =>
     formatReportNumber(n, formats?.[count - 1]).text;
   const anim = motion(v, kind, still, update);
@@ -167,7 +169,8 @@ export function visualOption(
           step: 'end',
           data: data.map((d) => d.value),
           symbolSize: 7,
-          lineStyle: { width: v.lineWidth ?? 3 },
+          lineStyle: { width: v.lineWidth ?? 3, color: paint },
+          itemStyle: { color: second },
         },
       ],
     };
@@ -382,6 +385,10 @@ export function visualOption(
       value: d.value,
       name: d.name + ' → ' + d.other,
     }));
+    const coloredNodes = nodes.map((node, i) => ({
+      ...node,
+      itemStyle: { color: colors[i % colors.length] },
+    }));
     option = {
       tooltip: {
         ...tooltip,
@@ -398,7 +405,7 @@ export function visualOption(
               edgeSymbol: ['none', 'arrow'],
               label: { show: true, position: 'bottom' },
               lineStyle: { curveness: 0.2, color: paint },
-              data: nodes,
+              data: coloredNodes,
               links: links.map((link) => ({
                 ...link,
                 lineStyle: { width: 1 + (4 * link.value) / max },
@@ -411,7 +418,7 @@ export function visualOption(
               },
               left: '8%',
               right: '20%',
-              data: nodes,
+              data: coloredNodes,
               links,
               lineStyle: { color: 'gradient', curveness: 0.5 },
             },

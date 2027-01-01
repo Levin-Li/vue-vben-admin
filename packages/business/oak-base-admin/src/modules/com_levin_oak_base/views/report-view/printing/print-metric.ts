@@ -1,8 +1,13 @@
-import type { VisualChart } from './print-types';
+import {
+  singleColumns,
+  type VisualChart,
+  type SingleChart,
+} from './print-types';
 
 import { decimal, formatReportNumber } from '../report-number-format';
 import { metricReading } from '../visuals/metric-reading';
-import { roles } from '../visuals/options';
+import { chartPalette } from '../visuals/theme';
+import { roles, singlePalette } from '../visuals/options';
 import { tint } from './print-paint';
 
 // 使用内嵌的矢量符号，打印无需联网加载图标或图标字体。
@@ -18,7 +23,7 @@ const symbols = {
 
 /** 只把数值换算为仪表几何坐标，正文始终使用查询原值。 */
 export function metricSvg(
-  { visual: v, rows, formats }: VisualChart,
+  { visual: v, rows, formats, gauge }: VisualChart,
   w: number,
   h: number,
   gray: boolean,
@@ -36,8 +41,14 @@ export function metricSvg(
     return el;
   }
   const x = w / 2;
-  const color = tint(v.color || '#5164d6', gray);
-  const accent = tint(v.endColor || '#21bca6', gray);
+  const palette =
+    v.color && v.endColor
+      ? { color: v.color, endColor: v.endColor }
+      : v.themeColor
+        ? chartPalette(v.themeColor)[0]!
+        : singlePalette(0);
+  const color = tint(v.color || palette.color, gray);
+  const accent = tint(v.endColor || palette.endColor, gray);
   function label(value: string, y: number, size: number, fill: string) {
     const font = Math.min(
       size,
@@ -98,11 +109,12 @@ export function metricSvg(
     textY -= 10;
   } else if (kind === 'DIAL' || kind === 'RING' || kind === 'LIQUID') {
     const dial = kind === 'DIAL';
-    const angle = (p: number) => Math.PI * (dial ? ((p - 0.5) * 4) / 3 : 2 * p);
+    const sweep = gauge ? 1.5 : 4 / 3;
+    const angle = (p: number) => Math.PI * (dial ? (p - 0.5) * sweep : 2 * p);
     const point = (p: number) =>
       [x + r * Math.sin(angle(p)), y - r * Math.cos(angle(p))].join(' ');
     const arc = (p: number) =>
-      `M${point(0)} A${r} ${r} 0 ${p > (dial ? 0.75 : 0.5) ? 1 : 0} 1 ${point(p)}`;
+      `M${point(0)} A${r} ${r} 0 ${p > (dial ? 1 / sweep : 0.5) ? 1 : 0} 1 ${point(p)}`;
     const track = {
       fill: 'none',
       'stroke-width': r * 0.12,
@@ -125,7 +137,16 @@ export function metricSvg(
     } else if (!dial && ratio === 1)
       add('circle', { ...track, cx: x, cy: y, r, stroke: color });
     else if (ratio) add('path', { ...track, d: arc(ratio), stroke: color });
-    if (dial) {
+    if (gauge) {
+      add('circle', {
+        cx: x + r * Math.sin(angle(ratio)),
+        cy: y - r * Math.cos(angle(ratio)),
+        r: r * 0.07,
+        fill: '#ffffff',
+        stroke: color,
+        'stroke-width': r * 0.04,
+      });
+    } else if (dial) {
       add('path', {
         d: `M${x} ${y} L${point(ratio)}`,
         stroke: color,
@@ -147,7 +168,7 @@ export function metricSvg(
   label(
     metricReading(row[0], formats[0], v).text,
     textY,
-    flip || kind === 'CARD' ? 28 : 18,
+    flip || kind === 'CARD' || !kind ? 28 : 18,
     flip ? '#ffffff' : color,
   );
   if (comparisons.length) label(comparisons.join('   '), area + 8, 12, muted);
@@ -167,5 +188,81 @@ export function metricSvg(
       'stroke-width': 2,
     });
   }
+  return svg;
+}
+
+/** 在一棵 SVG 中排版各指标。高度不足时整体缩放每个单元，避免仪表、趋势和标题相互覆盖。 */
+export function singleSvg(
+  { indicators }: SingleChart,
+  w: number,
+  h: number,
+  gray: boolean,
+) {
+  const ns = 'http://www.w3.org/2000/svg';
+  function element<T extends keyof SVGElementTagNameMap>(
+    tag: T,
+    attrs: Record<string, string | number>,
+  ) {
+    const node = document.createElementNS(ns, tag);
+    for (const [name, value] of Object.entries(attrs))
+      node.setAttribute(name, String(value));
+    return node;
+  }
+  const svg = element('svg', { width: w, height: h, viewBox: `0 0 ${w} ${h}` });
+  const count = indicators.length;
+  if (!count) throw Error('没有可打印的指标');
+  let cols = singleColumns(count, w);
+  // 一页高度受限时，选择能保留最大字号的排列。
+  const scaleFor = (n: number) =>
+    Math.min(w / n / 134, h / Math.ceil(count / n) / 156, 1);
+  for (let n = cols + 1; n <= count && scaleFor(cols) < 1; n++)
+    if (scaleFor(n) > scaleFor(cols)) cols = n;
+  const scale = scaleFor(cols);
+  const width = w / cols / scale;
+  const height = h / Math.ceil(count / cols) / scale;
+  indicators.forEach((indicator, i) => {
+    const { title, visual } = indicator;
+    const ink = tint(
+      visual.color || visual.themeColor || singlePalette(0).color,
+      gray,
+    );
+    const x = (i % cols) * width;
+    const y = Math.floor(i / cols) * height;
+    const group = element('g', {
+      transform: `translate(${x * scale} ${y * scale}) scale(${scale})`,
+    });
+    const card = visual.kind === 'CARD';
+    if (visual.kind) {
+      group.append(
+        element('rect', {
+          x: 4,
+          y: 4,
+          width: width - 8,
+          height: height - 8,
+          rx: 8,
+          fill: card ? ink : '#ffffff',
+          'fill-opacity': card ? 0.07 : 1,
+          stroke: ink,
+          'stroke-opacity': 0.22,
+        }),
+      );
+    }
+    const caption = element('text', {
+      x: width / 2,
+      y: 23,
+      'font-size': Math.min(11, (width - 22) / Math.max(1, [...title].length)),
+      'font-family': 'NotoSC',
+      'font-weight': 'bold',
+      'text-anchor': 'middle',
+      fill: tint('#344560', gray),
+    });
+    caption.textContent = title;
+    group.append(caption);
+    const body = element('g', { transform: 'translate(10 30)' });
+    const reading = metricSvg(indicator, width - 20, height - 42, gray);
+    body.append(...Array.from(reading.childNodes));
+    group.append(body);
+    svg.append(group);
+  });
   return svg;
 }

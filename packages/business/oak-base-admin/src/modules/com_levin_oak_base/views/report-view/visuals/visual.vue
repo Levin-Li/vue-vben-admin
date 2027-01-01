@@ -7,9 +7,11 @@ import { EchartsUI, useEcharts } from '@vben/runtime/plugins/echarts';
 import { kinds } from './options';
 import { playChartEffect, useChartSwitch } from './motion';
 import Metric from './metric.vue';
+import SingleGroup from './single-group.vue';
 import { visualOption } from './build';
 const props = defineProps<{
   visual: VisualStyle;
+  columns?: string[];
   rows: unknown[][];
   formats?: ReportNumberFormat[];
   height?: string;
@@ -25,6 +27,7 @@ const error = ref('');
 const rows = computed(() => {
   if (!props.sample) return props.rows;
   const k = props.visual.kind;
+  if (k === 'SINGLE') return [];
   if (metric.value)
     return [
       [21, 2, 1],
@@ -151,6 +154,15 @@ watch(
     <p v-if="partial && !sample" role="status">
       当前仅有部分数据，请缩小查询范围后展示完整图表
     </p>
+    <SingleGroup
+      v-else-if="visual.kind === 'SINGLE'"
+      :columns="columns"
+      :visual="visual"
+      :rows="rows"
+      :formats="formats"
+      :sample="sample"
+      :still="still"
+    />
     <Metric
       v-else-if="metric"
       :visual="visual"

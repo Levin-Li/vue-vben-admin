@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useVisualTheme, useChartBackground } from '../report-view/visuals/theme-context';
 import MetricReading from '../report-view/visuals/metric.vue';
 import ReportVisual from '../report-view/visuals/visual.vue';
 import ReportSheetView from '../report-view/report-sheet-view.vue';
@@ -36,6 +37,8 @@ const props = defineProps<{
 
 // 样式和字段编辑弹窗始终使用示例；只有画布与模拟视口可读取草稿结果。
 const canvasResults = inject(canvasKey, undefined);
+const chartBackground = useChartBackground(() => props.component);
+const themedVisual = useVisualTheme(() => props.component.visual);
 const size = computed(() => cardSize(props.component, !!props.bounded, !props.full, props.canvas));
 // 使用当前字段配置生成固定示例，不访问接口或执行未保存的查询。
 const selectedFields = computed(() => {
@@ -120,15 +123,15 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
   <!-- 复用运行页面板和图表；示例值只用于说明样式。 -->
   <SavedCanvasCard v-if="live && canvasResults && canvasResults.mode !== 'sample' && component.type !== 'DECORATION'"
     :id="component.id" :title="component.title || '未命名报表'" :bounded="bounded" />
-  <Card v-else class="design-preview-card" :class="[`design-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-fit-card': !!(size.height || size.maxHeight || size.minHeight), 'report-card-auto': full && !size.height && !size.maxHeight, 'design-compact': !full }]" :style="{ height: component.heightMode==='PERCENT' && size.height ? `var(--report-assigned-height, ${size.height})` : size.height, minHeight:size.minHeight, maxHeight:size.maxHeight, ...reportBackground(component.background, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), '--report-title-size': reportFontSize(component.titleFontScale) }">
+  <Card v-else class="design-preview-card" :class="[`design-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-fit-card': !!(size.height || size.maxHeight || size.minHeight), 'report-card-auto': full && !size.height && !size.maxHeight, 'design-compact': !full }]" :style="{ height: component.heightMode==='PERCENT' && size.height ? `var(--report-assigned-height, ${size.height})` : size.height, minHeight:size.minHeight, maxHeight:size.maxHeight, ...reportBackground(chartBackground, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), '--report-title-size': reportFontSize(component.titleFontScale) }">
     <CardHeader v-if="component.type !== 'DECORATION'" class="design-preview-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined"><CardTitle class="design-preview-title">{{ component.title || '未命名报表' }}</CardTitle><div v-if="localParameters?.length" class="design-local-filters"><label v-for="item in localParameters" :key="item.key">{{ item.title || item.key }} <input disabled placeholder="保存后可使用" /></label></div></CardHeader>
     <CardContent class="report-content" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
     <div v-else-if="missingChartOutput" class="design-preview-empty">无权查看此图表所需的字段</div>
-    <ReportVisual v-else-if="component.visual?.kind" :visual="component.visual" :formats="formats" :rows="rows" sample />
+    <ReportVisual :columns="columns" v-else-if="component.visual?.kind" :visual="themedVisual" :formats="formats" :rows="rows" sample />
     <div v-else-if="!fields.length" class="design-preview-empty">请选择报表数据和展示字段</div>
-    <div v-else-if="component.type === 'METRIC'" class="design-preview-metric" :style="css(paints[0]?.[0])"><MetricReading :rows="rows" :formats="formats" :visual="component.visual ?? {}" /></div>
-    <ReportChart :visual="component.visual" :paints="paints" :cells="cells" :reference-line="component.referenceLine" :plot-mode="component.plotMode" :pie-style="component.pieStyle" v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" :dimension-count="visibleDimensionCount" :aspect-ratio="!size.height && (!component.heightMode || component.heightMode==='AUTO') ? component.aspectRatio : undefined" :height="size.plot" />
+    <div v-else-if="component.type === 'METRIC'" class="design-preview-metric" :style="css(paints[0]?.[0])"><MetricReading :rows="rows" :formats="formats" :visual="themedVisual" /></div>
+    <ReportChart :visual="themedVisual" :paints="paints" :cells="cells" :reference-line="component.referenceLine" :plot-mode="component.plotMode" :pie-style="component.pieStyle" v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" :dimension-count="visibleDimensionCount" :aspect-ratio="!size.height && (!component.heightMode || component.heightMode==='AUTO') ? component.aspectRatio : undefined" :height="size.plot" />
     <div v-else-if="component.type !== 'TABLE'" class="design-preview-empty">请配置图表分类和数值字段</div>
     <ReportSheetView v-if="component.sheet" :sheet="component.sheet" :fields="fields.map(f=>f.fieldId??'')" :rows="rows.slice(0,1)"/>
     <div v-else-if="!component.visual?.kind && fields.length && (component.type === 'TABLE' || (chartReady && component.showTable))" class="design-preview-table-wrap">

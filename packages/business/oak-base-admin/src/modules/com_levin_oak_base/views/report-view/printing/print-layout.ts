@@ -1,5 +1,6 @@
 import {
   MAX_PAGES,
+  singleColumns,
   type Cell,
   type Draw,
   type Part,
@@ -219,7 +220,38 @@ export function paginate(parts: Part[], t: PrintTemplate, v: Values): Sheet[] {
       }
       if (titleH + 40 > content) throw Error('组件标题过长或纸张太小');
       if (cy + titleH + 48 > bottom) next();
-      if (part.chart || part.image) {
+      if (part.chart && 'indicators' in part.chart) {
+        // 一行指标不可跨页。只在数据表第一栏前画一次组合图。
+        const { indicators } = part.chart;
+        const cols = singleColumns(indicators.length, room);
+        const available = content - titleH - 6;
+        if (available < 100 || room < 84)
+          throw Error(
+            part.title + ' 的打印区域过小，请选择较大纸张或纵向排列组件',
+          );
+        const lines = Math.min(
+          Math.ceil(indicators.length / cols),
+          Math.max(1, Math.floor(available / 116)),
+        );
+        const capacity = lines * cols;
+        for (let i = 0; !section && i < indicators.length; i += capacity) {
+          const batch = indicators.slice(i, i + capacity);
+          const chartH = Math.min(
+            available,
+            Math.ceil(batch.length / cols) * 156,
+          );
+          if (cy + chartH + titleH > bottom) next();
+          heading();
+          add(n, {
+            x: left,
+            y: cy,
+            w: room,
+            h: chartH,
+            chart: { indicators: batch },
+          });
+          cy += chartH + 6;
+        }
+      } else if (part.chart || part.image) {
         const chartH = Math.min(
           content - titleH - 6,
           part.chart ? Math.max(150, Math.min(room * 0.58, 310)) : 100,

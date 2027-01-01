@@ -39,3 +39,84 @@ describe('报表背景图片样式', () => {
       .toBe('repeat, no-repeat');
   });
 });
+
+describe('报表背景和偏好渐变一致', () => {
+  const gradient = {
+    direction: 'VERTICAL',
+    from: '#112233',
+    to: '#445566',
+    angle: 0,
+    transparency: 50,
+    colors: [
+      { color: '#112233', weight: 1 },
+      { color: '#445566', weight: 3, transparency: 50 },
+    ],
+  };
+  it('组合颜色占比、分色透明度和整体透明度，保留零度方向', () => {
+    const css = reportBackground({ gradient }).backgroundImage;
+    expect(css).toBe(
+      'linear-gradient(0deg, rgba(17, 34, 51, 0.5) 0%, rgba(17, 34, 51, 0.5) 12.5%, rgba(68, 85, 102, 0.25) 62.5%, rgba(68, 85, 102, 0.25) 100%)',
+    );
+    expect(
+      reportBackground({ gradient: { ...gradient, angle: 360 } })
+        .backgroundImage,
+    ).toContain('360deg');
+  });
+  it('显式透明可覆盖预设，旧双色端点仍可使用八位颜色', () => {
+    expect(reportBackground({ color: '#00000000' }, true)).toEqual({
+      backgroundColor: '#00000000',
+      backgroundImage: 'none',
+    });
+    const legacy = {
+      direction: 'DIAGONAL',
+      from: '#00000000',
+      to: '#ffffff80',
+    };
+    expect(reportBackground({ gradient: legacy }).backgroundImage).toBe(
+      'linear-gradient(135deg, #00000000, #ffffff80)',
+    );
+    expect(
+      reportBackground({ gradient: { ...legacy, transparency: 50 } })
+        .backgroundImage,
+    ).toBeUndefined();
+  });
+  it('切换模式不丢失图片，旧配置仍可同时叠放渐变和图片', () => {
+    const image = 'data:image/png;base64,YWJj';
+    const input = { image, gradient, imageFit: 'TILE' };
+    expect(reportBackground({ ...input, mode: 'IMAGE' }).backgroundImage).toBe(
+      backgroundImage(image),
+    );
+    expect(
+      reportBackground({ ...input, mode: 'GRADIENT' }).backgroundImage,
+    ).toBe(reportBackground({ gradient }).backgroundImage);
+    expect(reportBackground(input).backgroundSize).toBe('auto, cover');
+  });
+  it('拒绝超界、缺项、外链和额外属性，不降级为错误的双色渐变', () => {
+    const first = gradient.colors[0]!;
+    for (const overrides of [
+      { colors: undefined },
+      { angle: undefined },
+      { transparency: undefined },
+      { angle: 361 },
+      { angle: -1 },
+      { angle: '20deg' },
+      { transparency: Infinity },
+      { transparency: -1 },
+      { colors: [first] },
+      { colors: Array(33).fill(first) },
+      { colors: new Array(3) },
+      ...[
+        { weight: 0 },
+        { weight: 1001 },
+        { weight: NaN },
+        { color: 'url(https://invalid)' },
+        { transparency: 101 },
+        { extra: 1 },
+      ].map((change) => ({ colors: [first, { ...first, ...change }] })),
+    ])
+      expect(
+        reportBackground({ gradient: { ...gradient, ...overrides } })
+          .backgroundImage,
+      ).toBeUndefined();
+  });
+});

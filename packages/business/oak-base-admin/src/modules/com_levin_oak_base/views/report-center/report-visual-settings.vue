@@ -4,12 +4,16 @@ import type {
   ReportDataset,
   ReportSourceCatalog,
 } from '../../api/report-definition-management-service';
-import type { VisualStyle } from '../report-view/visuals/options';
-import { computed } from 'vue';
-import { defaultDuration, kinds, roles } from '../report-view/visuals/options';
+import type { SingleDisplay, SingleItemStyle, VisualStyle } from '../report-view/visuals/options';
+import { computed, ref } from 'vue';
+import { useVisualTheme } from '../report-view/visuals/theme-context';
+import { Tooltip } from 'ant-design-vue';
+import { defaultDuration, kinds, roles, singleDisplays, singleStyle } from '../report-view/visuals/options';
 import { extendedPlots } from './report-plot-modes';
 import {
   projectionOptions,
+  rowShapeError,
+  syncSingleProjection,
   visualProjection,
   visualValueStart,
 } from './report-projection';
@@ -20,12 +24,19 @@ const props = defineProps<{
   catalog: ReportSourceCatalog;
   dataset?: ReportDataset;
   disabled?: boolean;
+  itemIndex?: number;
 }>();
 const emit = defineEmits<{ choose: [key: string]; replay: [] }>();
 const chart = computed(() => props.component);
-const style = computed<VisualStyle>(() => chart.value.visual ?? {});
+// 位置内嵌编辑复用统一的参数、配色和动画控件，只写当前项的覆盖值。
+const selectedIndex = ref(0);
+const themedVisual = useVisualTheme(() => chart.value.visual);
+const style = computed<VisualStyle>(() => props.itemIndex === undefined
+  ? chart.value.visual ?? {}
+  : singleStyle(themedVisual.value, props.itemIndex));
 const mode = computed(
-  () => style.value.kind ?? chart.value.plotMode ?? chart.value.type,
+  () => props.itemIndex === undefined ? style.value.kind ?? chart.value.plotMode ?? chart.value.type
+    : chart.value.visual?.displays?.[props.itemIndex] ?? 'CARD',
 );
 const map = computed(
   () => !!style.value.kind && kinds[style.value.kind][1] === '地图',
@@ -54,6 +65,7 @@ const glyphs: Record<string, string> = {
   LINE: 'M2 18l9-11 7 7L30 3',
   AREA: 'M2 18l9-11 7 7L30 3v17H2Z',
   PIE: 'M15 3a9 9 0 1 0 9 10h-9z M18 2v8h8a9 9 0 0 0-8-8z',
+  SINGLE: 'M1 5h9v14H1zM12 5h8v14h-8zM22 5h9v14h-9zM4 10h3M15 10h2M25 10h3M4 14h3M15 14h2M25 14h3',
   CARD: 'M2 3h28v18H2z M6 8h9M6 15h6M17 16l4-5 3 2 3-5',
   FLIP: 'M3 3h12v18H3z M17 3h12v18H17zM3 12h26 M8 8h2v8 M22 8h2v8',
   DIAL: 'M5 18a12 12 0 1 1 22 0 M16 16l6-8 M14 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
@@ -129,8 +141,93 @@ const fields = computed(() =>
   props.dataset ? projectionOptions(props.dataset, props.catalog) : [],
 );
 const names = computed(() => roles(style.value));
+
+// 组合图只允许按位置设置样式，字段名称和顺序始终取自数据集。
+const slots = computed(() => style.value.byRow
+  ? (style.value.displays ?? []).map((display, i) => ({ label: '第' + (i + 1) + '条记录', display }))
+  : (chart.value.selectedFields ?? []).map((id, index) => ({
+  label: fields.value.find(field => field.id === id)?.label ?? '字段不可用',
+  display: style.value.displays?.[index] ?? 'CARD',
+})));
+// 两种模式临时记住各自的样式，切换回按记录时不按字段个数裁剪。
+let rowDisplays: SingleDisplay[] | undefined;
+let fieldDisplays: SingleDisplay[] | undefined;
+let rowStyles: SingleItemStyle[] | undefined;
+let fieldStyles: SingleItemStyle[] | undefined;
+function changeMode(byRow: boolean) {
+  if (props.disabled || !!style.value.byRow === byRow) return;
+  if (byRow) {
+    fieldDisplays = style.value.displays;
+    fieldStyles = style.value.itemStyles;
+  } else {
+    rowDisplays = style.value.displays;
+    rowStyles = style.value.itemStyles;
+  }
+  selectedIndex.value = 0;
+  chart.value.visual = {
+    ...style.value, byRow,
+    displays: byRow ? rowDisplays ?? ['CARD','CARD','CARD'] : fieldDisplays ?? [],
+  };
+  const saved = byRow ? rowStyles : fieldStyles;
+  if (saved) chart.value.visual.itemStyles = saved;
+  else delete chart.value.visual.itemStyles;
+  if (props.dataset) syncSingleProjection(chart.value, props.dataset, props.catalog);
+}
+function resizeRows(count: number) {
+  if (props.disabled || !style.value.byRow || !Number.isInteger(count) || count < 1 || count > 100) return;
+  const displays = Array.from({length:count}, (_, i) => style.value.displays?.[i] ?? 'CARD');
+  chart.value.visual = { ...style.value, displays };
+  selectedIndex.value = Math.min(selectedIndex.value, count - 1);
+  if (chart.value.visual.itemStyles) chart.value.visual.itemStyles = chart.value.visual.itemStyles.slice(0,count);
+}
+const visibleCount = computed(() => slots.value.filter(item => item.display !== 'HIDDEN').length);
+const hasFlip = computed(() => mode.value === 'FLIP');
+
+// 切换类型只清理该项失效的专属参数，颜色和动画等通用设置仍可复用。
+function compatibleStyle(previous: SingleItemStyle, display: SingleDisplay) {
+  if (display === 'HIDDEN') return {};
+  const next = { ...previous };
+  if (display !== 'FLIP') {
+    delete next.digits;
+    delete next.flipDirection;
+  }
+  if (!['DIAL','RING','PROGRESS','LIQUID'].includes(display)) {
+    delete next.min;
+    delete next.max;
+  }
+  if (display === 'NUMBER') delete next.icon;
+  if (display === 'GAUGE') delete next.unit;
+  return next;
+}
+function setDisplay(index: number, value: string) {
+  if (props.disabled || !Object.hasOwn(singleDisplays, value)) return;
+  selectedIndex.value = index;
+  const displays = slots.value.map(slot => slot.display);
+  displays[index] = value as SingleDisplay;
+  if (displays.every(item => item === 'HIDDEN')) return;
+  const next = { ...style.value, displays };
+  if (next.itemStyles?.[index]) {
+    next.itemStyles = [...next.itemStyles];
+    next.itemStyles[index] = compatibleStyle(next.itemStyles[index]!, displays[index]!);
+  }
+  chart.value.visual = next;
+}
+
 function update(key: keyof VisualStyle, value?: string | number | boolean) {
   if (props.disabled) return;
+  if (props.itemIndex !== undefined) {
+    const group = chart.value.visual;
+    const index = props.itemIndex;
+    if (!group?.displays?.[index]) return;
+    const itemStyles = [...(group.itemStyles ?? [])];
+    while (itemStyles.length <= index) itemStyles.push({});
+    const entry = { ...itemStyles[index] };
+    if (value === undefined || value === '') delete entry[key as keyof SingleItemStyle];
+    else Object.assign(entry, { [key]: value });
+    itemStyles[index] = entry;
+    chart.value.visual = { ...group, itemStyles };
+    return;
+  }
   const next = { ...style.value };
   if (value === undefined || value === '') delete next[key];
   else Object.assign(next, { [key]: value });
@@ -177,7 +274,7 @@ const controls = computed(() => {
       ['min', '最小值', -1e15, 1e15, 0, 0],
       ['max', '最大值', -1e15, 1e15, 100, 0],
     );
-  if (key === 'FLIP') list.push(['digits', '最少位数', 1, 24, 1]);
+  if (hasFlip.value) list.push(['digits', '最少位数', 1, 24, 1]);
   if (bars.value)
     list.push(['barWidth', '柱宽', 0, 200, key === 'RANK' ? 28 : undefined, 0]);
   if (bars.value && key !== 'RANK')
@@ -239,7 +336,9 @@ const triggers = {
   onSwitch: '切换时播放',
   loop: '循环播放',
 };
-const textFields = { prefix: '前缀', unit: '单位', suffix: '后缀' };
+const textFields = computed(() => mode.value === 'GAUGE'
+  ? { prefix: '前缀', suffix: '后缀' }
+  : { prefix: '前缀', unit: '单位', suffix: '后缀' });
 const iconNames = {
   money: '金额',
   orders: '订单',
@@ -256,7 +355,7 @@ function textChange(key: keyof VisualStyle, input: HTMLInputElement) {
 <template>
   <fieldset class="visual" :disabled="disabled">
     <!-- 按用途浏览缩略图，图表类型下拉仍支持键盘搜索。 -->
-    <div class="gallery" aria-label="图表库">
+    <div v-if="itemIndex === undefined" class="gallery" aria-label="图表库">
       <section v-for="(items, group) in groups" :key="group">
         <strong>{{ group }}</strong>
         <div>
@@ -277,8 +376,67 @@ function textChange(key: keyof VisualStyle, input: HTMLInputElement) {
       </section>
     </div>
 
+    <!-- 组合图复用同一次查询，展示方式跟随位置，隐藏不删除字段。 -->
+    <section v-if="mode === 'SINGLE'" class="single-settings">
+      <div class="line">
+        <strong>按位置设置展示方式</strong>
+        <button type="button" :aria-pressed="!style.byRow" @click="changeMode(false)">按字段</button>
+        <button type="button" :aria-pressed="!!style.byRow" @click="changeMode(true)">按记录</button>
+        <label v-if="!style.byRow">
+          <input type="checkbox" aria-label="趋势线" :checked="style.trend"
+            @change="update('trend', ($event.target as HTMLInputElement).checked)" />趋势线
+        </label>
+        <small v-if="!style.byRow && style.trend">按返回顺序绘制，显示最后一行指标。</small>
+      </div>
+      <template v-if="style.byRow">
+        <div class="line">
+          <label>展示方式数量
+            <input type="number" min="1" max="100" aria-label="展示方式数量" :value="slots.length"
+              @change="resizeRows(($event.target as HTMLInputElement).valueAsNumber)"
+              @blur="($event.target as HTMLInputElement).value = String(slots.length)" />
+          </label>
+          <button type="button" :disabled="slots.length <= 1" @click="resizeRows(slots.length - 1)">减少一项</button>
+          <button type="button" :disabled="slots.length >= 100" @click="resizeRows(slots.length + 1)">增加一项</button>
+        </div>
+        <small v-if="dataset && rowShapeError(fields)" class="text-destructive" role="alert">{{ rowShapeError(fields) }}</small>
+        <small v-else-if="dataset">按返回顺序展示，标题取自{{ fields[0]?.label }}，数值取自{{ fields[1]?.label }}。未设置的记录使用指标卡。</small>
+      </template>
+      <small v-if="!dataset">请先关联数据集。</small>
+      <small v-else-if="!slots.length">请在数据集中添加可用的数值指标。</small>
+      <template v-else>
+        <small v-if="!style.byRow">在数据集中调整指标顺序，展示方式保留在原位置。至少显示一项。</small>
+        <div class="single-slots">
+          <template v-for="(item, i) in slots" :key="i">
+          <label class="single-slot" :class="{ selected: selectedIndex === i }"
+            @click="selectedIndex = i" @focusin="selectedIndex = i">
+            <small>第{{ i + 1 }}项</small>
+            <Tooltip :title="item.label"><span>{{ item.label }}</span></Tooltip>
+            <select
+              :aria-label="'第' + (i + 1) + '项展示方式'"
+              :value="item.display"
+              @change="setDisplay(i, ($event.target as HTMLSelectElement).value)"
+            >
+              <option v-for="(title, key) in singleDisplays" :key="key" :value="key"
+                :disabled="key === 'HIDDEN' && item.display !== 'HIDDEN' && visibleCount === 1">
+                {{ title }}
+              </option>
+            </select>
+          </label>
+          <!-- 只展开当前项，使用同一组样式控件直接编辑，不再打开新窗口。 -->
+          <section v-if="selectedIndex === i && item.display !== 'HIDDEN'" class="slot-appearance"
+            :aria-label="'第' + (i + 1) + '项样式'">
+            <strong>第{{ i + 1 }}项 · {{ singleDisplays[item.display] }}</strong>
+            <ReportVisualSettings :component="component" :catalog="catalog" :item-index="i"
+              :disabled="disabled" @replay="emit('replay')" />
+          </section>
+          </template>
+        </div>
+        <small v-if="!visibleCount" role="alert">请选择至少一个可见指标。</small>
+      </template>
+    </section>
+
     <!-- 角色顺序与后端授权投影一致；同一字段改选时交换位置。 -->
-    <template v-if="style.kind">
+    <template v-else-if="itemIndex === undefined && style.kind">
       <div v-if="dataset" class="line">
         <strong>展示字段</strong>
         <label v-for="(name, i) in names" :key="name"
@@ -313,8 +471,8 @@ function textChange(key: keyof VisualStyle, input: HTMLInputElement) {
     </template>
 
     <!-- 指标口径由数据集提供，趋势线按返回顺序绘制。 -->
-    <div v-if="metric || mode === 'METRIC'" class="line">
-      <label
+    <div v-if="mode !== 'SINGLE' && (itemIndex !== undefined || metric || mode === 'METRIC')" class="line">
+      <label v-if="mode !== 'NUMBER'"
         >图标<select
           aria-label="图标"
           :value="style.icon ?? ''"
@@ -335,7 +493,7 @@ function textChange(key: keyof VisualStyle, input: HTMLInputElement) {
           maxlength="48"
           @input="textChange(key, $event.target as HTMLInputElement)"
       /></label>
-      <label v-if="mode === 'FLIP'"
+      <label v-if="hasFlip"
         >翻牌方向<select
           aria-label="翻牌方向"
           :value="style.flipDirection ?? 'UP'"
@@ -347,7 +505,7 @@ function textChange(key: keyof VisualStyle, input: HTMLInputElement) {
           <option value="DOWN">向下</option>
         </select></label
       >
-      <template v-if="metric">
+      <template v-if="itemIndex === undefined && metric">
         <label v-for="(label, key) in flags" :key="key"
           ><input
             type="checkbox"
@@ -361,7 +519,7 @@ function textChange(key: keyof VisualStyle, input: HTMLInputElement) {
     </div>
 
     <!-- 专属参数和配色。 -->
-    <template v-if="mode !== 'TABLE' && mode !== 'DECORATION'">
+    <template v-if="mode !== 'TABLE' && mode !== 'DECORATION' && mode !== 'SINGLE'">
       <div class="line">
         <template v-if="mode === 'FLIGHT'">
           <label
@@ -404,7 +562,7 @@ function textChange(key: keyof VisualStyle, input: HTMLInputElement) {
             aria-label="图表主色"
             :value="
               style.color ||
-              (map ? '#4156c9' : style.kind ? '#5164d6' : '#6d5df5')
+              themedVisual.themeColor
             "
             @input="update('color', ($event.target as HTMLInputElement).value)"
         /></label>
@@ -421,6 +579,7 @@ function textChange(key: keyof VisualStyle, input: HTMLInputElement) {
         <label
           v-if="
             (style.gradient && (bars || line || scatter)) ||
+            itemIndex !== undefined ||
             style.kind ||
             mode === 'METRIC'
           "
@@ -564,6 +723,56 @@ function textChange(key: keyof VisualStyle, input: HTMLInputElement) {
 }
 .gallery button[aria-pressed='true'] {
   border-color: currentColor;
+}
+
+/* 指标按序横排，标签在空间不足时可查看完整名称。 */
+.single-settings button {
+  border: 1px solid hsl(var(--border));
+  border-radius: .4rem;
+  padding: .3rem .65rem;
+}
+.single-settings button[aria-pressed='true'] {
+  color: hsl(var(--primary));
+  border-color: currentColor;
+  background: hsl(var(--primary) / .08);
+}
+.single-settings button:disabled { opacity: .45; }
+.single-settings, .single-slots, .single-slot {
+  display: grid;
+  min-width: 0;
+  gap: .45rem;
+}
+.single-slots {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  grid-auto-flow: row dense;
+}
+.single-slot {
+  padding: .65rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: .5rem;
+  cursor: pointer;
+}
+.single-slot.selected {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary) / .05);
+}
+.slot-appearance {
+  display: grid;
+  grid-column: 1 / -1;
+  min-width: 0;
+  gap: .6rem;
+  padding: .75rem;
+  border-radius: .5rem;
+  background: hsl(var(--muted) / .45);
+}
+.single-slot span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.single-slot select {
+  width: 100%;
+  max-width: none;
 }
 
 /* 窄窗口换行保留所有设置。 */

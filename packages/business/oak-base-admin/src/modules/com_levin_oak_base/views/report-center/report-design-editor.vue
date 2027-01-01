@@ -7,7 +7,7 @@ import ReportMetricEditor from './report-metric-editor.vue';
 import ReportPixels from './report-pixels.vue';
 import ReportDesignLength from './report-design-length.vue';
 import { designModalWidth, toDesignRem } from '@levin/admin-framework/framework-commons/shared/design-scale';
-import type { ReportComponent, ReportDataset, ReportGradient, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
+import type { ReportComponent, ReportDataset, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import type { ReportDatabaseType, ReportExternalMetadata } from '../../api/report-data-source-service';
 import { computed, provide, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { IconifyIcon } from '@vben/runtime/icons';
@@ -25,7 +25,8 @@ import { periods } from './report-formula';
 import ReportExpressionEditor from './report-expression-editor.vue';
 import { manyValues, noValue, valueOptions } from './report-operators';
 import { initialDatasetFilters, datasetConditionFields, availableRelations, changeLayout, datasetFields, duplicateDataset } from './report-design';
-import { backgroundImage, isReportColor, reportBackground } from '../report-view/report-background';
+import ReportBackgroundControl from './ReportBackgroundControl.vue';
+import { reportBackground } from '../report-view/report-background';
 import { layoutRowsForDesign, removeLayoutItem, setLayoutDirection, setLayoutPadding, setLayoutRadius } from './report-layout';
 import { filterCatalogOption } from './report-projection';
 import { contextTitle } from './report-context-options';
@@ -60,6 +61,7 @@ import ReportReuse from './report-reuse.vue';
 import ReportEventTemplate from './report-event-template.vue';
 import {pruneQueryInputs} from './report-combinations';
 import ReportCombinationEditor from './report-combination-editor.vue';
+import { provideChartTheme, provideSurfaceDefaults } from '../report-view/visuals/theme-context';
 import ReportVisualSettings from './report-visual-settings.vue';
 import { kinds, type VisualKind } from '../report-view/visuals/options';
 import ReportProjectionEditor from './report-projection-editor.vue';
@@ -94,6 +96,17 @@ function finishDataset(save:boolean){if(save){for(const validation of queryValid
 const emit = defineEmits<{ 'save-preview-dataset': [string, 5 | 10]; 'image-pending': [boolean]; 'external-loading': [boolean]; 'preview-saved-dataset': [string]; 'share-dataset': [string]; 'copy-shared-dataset': []; 'close-shared-dataset': [] }>();
 // 页面草稿只在本地编辑；保存与发布由上层统一调用后端服务。
 const design = defineModel<ReportPageDesign>({ required: true });
+const chartTheme = provideChartTheme(() => design.value.styleDefaults?.chartColor);
+provideSurfaceDefaults(() => design.value.styleDefaults);
+function changeChartTheme(color?: string) {
+  if (props.disabled) return;
+  if (color) (design.value.styleDefaults ??= {}).chartColor = color;
+  else if (design.value.styleDefaults) {
+    delete design.value.styleDefaults.chartColor;
+    if (!Object.keys(design.value.styleDefaults).length) delete design.value.styleDefaults;
+  }
+}
+
 // 未提供身份与组织上下文键时，即使调用方误开开关也不加载外部目录。
 const externalEnabled = computed(() => !!props.allowExternalDataSources && !!props.externalContextKey && !!props.externalDatabaseTypes?.length);
 const sourceChoices = ref<import('../../api/report-definition-management-service').ReportDesignDataSource[]>([]);
@@ -281,6 +294,7 @@ const {
   beginAddChart,
   changeChartType,
   changeVisual,
+  adaptNewMetric,
   closeChart,
   copyChart,
   setComponentDataset,
@@ -441,14 +455,6 @@ function keepEditorOnOpenSelect(event: KeyboardEvent) {
   // 先让选择控件处理 Escape，再阻止同一事件关闭外层编辑弹窗。
   if (openSelectEscapeEvents.has(event)) event.stopPropagation();
 }
-function setPageMode(value: unknown) {
-  const mode = value === 'IMAGE' ? 'IMAGE' : 'GRADIENT';
-  design.value.background.mode = mode;
-  if (mode === 'GRADIENT' && !design.value.background.gradient) {
-    const color = isReportColor(design.value.background.color) ? design.value.background.color : '#ffffff';
-    design.value.background.gradient = { from: color, to: color, direction: 'DIAGONAL' };
-  }
-}
 function seriesOptions(type: ReportComponent['type']) {
   const modes = type === 'LINE'
     ? [['AREA','面积图']]
@@ -462,6 +468,7 @@ function setSeries(component: ReportComponent, value: string) {
   if (value === 'DEFAULT') delete component.plotMode;
   else component.plotMode = value as ReportComponent['plotMode'];
   if (!allowsReference(component.plotMode)) delete component.referenceLine;
+  if (value === 'GAUGE') adaptNewMetric(component);
 }
 
 function setAspect(item:ReportComponent,value:string){
@@ -517,8 +524,6 @@ async function prepareSharedSource(dataset: ReportDataset) {
 const lastChartId = ref('');
 watch(editingChart, id => { if(id) lastChartId.value=id; });
 defineExpose({ selectedComponentId:()=>design.value.components.find(c=>c.id===lastChartId.value)?.id, isEditing:()=>!!(editingChart.value || editingDataset.value || editingFilter.value), openSimulator, openDesignPreview, openDataset, catalogFor, prepareSharedSource, isDatasetEditing: () => !!editingDataset.value });
-const backgroundError = ref('');
-let imageRevision = 0;
 const backgroundStyle = computed(() => ({
   ...reportBackground(design.value.background),
 }));
@@ -526,30 +531,38 @@ onBeforeUnmount(() => {
   previewTarget.value = undefined;
   previewWindow?.close();
   previewWindow = null;
-  imageRevision += 1;
-  emit('image-pending', false);
 });
 
-function clearBackground() {
-  imageRevision += 1;
-  emit('image-pending', false);
-  delete design.value.background.image;
-  delete design.value.background.imageFit;
-  backgroundError.value = '';
+// 切换报表配色只替换颜色字段。保留内边距及历史图片数据，显式选择新背景后停用旧图片。
+function setReportBackground(value?: ReportComponent['background']) {
+  if (props.disabled) return;
+  const background = design.value.background;
+  delete background.color;
+  delete background.gradient;
+  if (background.image) background.mode = 'GRADIENT';
+  else delete background.mode;
+  Object.assign(background, value);
 }
 
-// 渐变只由两个颜色和固定方向组成，避免保存任意样式。
-function defaultGradient(): ReportGradient {
-  return { from: '#ebf3ff', to: '#f4edff', direction: 'DIAGONAL' };
+// 两类默认背景独立清除，不影响图表主题色、间距和权限显示选项。
+function setDefaultBackground(key: 'layoutBackground' | 'chartBackground', value?: ReportComponent['background']) {
+  if (props.disabled) return;
+  if (value) (design.value.styleDefaults ??= {})[key] = value;
+  else if (design.value.styleDefaults) {
+    delete design.value.styleDefaults[key];
+    if (!Object.keys(design.value.styleDefaults).length) delete design.value.styleDefaults;
+  }
 }
-function setComponentBackground(component: ReportComponent, mode: string) {
-  if (mode === 'PRESET') delete component.background;
-  else if (mode === 'SOLID') component.background = { color: component.background?.color || '#ffffff' };
-  else if (mode === 'GRADIENT') component.background = { gradient: defaultGradient() };
-}
-function setComponentTone(component: ReportComponent, value: unknown) {
-  component.tone = value as ReportComponent['tone'];
-  delete component.background;
+
+function setComponentBackground(component: ReportComponent, value?: ReportComponent['background']) {
+  if (props.disabled) return;
+  if (value) {
+    delete component.tone;
+    component.background = value;
+  } else {
+    delete component.background;
+    component.tone = 'INHERIT';
+  }
 }
 
 // 布局无法安全转换时保留原数据并提示调整组件位置。
@@ -557,73 +570,6 @@ function selectLayout(layout: ReportPageDesign['layout']) {
   if (!changeLayout(design.value, layout)) message.warning('布局超出可转换范围，请先调整组件位置或尺寸');
 }
 
-function chooseBackground(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  const revision = ++imageRevision;
-  emit('image-pending', false);
-  backgroundError.value = '';
-  input.value = '';
-  if (!file) return;
-  if (
-    !['image/png', 'image/jpeg'].includes(file.type) ||
-    file.size < 1 ||
-    file.size > 256 * 1024
-  ) {
-    backgroundError.value = '请选择不超过 256 KiB 的 PNG 或 JPEG 图片';
-    return;
-  }
-  emit('image-pending', true);
-  const reader = new FileReader();
-  reader.onerror = () => {
-    if (revision === imageRevision) {
-      backgroundError.value = '图片读取失败';
-      emit('image-pending', false);
-    }
-  };
-  reader.onload = () => {
-    if (revision !== imageRevision) return;
-    if (props.disabled) {
-      emit('image-pending', false);
-      return;
-    }
-    if (typeof reader.result !== 'string' || !backgroundImage(reader.result)) {
-      backgroundError.value = '图片格式不受支持';
-      emit('image-pending', false);
-      return;
-    }
-    const value = reader.result;
-    const image = new Image();
-    image.onerror = () => {
-      if (revision === imageRevision) {
-        backgroundError.value = '图片无法解析';
-        emit('image-pending', false);
-      }
-    };
-    image.onload = () => {
-      if (revision !== imageRevision) return;
-      if (
-        image.naturalWidth < 1 ||
-        image.naturalHeight < 1 ||
-        image.naturalWidth > 2048 ||
-        image.naturalHeight > 2048
-      ) {
-        backgroundError.value = '图片宽高均不能超过 2048 像素';
-        emit('image-pending', false);
-        return;
-      }
-      design.value.background.image = value;
-      emit('image-pending', false);
-    };
-    image.src = value;
-  };
-  try {
-    reader.readAsDataURL(file);
-  } catch {
-    backgroundError.value = '图片读取失败';
-    emit('image-pending', false);
-  }
-}
 const sources = computed(() =>
   props.catalog.sources.map((item) => ({ label: item.description ? `${item.title}（${item.description}）` : item.title, value: item.id })),
 );
@@ -642,10 +588,12 @@ function chooseVisual(component: ReportComponent, key: string, gallery = false) 
   if (props.disabled) return;
   if (Object.hasOwn(kinds,key)) {
     changeVisual(component,key as VisualKind);
+    adaptNewMetric(component);
     return;
   }
   if (componentTypes.some(item => item.value === key)) {
     changeChartType(component,key as ReportComponent['type']);
+    if (key === 'METRIC') adaptNewMetric(component);
     if (gallery && ['BAR','LINE'].includes(key)) setSeries(component,'DEFAULT');
     return;
   }
@@ -879,21 +827,22 @@ function copyDataset(index: number) {
     <!-- 页面名称由报表管理维护；这里仅配置页面背景。 -->
     <section v-if="!datasetOnly" class="design-properties bg-card rounded-lg border p-3">
       <div class="flex flex-wrap items-center gap-2">
-        <strong>页面样式</strong><ReportPrintEditor :design="design" :catalog-for="catalogFor" :disabled="disabled" /><span>背景</span>
-        <Select v-bind="selectViewport.select" :value="design.background.mode || (design.background.image ? 'IMAGE' : 'GRADIENT')" :disabled="disabled" class="w-28" aria-label="页面背景模式" :options="[{ label: '渐变色', value: 'GRADIENT' }, { label: '图片填充', value: 'IMAGE' }]" @change="setPageMode" />
-        <div v-if="(design.background.mode || (design.background.image ? 'IMAGE' : 'GRADIENT')) === 'GRADIENT'" class="flex flex-wrap items-center gap-2">
-          <label class="report-color-field">起始色 <input class="report-color-input" :value="design.background.gradient?.from || '#ffffff'" :disabled="disabled" aria-label="页面渐变起始色" type="color" @input="setPageMode('GRADIENT'); design.background.gradient!.from = ($event.target as HTMLInputElement).value" /></label>
-          <label class="report-color-field">结束色 <input class="report-color-input" :value="design.background.gradient?.to || '#ffffff'" :disabled="disabled" aria-label="页面渐变结束色" type="color" @input="setPageMode('GRADIENT'); design.background.gradient!.to = ($event.target as HTMLInputElement).value" /></label>
-          <Select v-bind="selectViewport.select" :value="design.background.gradient?.direction || 'DIAGONAL'" :disabled="disabled" class="w-24" aria-label="页面渐变方向" :options="[{ label: '从左到右', value: 'HORIZONTAL' }, { label: '从上到下', value: 'VERTICAL' }, { label: '斜向', value: 'DIAGONAL' }]" @change="(value) => { setPageMode('GRADIENT'); design.background.gradient!.direction = value as ReportGradient['direction']; }" />
+        <strong>页面样式</strong><ReportPrintEditor :design="design" :catalog-for="catalogFor" :disabled="disabled" />
+      </div>
+      <!-- 依次设置整页和下层默认值，旧设计在实际编辑前保持原样。 -->
+      <div class="report-background-settings">
+        <ReportBackgroundControl label="报表背景色" :value="design.background" :disabled="disabled" @change="setReportBackground" />
+        <ReportBackgroundControl label="布局背景色" default-transparent :value="design.styleDefaults?.layoutBackground"
+          :disabled="disabled" @change="value => setDefaultBackground('layoutBackground', value)" />
+        <ReportBackgroundControl label="图表背景色" default-transparent :value="design.styleDefaults?.chartBackground"
+          :disabled="disabled" @change="value => setDefaultBackground('chartBackground', value)" />
+        <div class="inline-flex flex-wrap items-center gap-2">
+          <label class="report-color-field">图表主题色 <input type="color" class="report-color-input" aria-label="图表主题色" :disabled="disabled" :value="chartTheme" @input="changeChartTheme(($event.target as HTMLInputElement).value)" /></label>
+          <button type="button" v-if="design.styleDefaults?.chartColor" class="text-primary text-xs" :disabled="disabled" @click="changeChartTheme()">跟随系统</button>
+          <span v-else class="text-muted-foreground text-xs">跟随系统</span>
         </div>
-        <div v-else class="flex flex-wrap items-center gap-2">
-          <Tooltip title="支持 PNG、JPEG；大小不超过 256 KiB，宽高均不超过 2048 像素">
-            <label class="report-background-upload" :class="{ 'is-disabled': disabled }"><span aria-hidden="true">＋</span><span class="sr-only">选择背景图片</span><input type="file" accept="image/png,image/jpeg" :disabled="disabled" aria-label="背景图片" @change="chooseBackground" /></label>
-          </Tooltip>
-          <span v-if="design.background.image" class="text-muted-foreground text-xs">已选择图片</span>
-          <Button v-if="design.background.image" size="small" :disabled="disabled" @click="clearBackground">移除</Button>
-          <Select v-bind="selectViewport.select" :value="design.background.imageFit || 'COVER'" :disabled="disabled || !design.background.image" class="w-36" aria-label="背景图片填充方式" :options="[{ label: '铺满（可能裁剪）', value: 'COVER' }, { label: '完整显示', value: 'CONTAIN' }, { label: '拉伸', value: 'STRETCH' }, { label: '平铺', value: 'TILE' }]" @change="(value) => { design.background.imageFit = value as NonNullable<ReportPageDesign['background']['imageFit']>; }" />
-        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
         <label class="inline-flex items-center gap-2">
           <Switch :checked="!!design.styleDefaults?.hideRestrictedCharts" :disabled="disabled" size="small"
             aria-label="隐藏无权查看的图表" @change="checked=>{design.styleDefaults??={};design.styleDefaults.hideRestrictedCharts=!!checked}"/>
@@ -920,7 +869,6 @@ function copyDataset(index: number) {
           </Tooltip>
         </Popover>
       </div>
-      <Alert v-if="backgroundError" type="warning" show-icon :message="backgroundError" />
     </section>
 
     <Modal width="32.5rem" :open="editingFilter" title="页面筛选条件" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeFilters(true)" @cancel="closeFilters(false)">
@@ -1445,19 +1393,6 @@ function copyDataset(index: number) {
             aria-label="图表高度"
             placeholder="自动高度"
             :options="[{ label: '自动高度', value: 'AUTO' }, { label: '指定高度 (rem)', value: 'REM' }, { label: '百分比高度', value: 'PERCENT' }, { label: '填满父容器', value: 'FILL' }]"
-          /><Select
-            v-bind="selectViewport.select"
-            :value="component.tone || 'NEUTRAL'"
-            :disabled="disabled"
-            class="w-36"
-            aria-label="面板配色"
-            :options="[
-              { label: '默认背景', value: 'NEUTRAL' },
-              { label: '蓝紫渐变', value: 'LAVENDER' },
-              { label: '柔粉渐变', value: 'ROSE' },
-              { label: '暖金渐变', value: 'AMBER' },
-            ]"
-            @change="(value) => setComponentTone(component, value)"
           />
           <Button v-if="!chartIsNew" size="small" :disabled="disabled" :aria-label="`复制报表 ${index + 1}`" @click="copyChart(index)">复制图表</Button>
         </div>
@@ -1472,21 +1407,10 @@ function copyDataset(index: number) {
           <label v-else-if="design.layout === 'CANVAS'">宽度 <InputNumber v-model:value="component.position.width" :min="1" :disabled="disabled" aria-label="图表画布宽度" /></label>
           <ReportChartSpacingControl inline :value="component.spacing" :defaults="design.styleDefaults?.chart" :disabled="disabled" @change="(side, value) => setChartSpacing(component, side, value)" />
         </section>
-        <!-- 自定义背景仅影响当前报表组件，不改变页面背景。 -->
-        <div class="flex flex-wrap items-center gap-2">
-          <span>图表背景</span>
-          <Select v-bind="selectViewport.select" :value="component.background?.gradient ? 'GRADIENT' : component.background?.color ? 'SOLID' : 'PRESET'"
-            :disabled="disabled" class="w-32" aria-label="图表背景模式"
-            :options="[{ label: '预设配色', value: 'PRESET' }, { label: '纯色', value: 'SOLID' }, { label: '渐变', value: 'GRADIENT' }]"
-            @change="(value) => setComponentBackground(component, String(value))" />
-          <label v-if="component.background?.color">颜色 <input v-model="component.background.color" :disabled="disabled" aria-label="图表背景颜色" type="color" /></label>
-          <template v-if="component.background?.gradient">
-            <label>起始色 <input v-model="component.background.gradient.from" :disabled="disabled" aria-label="图表渐变起始色" type="color" /></label>
-            <label>结束色 <input v-model="component.background.gradient.to" :disabled="disabled" aria-label="图表渐变结束色" type="color" /></label>
-            <Select v-bind="selectViewport.select" v-model:value="component.background.gradient.direction" :disabled="disabled" class="w-32" aria-label="图表渐变方向"
-              :options="[{ label: '从左到右', value: 'HORIZONTAL' }, { label: '从上到下', value: 'VERTICAL' }, { label: '斜向', value: 'DIAGONAL' }]" />
-          </template>
-        </div>
+        <!-- 清除覆盖后恢复图表默认背景，原面板配色仅用于未编辑的历史图表。 -->
+        <ReportBackgroundControl label="图表背景" inheritable :value="component.background"
+          :legacy-tone="!!component.tone && component.tone !== 'INHERIT'" :disabled="disabled"
+          @change="value => setComponentBackground(component, value)" />
         <ReportDecorationEditor v-if="component.type === 'DECORATION' && component.decoration" :value="component.decoration" :disabled="disabled" @image-pending="(value) => emit('image-pending', value)" />
         <label v-if="design.layout==='GRID' && ['PIE','BAR','LINE'].includes(component.type) && (!component.heightMode||component.heightMode==='AUTO')" class="flex flex-wrap items-center gap-2">
           绘图区宽高比
@@ -1579,7 +1503,7 @@ function copyDataset(index: number) {
         </div>
       </div>
       <div v-else class="design-rows">
-        <ReportDesignBranch v-for="row in visibleRows" :key="row.id" :node="row" :components="visibleCharts" :datasets="design.datasets" :parameters="design.parameters" :catalog="catalog" :catalog-for-dataset="catalogFor" :disabled="disabled" :layout-defaults="design.styleDefaults?.layout" :chart-defaults="design.styleDefaults?.chart" root @edit-style="openChartStyle" @edit-dataset="openChartAssociation" @remove="removeNode" @add-chart="beginAddChart" @add-container="(id, type) => addContainer(type, id)" @direction="(id, direction) => !disabled && setLayoutDirection(design, id, direction)" @padding="(id, side, value) => !disabled && setLayoutPadding(design, id, side, value)" @radius="(id, value) => !disabled && setLayoutRadius(design, id, value)" @chart-spacing="changeChartSpacing" @image-pending="(value) => emit('image-pending', value)" @prepare="(id, type) => !design.layoutRows && setLayoutDirection(design, id, type)" />
+        <ReportDesignBranch v-for="row in visibleRows" :key="row.id" :node="row" :components="visibleCharts" :datasets="design.datasets" :parameters="design.parameters" :catalog="catalog" :catalog-for-dataset="catalogFor" :disabled="disabled" :layout-defaults="design.styleDefaults?.layout" :chart-defaults="design.styleDefaults?.chart" root @edit-style="openChartStyle" @edit-dataset="openChartAssociation" @remove="removeNode" @add-chart="beginAddChart" @add-container="(id, type) => addContainer(type, id)" @direction="(id, direction) => !disabled && setLayoutDirection(design, id, direction)" @padding="(id, side, value) => !disabled && setLayoutPadding(design, id, side, value)" @radius="(id, value) => !disabled && setLayoutRadius(design, id, value)" @chart-spacing="changeChartSpacing" @prepare="(id, type) => !design.layoutRows && setLayoutDirection(design, id, type)" />
         <div v-if="!visibleRows.length" class="design-empty-page">从添加图表开始设计报表</div>
         <div class="flex flex-wrap gap-2"><Tooltip title="新建一行横向布局并添加图表"><Button :disabled="disabled" v-local-editor="chartCycle" @click="beginAddChart()">＋ 图表</Button></Tooltip><Button :disabled="disabled" @click="addContainer('HORIZONTAL')">＋ 布局</Button></div>
       </div>
@@ -1642,10 +1566,6 @@ function copyDataset(index: number) {
 
 .report-design-workspace { display: grid; gap: 1rem; align-items: start; }
 .report-design-controls, .report-design-preview { min-width: 0; }
-.report-background-upload { position: relative; display: inline-grid; place-items: center; width: 2rem; height: 2rem; border: 1px dashed #aebbd0; border-radius: 0.375rem; color: #6258eb; cursor: pointer; }
-.report-background-upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.report-background-upload:focus-within { outline: 0.125rem solid #7064f5; outline-offset: 0.125rem; }
-.report-background-upload.is-disabled { opacity: .5; cursor: default; }
 /* 保留原有系统和外部数据源，窄屏允许整个来源菜单滚动。 */
 .source-menu { max-height: min(30rem, 65vh); overflow-y: auto; max-width: calc(100vw - 3rem); }
 .dataset-strip { display: flex; align-items: center; min-width: 0; gap: 0.5rem; }
@@ -1658,6 +1578,13 @@ function copyDataset(index: number) {
 .dataset-card-copy span { color: #8190a5; font-size: 0.75rem; }
 .dataset-add-button { display: inline-flex; align-items: center; justify-content: center; width: 3.125rem; height: 3.125rem; padding: 0; font-size: 1.375rem; }
 .dataset-scroll-arrow { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 1.75rem; padding: 0; font-size: 1.125rem; }
+/* 背景选项按可用宽度自动分列，取色按钮不挤压相邻设置。 */
+.report-background-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: .375rem 1.5rem;
+  padding-block: .5rem;
+}
 .report-color-field { display: inline-flex; align-items: center; gap: 0.375rem; }
 .report-color-input { width: 2.75rem; height: 1.875rem; padding: 0.1875rem; border: 1px solid #d6deeb; border-radius: 0.4375rem; background: #fff; cursor: pointer; }
 .report-color-input::-webkit-color-swatch-wrapper { padding: 0; }

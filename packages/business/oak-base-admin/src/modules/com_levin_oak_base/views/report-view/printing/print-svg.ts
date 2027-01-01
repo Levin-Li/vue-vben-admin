@@ -1,6 +1,6 @@
 import { visualOption } from '../visuals/build';
 import { kinds } from '../visuals/options';
-import { metricSvg } from './print-metric';
+import { metricSvg, singleSvg } from './print-metric';
 import { chartOption } from '../report-chart-option';
 import { linePositions, tint } from './print-paint';
 import type { Chart, PrintTemplate, Sheet } from './print-types';
@@ -26,6 +26,7 @@ function node(tag: string, attributes: Record<string, string | number>) {
   return el;
 }
 export function graphSvg(data: Chart, w: number, h: number, gray: boolean) {
+  if ('indicators' in data) return singleSvg(data, w, h, gray);
   if ('visual' in data && kinds[data.visual.kind!][1] === '指标')
     return metricSvg(data, w, h, gray);
   const chart = init(null, undefined, {

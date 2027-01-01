@@ -35,6 +35,7 @@ import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './
 export function newReportDesign(title: string): ReportPageDesign {
   return {
     background: { color: '#ffffff', gradient: { from: '#ebf3ff', to: '#f4edff', direction: 'DIAGONAL' } },
+    styleDefaults: { chartColor: '#2563EB' },
     components: [],
     datasets: [],
     layout: 'GRID',
@@ -181,7 +182,7 @@ export function addComponent(
     title: '新报表',
     titleFontScale: 1,
     heightMode: 'AUTO',
-    tone: 'LAVENDER',
+    tone: 'INHERIT',
     type: 'TABLE',
   };
   design.components.push(component);
@@ -376,6 +377,10 @@ export function validateReportDesign(
   ]);
   if (!design.title.trim() || design.title.length > 128)
     errors.push('请填写不超过 128 个字符的页面名称');
+  for (const background of [design.styleDefaults?.layoutBackground, design.styleDefaults?.chartBackground]) {
+    if ((background?.color && !isReportColor(background.color)) || (background?.gradient && !isReportGradient(background.gradient)))
+      errors.push('默认背景格式不受支持');
+  }
   if (design.background.image && !backgroundImage(design.background.image))
     errors.push('背景图片格式不受支持');
   if (design.background.imageFit && (!design.background.image || !['COVER', 'CONTAIN', 'STRETCH', 'TILE'].includes(design.background.imageFit)))
@@ -730,7 +735,7 @@ export function validateReportDesign(
     }
     if (!component.title.trim() || component.title.length > 128)
       errors.push('请填写有效的报表组件名称');
-    if (component.type !== 'DECORATION' && component.selectedFields) {
+    if (component.type !== 'DECORATION' && (component.selectedFields || component.visual?.kind === 'SINGLE')) {
       const dataset = design.datasets.find((item) => item.id === component.dataset);
       const error = dataset ? projectionError(component, dataset, catalogForDataset(dataset)) : '请选择数据集';
       if (error) errors.push(`图表 ${component.title}：${error}`);

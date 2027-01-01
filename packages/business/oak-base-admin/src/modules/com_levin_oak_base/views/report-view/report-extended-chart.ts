@@ -1,3 +1,4 @@
+import { chartPalette, mixChartColor } from './visuals/theme';
 import type { EChartsOption } from 'echarts';
 import type { ExtendedPlot } from '../report-center/report-plot-modes';
 import {
@@ -195,7 +196,12 @@ export function extendedOption(
   metrics: string[],
   reference?: number,
   root = 16,
+  palette = chartPalette(),
+  endColor?: string,
 ): EChartsOption {
+  // 仅用主题色渲染数据，底图和低值区留浅色衬底。
+  const primary = palette[0]!.color;
+  const pale = (weight: number) => mixChartColor(primary, '#ffffff', weight);
   const first = series[0]!;
   const one = categories.map((name, i) => ({
     name,
@@ -253,7 +259,7 @@ export function extendedOption(
             [-180, 90],
             [180, -90],
           ],
-          itemStyle: { areaColor: '#d6e6f4', borderColor: '#9cb4cb' },
+          itemStyle: { areaColor: pale(87), borderColor: pale(61) },
         },
         series: [
           {
@@ -296,7 +302,8 @@ export function extendedOption(
         series: [
           {
             type: 'gauge',
-            progress: { show: true },
+            progress: { show: true, itemStyle: { color: primary } },
+            itemStyle: { color: primary },
             detail: { formatter: '{value}%', fontSize: root * 1.125 },
             data: one,
           },
@@ -336,7 +343,7 @@ export function extendedOption(
           min: low,
           max: high === low ? low + 1 : high,
           dimension: 2,
-          inRange: { color: ['#dbeafe', '#2563eb'] },
+          inRange: { color: [endColor || pale(88), primary] },
         },
         series: [{ type: 'heatmap', data: cells }],
       };
@@ -377,7 +384,9 @@ export function extendedOption(
                   width,
                   height: Math.max(1, Math.abs(b[1]! - a[1]!)),
                 },
-                style: { fill: end >= start ? '#16a085' : '#e05c66' },
+                style: {
+                  fill: end >= start ? primary : endColor || palette[4]!.color,
+                },
               };
             },
           },

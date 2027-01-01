@@ -31,6 +31,8 @@ const GripIcon = createIconifyIcon('lucide:grip-vertical');
 // 参数与返回值保持纯配置，业务页面负责保存及单色/渐变的互斥关系。
 const props = withDefaults(
   defineProps<{
+    /** 允许只保留一个颜色节点；默认仍要求至少两色。 */
+    allowSingle?: boolean;
     modelValue?: GradientPreset;
     previewValue?: GradientPreset;
     previewImage?: string;
@@ -49,7 +51,7 @@ const emit = defineEmits<{
 }>();
 const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 const create = (): GradientPreset => ({
-  name: '新渐变',
+  name: props.allowSingle ? '新配色' : '新渐变',
   colors: [
     { color: '#dbeafe', weight: 1 },
     { color: '#ddd6fe', weight: 1 },
@@ -59,6 +61,14 @@ const create = (): GradientPreset => ({
   transparency: 0,
 });
 // 未选中的入口也可以显示主题或上次配置的预览，不自动登记到列表。
+// 单色仅在绘制预览时复制端点，输出始终保留一项。
+function paint(value: GradientPreset) {
+  if (props.allowSingle && value.colors?.length === 1) {
+    const only = value.colors[0]!;
+    return colorGradientImage({ ...value, angle: 0, colors: [only, only] });
+  }
+  return colorGradientImage(value);
+}
 const previewImage = computed(() => {
   const value = props.modelValue ?? props.previewValue;
   const checker = 'repeating-conic-gradient(#e5e7eb 0% 25%, white 0% 50%)';
@@ -70,7 +80,7 @@ const previewImage = computed(() => {
     const base = parsed.isValid ? parsed.toRgbString() : '#ffffff';
     return `${material}, linear-gradient(${base}, ${base})`;
   }
-  const image = value ? colorGradientImage(value) : '';
+  const image = value ? paint(value) : '';
   return value ? (image ? `${image}, ${checker}` : checker) : undefined;
 });
 const previewBackgroundSize = computed(() =>
@@ -83,11 +93,15 @@ const drafts = ref<GradientPreset[]>([]);
 const selected = ref(0);
 const dragged = ref<number>();
 const current = computed(() => drafts.value[selected.value]);
+const solid = computed(
+  () => props.allowSingle && current.value?.colors.length === 1,
+);
 const valid = computed(
   () =>
     !!current.value &&
-    normalizedGradientColors(current.value.colors).length > 0 &&
-    !!colorGradientImage(current.value),
+    (solid.value ||
+      normalizedGradientColors(current.value.colors).length > 0) &&
+    !!paint(current.value),
 );
 const columns = [
   { title: '颜色', key: 'color' },
@@ -220,7 +234,7 @@ defineExpose({ open });
     <div class="gradient-picker">
       <!-- 左侧卡片是唯一实时预览，绿色圆形勾选与垃圾桶明确区分操作。 -->
       <aside class="gradient-list">
-        <h3>已有渐变</h3>
+        <h3>{{ allowSingle ? '已有配色' : '已有渐变' }}</h3>
         <div
           v-for="(item, index) in drafts"
           :key="index"
@@ -232,7 +246,7 @@ defineExpose({ open });
             :aria-pressed="selected === index"
             :aria-label="`选择${item.name}`"
             class="gradient-card-select"
-            :style="{ backgroundImage: colorGradientImage(item) }"
+            :style="{ backgroundImage: paint(item) }"
             @click="selected = index"
           >
             <span class="gradient-card-alpha">{{
@@ -255,9 +269,9 @@ defineExpose({ open });
               ><TrashIcon /></Button
           ></Tooltip>
         </div>
-        <Button class="add-gradient" block @click="addPreset"
-          >＋ 添加渐变</Button
-        >
+        <Button class="add-gradient" block @click="addPreset">{{
+          allowSingle ? '＋ 添加配色' : '＋ 添加渐变'
+        }}</Button>
       </aside>
       <section v-if="current" class="gradient-editor">
         <!-- 右侧仅保留紧凑编辑控件，不重复占用预览空间。 -->
@@ -272,6 +286,7 @@ defineExpose({ open });
         <div class="editor-heading">
           <h3>颜色设置</h3>
           <Button
+            v-if="!solid"
             type="link"
             size="small"
             @click="current.colors.forEach((item) => (item.weight = 1))"
@@ -284,7 +299,11 @@ defineExpose({ open });
           bordered
           table-layout="fixed"
           :pagination="false"
-          :columns="columns"
+          :columns="
+            solid
+              ? columns.filter((column) => column.key !== 'weight')
+              : columns
+          "
           :data-source="current.colors"
           :row-key="rowKey"
           :custom-row="colorRowProps"
@@ -323,7 +342,7 @@ defineExpose({ open });
                 ><Button
                   type="text"
                   size="small"
-                  :disabled="current.colors.length <= 2"
+                  :disabled="current.colors.length <= (allowSingle ? 1 : 2)"
                   :aria-label="`删除第${index + 1}个颜色`"
                   @click="current.colors.splice(index, 1)"
                   ><TrashIcon /></Button
@@ -339,9 +358,11 @@ defineExpose({ open });
             >＋ 添加颜色</Button
           >
         </div>
-        <p class="weight-hint">占比数值相加后自动分配，默认全部为 1。</p>
+        <p v-if="!solid" class="weight-hint">
+          占比数值相加后自动分配，默认全部为 1。
+        </p>
         <!-- 角度与透明度统一使用 AntD Slider，数值只读。 -->
-        <label class="slider-row"
+        <label v-if="!solid" class="slider-row"
           ><span>角度</span
           ><Slider
             v-model:value="current.angle"

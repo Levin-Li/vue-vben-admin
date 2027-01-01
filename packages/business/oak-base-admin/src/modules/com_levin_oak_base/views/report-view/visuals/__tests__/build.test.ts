@@ -5,6 +5,7 @@ import { SVGRenderer } from 'echarts/renderers';
 import { expect, it } from 'vitest';
 
 import { visualOption } from '../build';
+import { chartPalette } from '../theme';
 
 use([SVGRenderer]);
 const cases: [VisualKind, unknown[][]][] = [
@@ -193,6 +194,140 @@ it('排名显式限榜，刷新时分类稳定且负值正确显示', () => {
     );
     expect(chart.renderToSVGString()).toContain('>乙<');
     expect(chart.renderToSVGString()).toContain('>-2<');
+  } finally {
+    chart.dispose();
+  }
+});
+
+it('报表主题用于分类和渐变，单图主色优先并派生渐变', () => {
+  const themeColor = '#a13267';
+  const palette = chartPalette(themeColor);
+  const first = palette[0]!;
+  const rows = [
+    ['东', 8],
+    ['南', 5],
+    ['西', 2],
+  ];
+  const option = visualOption({ kind: 'ROSE', themeColor }, rows);
+  expect(option.color).toEqual(palette.map(({ color }) => color));
+  expect(visualOption({ kind: 'ROSE' }, rows).color).toEqual(
+    chartPalette().map(({ color }) => color),
+  );
+  expect(
+    visualOption(
+      { kind: 'RANK', gradient: true, themeColor, color: '#045578' },
+      rows,
+    ),
+  ).toMatchObject({
+    series: [
+      {
+        itemStyle: {
+          color: {
+            colorStops: [
+              { color: '#045578' },
+              { color: chartPalette('#045578')[0]!.endColor },
+            ],
+          },
+        },
+      },
+    ],
+  });
+  expect(
+    visualOption({ kind: 'MATRIX', themeColor, endColor: '#f4adc3' }, [
+      ['东', '甲', 5],
+    ]),
+  ).toMatchObject({
+    visualMap: { inRange: { color: ['#f4adc3', first.color] } },
+  });
+  expect(
+    visualOption({ kind: 'NETWORK', themeColor }, [['东', '甲', 5]]),
+  ).toMatchObject({
+    series: [
+      {
+        data: [
+          { itemStyle: { color: first.color } },
+          { itemStyle: { color: palette[1]!.color } },
+        ],
+      },
+    ],
+  });
+});
+
+it('地图底图、热力、飞线和涟漪尊重主辅色，打印保留配色', () => {
+  const rows = [
+    ['上海', 4],
+    ['广东', 8],
+  ];
+  const themeColor = '#047158';
+  const { color, endColor } = chartPalette(themeColor)[0]!;
+  const china = visualOption({ kind: 'CHINA', themeColor }, rows);
+  const printed = visualOption({ kind: 'CHINA', themeColor }, rows, true);
+  expect(printed.visualMap).toEqual(china.visualMap);
+  expect(china.visualMap).toMatchObject({
+    inRange: { color: [expect.any(String), endColor, color] },
+  });
+  const other = visualOption({ kind: 'CHINA', themeColor: '#7439bc' }, rows);
+  expect(china.geo).not.toEqual(other.geo);
+  expect(visualOption({ kind: 'GEO_HEAT', themeColor }, rows)).toMatchObject({
+    visualMap: { inRange: { color: [endColor, color] } },
+  });
+  const override = { themeColor, color: '#2d4f7b', endColor: '#b24a3d' };
+  const { series: flight } = visualOption(
+    { kind: 'FLIGHT', ...override },
+    rows,
+  );
+  expect(flight).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        type: 'lines',
+        lineStyle: expect.objectContaining({ color: override.color }),
+        effect: expect.objectContaining({ color: override.endColor }),
+      }),
+    ]),
+  );
+  expect(visualOption({ kind: 'RIPPLE', ...override }, rows)).toMatchObject({
+    series: [
+      {
+        itemStyle: { color: override.color },
+        rippleEffect: { color: override.endColor },
+      },
+    ],
+  });
+  const chart = init(null, undefined, {
+    renderer: 'svg',
+    ssr: true,
+    width: 520,
+    height: 320,
+  });
+  try {
+    for (const kind of ['STEP', 'RIPPLE'] as const) {
+      chart.setOption(visualOption({ kind, themeColor }, rows, true), true);
+      expect(chart.renderToSVGString().toLowerCase(), kind).toContain(
+        themeColor,
+      );
+    }
+    for (const kind of [
+      'ROSE',
+      'RANK',
+      'GEO_HEAT',
+      'FLIGHT',
+      'RIPPLE',
+    ] as const) {
+      chart.setOption(
+        visualOption(
+          { kind, ...override },
+          [
+            ['上海', 8],
+            ['广东', 4],
+          ],
+          true,
+        ),
+        true,
+      );
+      const svg = chart.renderToSVGString();
+      expect(svg.toLowerCase(), kind).toContain(override.color);
+      expect(svg, kind).not.toMatch(/NaN|Infinity|@keyframes/);
+    }
   } finally {
     chart.dispose();
   }

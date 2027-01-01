@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ReportChart from '../report-chart.vue';
 import { chartOption } from '../report-chart-option';
+import { chartPalette } from '../visuals/theme';
 import { provideChartSwitch } from '../visuals/motion';
 
 const chart = vi.hoisted(() => ({
@@ -141,7 +142,9 @@ describe('报表动画', () => {
     const on = vi.fn();
     const zoomWindow = { start: 25, end: 75 };
     chart.renderEcharts.mockResolvedValueOnce({ on, off: vi.fn() });
-    chart.getChartInstance.mockReturnValueOnce({ getOption: () => ({ dataZoom: [zoomWindow] }) });
+    chart.getChartInstance.mockReturnValueOnce({
+      getOption: () => ({ dataZoom: [zoomWindow] }),
+    });
     const wrapper = mount(ReportChart, { props });
     await flushPromises();
     expect(latest()[0].animation).toBe(true);
@@ -175,15 +178,22 @@ describe('报表动画', () => {
       300,
       16,
     );
+    const first = chartPalette('#123456')[0]!;
+    const second = chartPalette()[1]!;
+    expect(first.color).not.toBe(second.color);
     expect(option.series).toMatchObject([
       {
         itemStyle: {
-          color: { colorStops: [{ color: '#123456' }, { color: '#21bca6' }] },
+          color: {
+            colorStops: [{ color: '#123456' }, { color: first.endColor }],
+          },
         },
       },
       {
         itemStyle: {
-          color: { colorStops: [{ color: '#ec5c9b' }, { color: '#21bca6' }] },
+          color: {
+            colorStops: [{ color: second.color }, { color: second.endColor }],
+          },
         },
       },
     ]);

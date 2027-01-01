@@ -1,5 +1,22 @@
+import { chartPalette } from './theme';
+import type { ReportNumberFormat } from '../report-number-format';
+
 /** 只持久化声明式图表样式，不携带查询语句、脚本、URL 或业务数据。 */
+export const singleDisplays = {
+  CARD: '指标卡',
+  NUMBER: '数字',
+  FLIP: '数字翻牌器',
+  DIAL: '指针仪表盘',
+  GAUGE: '百分比仪表盘',
+  RING: '进度环',
+  PROGRESS: '进度条',
+  LIQUID: '水球图',
+  HIDDEN: '隐藏',
+} as const;
+export type SingleDisplay = keyof typeof singleDisplays;
+
 export type VisualKind =
+  | 'SINGLE'
   | 'CARD'
   | 'FLIP'
   | 'DIAL'
@@ -20,7 +37,12 @@ export type VisualKind =
   | 'STEP'
   | 'BOX';
 export interface VisualStyle {
+  /** 渲染时解析的报表主题，不存入组件定义。 */
+  themeColor?: string;
   kind?: VisualKind;
+  displays?: SingleDisplay[];
+  itemStyles?: SingleItemStyle[];
+  byRow?: boolean;
   enabled?: boolean;
   duration?: number;
   delay?: number;
@@ -55,6 +77,28 @@ export interface VisualStyle {
   limit?: number;
   year?: number;
 }
+export type SingleItemStyle = Pick<
+  VisualStyle,
+  | 'color'
+  | 'endColor'
+  | 'min'
+  | 'max'
+  | 'digits'
+  | 'flipDirection'
+  | 'icon'
+  | 'unit'
+  | 'prefix'
+  | 'suffix'
+  | 'enabled'
+  | 'duration'
+  | 'delay'
+  | 'easing'
+  | 'effect'
+  | 'loop'
+  | 'onRefresh'
+  | 'onSwitch'
+>;
+
 export function defaultDuration(kind: string) {
   if (kind === 'FLIGHT') return 3000;
   if (kind === 'RANK') return 1000;
@@ -68,6 +112,7 @@ export function defaultDuration(kind: string) {
   return 1500;
 }
 export const kinds: Record<VisualKind, [string, string, string[]]> = {
+  SINGLE: ['单值组合图', '指标', []],
   CARD: ['指标卡', '指标', ['主指标']],
   FLIP: ['数字翻牌器', '指标', ['主指标']],
   DIAL: ['指针仪表盘', '指标', ['主指标']],
@@ -94,6 +139,8 @@ export const kinds: Record<VisualKind, [string, string, string[]]> = {
 };
 export function roles(v: VisualStyle) {
   if (!v.kind) return [];
+  if (v.kind === 'SINGLE')
+    return (v.displays ?? []).map((_, i) => '第' + (i + 1) + '项');
   const result = [...kinds[v.kind][2]];
   if (kinds[v.kind][1] === '指标') {
     if (v.yoy) result.push('同比值');
@@ -131,4 +178,86 @@ export function chartFont(rem: number) {
             .fontSize ?? '',
         );
   return (size || 16) * rem;
+}
+
+// 色板按原始位置循环，隐藏某一项不会改变相邻项目的颜色。
+const palette = [
+  ['#3659D9', '#659DFF'],
+  ['#087F79', '#2CC8A1'],
+  ['#7650C9', '#B084EE'],
+  ['#C45B1A', '#F5A441'],
+  ['#147DAF', '#50BDD4'],
+  ['#68713B', '#ADC358'],
+] as const;
+
+export function singlePalette(index: number) {
+  const [color, endColor] = palette[index % palette.length]!;
+  return { color, endColor };
+}
+
+export function singleStyle(visual: VisualStyle, index: number): VisualStyle {
+  const display = visual.displays?.[index] ?? 'CARD';
+  const { displays, itemStyles, ...style } = visual;
+  const result: VisualStyle = {
+    ...(visual.themeColor
+      ? chartPalette(visual.themeColor)[index % 6]
+      : singlePalette(index)),
+    ...style,
+    ...itemStyles?.[index],
+    kind:
+      display === 'GAUGE'
+        ? 'DIAL'
+        : display === 'HIDDEN' || display === 'NUMBER'
+          ? undefined
+          : display,
+  };
+  if (display === 'GAUGE')
+    Object.assign(result, { min: 0, max: 100, unit: '%' });
+  if (display === 'NUMBER') delete result.icon;
+  return result;
+}
+
+// 只改变显示方向，不对结果做二次统计或排序。序号在隐藏前确定。
+export function singleItems(
+  visual: VisualStyle,
+  columns: string[],
+  rows: unknown[][],
+  formats?: ReportNumberFormat[],
+) {
+  const byRow = !!visual.byRow;
+  if (
+    !columns.length ||
+    (byRow &&
+      (columns.length !== 2 ||
+        rows.some((row) => !String(row[0] ?? '').trim()))) ||
+    rows.some((row) => row.length !== columns.length)
+  )
+    return [];
+  const total = byRow ? rows.length : columns.length;
+  return Array.from({ length: total }, (_, index) => index).flatMap((index) => {
+    const display = visual.displays?.[index] ?? 'CARD';
+    if (display === 'HIDDEN') return [];
+    const col = byRow ? columns.length - 1 : index;
+    const row = rows[index];
+    const label = byRow ? row?.[0] : columns[col];
+    const title = String(label ?? '').trim() || '第 ' + (index + 1) + ' 项';
+    const format = formats?.[col];
+    const style = singleStyle(visual, index);
+    if (
+      format &&
+      format.kind !== 'PLAIN' &&
+      (format.unit || format.kind === 'MONEY')
+    )
+      delete style.unit;
+    if (byRow) delete style.trend;
+    return [
+      {
+        index,
+        title,
+        visual: style,
+        rows: byRow ? [[row?.[col]]] : rows.map((values) => [values[col]]),
+        formats: format ? [format] : [],
+      },
+    ];
+  });
 }

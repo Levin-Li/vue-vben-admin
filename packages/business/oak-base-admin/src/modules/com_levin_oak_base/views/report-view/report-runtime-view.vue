@@ -40,6 +40,7 @@ import type { Dynamic, Period } from './report-presets';
 import ReportPresets from './report-presets.vue';
 import type { Snapshot } from './report-presets';
 import { resolvePreset } from './report-presets';
+import { provideChartTheme, provideSurfaceDefaults } from './visuals/theme-context';
 import ReportRuntimeCard from './report-runtime-card.vue';
 import { provideChartSwitch } from './visuals/motion';
 import {displayDashboard, tabSurface} from './report-dashboard';
@@ -79,6 +80,8 @@ const props = defineProps<{
 }>();
 
 // 预览使用已加载版本绑定的目标租户，普通菜单仍由选择器获取当前主体授权树。
+provideChartTheme(() => props.page.styleDefaults?.chartColor);
+provideSurfaceDefaults(() => props.page.styleDefaults);
 const orgLoadApi = computed(() => props.targetTenantId
   ? getCrudOrgLoadApi({ key: 'orgId', label: '组织' }, props.targetTenantId) : undefined);
 const simulation=ref(false);

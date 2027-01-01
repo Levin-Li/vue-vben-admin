@@ -125,11 +125,21 @@ export function printableGraph(c: Component) {
 }
 
 export type VisualChart = {
+  gauge?: boolean;
   visual: import('../visuals/options').VisualStyle;
   rows: unknown[][];
   formats: DataFile['formats'];
 };
+export type SingleChart = {
+  indicators: (VisualChart & { title: string })[];
+};
+
+/** 分页和静态绘图共用列数，窄纸张优先换行。 */
+export function singleColumns(count: number, width: number) {
+  return Math.min(count, Math.max(1, Math.floor(width / 134)));
+}
 export type Chart =
+  | SingleChart
   | VisualChart
   | {
       props: import('../report-chart-option').ChartProps;
@@ -167,6 +177,7 @@ export type Draw = Box & {
 };
 export type Sheet = { color?: string; w: number; h: number; draw: Draw[] };
 export type Job = {
+  themeColor?: string;
   color?: string;
   parts: SourceData[];
   template: PrintTemplate;
@@ -180,7 +191,13 @@ export function column(id: string): Col {
 }
 export function optionsFor(component: Component): PrintOptions {
   const config = component.printOptions;
-  const ids = component.outputFieldIds ?? [];
+  const visual = component.visual;
+  const ids = (component.outputFieldIds ?? []).filter(
+    (_, i) =>
+      visual?.kind !== 'SINGLE' ||
+      visual.byRow ||
+      visual.displays?.[i] !== 'HIDDEN',
+  );
   const saved = config?.columns.filter((c) => ids.includes(c.id)) ?? [];
   return {
     mode: config?.mode ?? (component.showTable ? 'BOTH' : 'CHART'),

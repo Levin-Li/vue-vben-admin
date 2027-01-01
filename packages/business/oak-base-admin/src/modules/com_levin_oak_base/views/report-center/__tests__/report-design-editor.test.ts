@@ -2,12 +2,13 @@ import type { ReportSourceCatalog } from '../../../api/report-definition-managem
 
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { reactive } from 'vue';
+import { GradientPicker } from '@vben/common-ui/color-picker';
 import { message, Modal } from 'ant-design-vue';
 
 import { describe, expect, it, vi } from 'vitest';
 
 import { addComponent, addDataset, addParameter, newReportDesign, validateReportDesign } from '../report-design';
-import { visualProjection } from '../report-projection';
+import { projectionError, syncSingleProjection, visualProjection } from '../report-projection';
 import { bindDatasetParameter, datasetParameterChoices } from '../report-filter-bindings';
 import ReportExternalRelationEditor from '../report-external-relation-editor.vue';
 import ReportDesignEditor from '../report-design-editor.vue';
@@ -743,6 +744,157 @@ describe('报表可视化设计器', () => {
     } finally { wrapper.unmount(); }
   });
 
+  it('单值组合图按指标位置设置，重排保留样式，新增补卡片，删除按位置裁剪', async () => {
+    const design = reactive(newReportDesign('经营面板'));
+    const dataset = addDataset(design,'users');
+    dataset.fields.push(
+      {source:'users', name:'name', aggregation:'NONE', fieldId:'group'},
+      {source:'users', name:'name', aggregation:'COUNT', fieldId:'count', title:'人数'},
+      {source:'users', name:'name', aggregation:'UNIQUE', fieldId:'unique', title:'独立人数'},
+    );
+    const chart = addComponent(design,dataset.id);
+    const wrapper = mount(ReportDesignEditor,{props:{modelValue:design,catalog},global:{stubs}});
+    const editor = wrapper.vm as unknown as {
+      openChart:(id:string)=>void;closeChart:(save:boolean)=>void;
+      openDataset:(index:number)=>void;closeDataset:(save:boolean)=>void;
+    };
+    try {
+      editor.openChart(chart.id);
+      await flushPromises();
+      await wrapper.get('[data-visual-kind="SINGLE"]').trigger('click');
+      expect(chart.selectedFields).toEqual(['count','unique']);
+      expect(wrapper.get('.single-slots').text()).toContain('独立人数');
+      expect(wrapper.find('[aria-label="主指标"]').exists()).toBe(false);
+      await wrapper.get('[aria-label="第1项展示方式"]').setValue('FLIP');
+      await wrapper.get('[aria-label="第2项展示方式"]').setValue('HIDDEN');
+      expect(wrapper.get('[aria-label="第1项展示方式"] option[value="HIDDEN"]').attributes('disabled')).toBeDefined();
+      editor.closeChart(true);
+      expect(chart.visual?.displays).toEqual(['FLIP','HIDDEN']);
+      editor.openDataset(0);
+      dataset.fields.reverse();
+      dataset.fields.push({source:'users',name:'name',aggregation:'COUNT',fieldId:'new',title:'新增人数'});
+      editor.closeDataset(true);
+      expect(chart.selectedFields).toEqual(['unique','count','new']);
+      expect(chart.visual?.displays).toEqual(['FLIP','HIDDEN','CARD']);
+      editor.openDataset(0);
+      dataset.fields.splice(0,1);
+      editor.closeDataset(true);
+      expect(chart.selectedFields).toEqual(['count','new']);
+      expect(chart.visual?.displays).toEqual(['FLIP','HIDDEN']);
+      chart.visual!.displays = ['HIDDEN','HIDDEN'];
+      expect(projectionError(chart,dataset,catalog)).toContain('至少显示一个');
+    } finally { wrapper.unmount(); }
+  });
+
+  it('选择位置直接展开当前样式，颜色、量程和动画分开保存，切换类型仅清理失效参数', async () => {
+    const design = reactive(newReportDesign('经营指标'));
+    const dataset = addDataset(design,'users');
+    for (const id of ['a','b','c']) dataset.fields.push({
+      source:'users', name:'name', aggregation:'COUNT', fieldId:id, title:id,
+    });
+    const chart = addComponent(design,dataset.id);
+    const wrapper = mount(ReportDesignEditor,{props:{modelValue:design,catalog},global:{stubs}});
+    const editor = wrapper.vm as unknown as {openChart:(id:string)=>void;closeChart:(save:boolean)=>void};
+    try {
+      editor.openChart(chart.id);
+      await flushPromises();
+      await wrapper.get('[data-visual-kind="SINGLE"]').trigger('click');
+      await wrapper.get('[aria-label="第3项展示方式"]').setValue('DIAL');
+      expect(wrapper.findAll('.slot-appearance')).toHaveLength(1);
+      expect(wrapper.get('.slot-appearance').attributes('aria-label')).toBe('第3项样式');
+      expect(wrapper.find('.slot-appearance [aria-label="最少位数"]').exists()).toBe(false);
+      await wrapper.get('.slot-appearance [aria-label="最大值"]').setValue('200');
+      await wrapper.get('.slot-appearance [aria-label="图表主色"]').setValue('#123456');
+      await wrapper.get('.slot-appearance [aria-label="动画时长"]').setValue('2300');
+      expect(chart.visual?.itemStyles).toEqual([{}, {}, {max:200,color:'#123456',duration:2300}]);
+      await wrapper.get('[aria-label="第1项展示方式"]').setValue('FLIP');
+      expect(wrapper.find('.slot-appearance [aria-label="最大值"]').exists()).toBe(false);
+      await wrapper.get('.slot-appearance [aria-label="最少位数"]').setValue('5');
+      await wrapper.get('.slot-appearance [aria-label="开启动画"]').setValue(false);
+      expect(chart.visual?.itemStyles?.[0]).toEqual({digits:5,enabled:false});
+      expect(chart.visual?.enabled).toBeUndefined();
+      await wrapper.findAll('.single-slot')[2]!.trigger('click');
+      expect((wrapper.get('.slot-appearance [aria-label="最大值"]').element as HTMLInputElement).value).toBe('200');
+      await wrapper.get('[aria-label="第3项展示方式"]').setValue('NUMBER');
+      expect(chart.visual?.itemStyles?.[2]).toEqual({color:'#123456',duration:2300});
+      expect(chart.visual?.itemStyles?.[0]).toEqual({digits:5,enabled:false});
+      editor.closeChart(true);
+      dataset.fields.pop();
+      syncSingleProjection(chart,dataset,catalog);
+      expect(chart.visual?.itemStyles).toEqual([{digits:5,enabled:false},{}]);
+    } finally { wrapper.unmount(); }
+  });
+
+  it('按记录只允许标题和数值两列，切换和更新不以字段数量裁剪展示方式', async () => {
+    const design = reactive(newReportDesign('部门统计'));
+    const dataset = addDataset(design,'users');
+    dataset.fields.push(
+      {source:'users', name:'name', aggregation:'NONE', fieldId:'group'},
+      {source:'users', name:'name', aggregation:'COUNT', fieldId:'n'},
+    );
+    const chart = addComponent(design,dataset.id);
+    const wrapper = mount(ReportDesignEditor,{props:{modelValue:design,catalog},global:{stubs}});
+    const editor = wrapper.vm as unknown as {openChart:(id:string)=>void;closeChart:(save:boolean)=>void};
+    const click = (label:string) => wrapper.findAll('.single-settings button').find(b => b.text()===label)!.trigger('click');
+    try {
+      editor.openChart(chart.id);
+      await flushPromises();
+      await wrapper.get('[data-visual-kind="SINGLE"]').trigger('click');
+      expect(chart.selectedFields).toEqual(['n']);
+      await click('按记录');
+      expect(chart.selectedFields).toEqual(['group','n']);
+      expect(chart.visual?.displays).toHaveLength(3);
+      await click('增加一项');
+      await wrapper.get('[aria-label="第4项展示方式"]').setValue('RING');
+      await wrapper.get('.slot-appearance [aria-label="最大值"]').setValue('500');
+      await click('按字段');
+      expect(chart.visual?.displays).toHaveLength(1);
+      expect(chart.visual?.itemStyles).toBeUndefined();
+      await click('按记录');
+      expect(chart.visual?.displays).toEqual(['CARD','CARD','CARD','RING']);
+      expect(chart.visual?.itemStyles?.[3]).toEqual({max:500});
+      await click('减少一项');
+      expect(chart.visual?.itemStyles).toHaveLength(3);
+      await click('增加一项');
+      expect(chart.visual?.itemStyles?.[3]).toBeUndefined();
+      expect(projectionError(chart,dataset,catalog)).toBe('');
+      dataset.fields.shift();
+      syncSingleProjection(chart,dataset,catalog);
+      expect(chart.selectedFields).toEqual(['n']);
+      expect(chart.visual?.displays).toHaveLength(4);
+      expect(projectionError(chart,dataset,catalog)).toContain('恰好两个字段');
+      dataset.fields.push({source:'users',name:'name',aggregation:'NONE',fieldId:'text'});
+      syncSingleProjection(chart,dataset,catalog);
+      expect(projectionError(chart,dataset,catalog)).toContain('第二列数值');
+      dataset.fields.push({source:'users',name:'name',aggregation:'COUNT',fieldId:'more'});
+      syncSingleProjection(chart,dataset,catalog);
+      expect(projectionError(chart,dataset,catalog)).toContain('恰好两个字段');
+      editor.closeChart(false);
+      expect(design.components[0]?.visual).toBeUndefined();
+    } finally { wrapper.unmount(); }
+  });
+
+  it('重新关联多指标时按原样式组合并排除同比、环比辅助列', () => {
+    const design = reactive(newReportDesign('指标'));
+    const chart = addComponent(design,'');
+    chart.type = 'TABLE';
+    chart.visual = {kind:'FLIP'};
+    const dataset = addDataset(design,'users');
+    for (const id of ['one','two','YOY','PREVIOUS']) dataset.fields.push({
+      source:'users',name:'name',aggregation:'COUNT',fieldId:id,
+      ...((id==='YOY'||id==='PREVIOUS') ? {analysis:{kind:id,orderId:'time'}} : {}),
+    });
+    const wrapper = mount(ReportDesignEditor,{props:{modelValue:design,catalog},global:{stubs}});
+    try {
+      const editor = wrapper.vm as unknown as {setComponentDataset:(c:typeof chart,id:string)=>void};
+      editor.setComponentDataset(chart,dataset.id);
+      expect(chart.selectedFields).toEqual(['one','two']);
+      expect(chart.visual).toMatchObject({kind:'SINGLE',displays:['FLIP','FLIP']});
+      expect(projectionError(chart,dataset,catalog)).toBe('');
+      expect(projectionError(chart,dataset,{sources:[],relations:[]})).toContain('失效');
+    } finally { wrapper.unmount(); }
+  });
+
   it('数值分类按已选顺序保留，数值不足时给统计角色预留字段', () => {
     const numeric = ['id','price','amount'].map(id => ({id,label:id,dimension:true,numeric:true,metric:true}));
     expect(visualProjection({kind:'STEP'},numeric,['id','amount'])).toEqual(['id','amount']);
@@ -845,14 +997,38 @@ describe('报表可视化设计器', () => {
     expect(remaining.bindings.shared).toBe(shared.key);
     wrapper.unmount();
   });
-  it('页面背景可在渐变和图片模式间切换', async () => {
+  it('三层背景按顺序各提供一个公共选色入口，不显示图片填充或模式下拉', async () => {
     const design = reactive(newReportDesign('背景'));
+    expect(design.styleDefaults?.chartColor).toBe('#2563EB');
+    design.styleDefaults = { chartColor:'#112233', hideRestrictedCharts:true };
     const wrapper = mount(ReportDesignEditor, { props: { legacyDatasetEditor: true, modelValue: design, catalog }, global: { stubs } });
-    await wrapper.get('select[aria-label="页面背景模式"]').setValue('IMAGE');
-    expect(wrapper.find('input[type="file"]').exists()).toBe(true);
-    await wrapper.get('select[aria-label="页面背景模式"]').setValue('GRADIENT');
-    expect(wrapper.find('input[aria-label="页面渐变起始色"]').exists()).toBe(true);
-    wrapper.unmount();
+    try {
+      const rows = wrapper.findAll('.report-background-settings [role="group"]');
+      expect(rows.map(row=>row.attributes('aria-label'))).toEqual(['报表背景色模式','布局背景色模式','图表背景色模式']);
+      expect(wrapper.find('.report-background-settings select').exists()).toBe(false);
+      expect(wrapper.find('input[aria-label="背景图片"]').exists()).toBe(false);
+      expect(rows.map(row=>row.findAllComponents(GradientPicker).length)).toEqual([1,1,1]);
+      const solid = rows[1]!.getComponent(GradientPicker);
+      const gradient = rows[2]!.getComponent(GradientPicker);
+      expect(solid.props('allowSingle')).toBe(true);
+      expect(solid.props('modelValue')?.colors[0]?.transparency).toBe(100);
+      expect(gradient.props('modelValue')?.colors[0]?.transparency).toBe(100);
+      expect(wrapper.get('.report-background-settings').text()).toMatch(/报表背景色.*布局背景色.*图表背景色.*图表主题色/);
+      solid.vm.$emit('confirm',{value:{name:'单色',angle:0,transparency:50,colors:[{color:'#ff9900',weight:1,transparency:20}]},presets:[]});
+      gradient.vm.$emit('confirm',{value:{name:'三色',angle:123,transparency:15,colors:[
+        {color:'#111111',weight:1},{color:'#eeeeee',weight:3,transparency:50},{color:'#abcdef',weight:2},
+      ]},presets:[]});
+      await flushPromises();
+      expect(design.styleDefaults?.layoutBackground).toEqual({color:'#ff990066'});
+      expect(design.styleDefaults?.chartBackground?.gradient).toMatchObject({
+        angle:123,transparency:15,from:'#111111',to:'#abcdef',direction:'DIAGONAL',
+      });
+      expect(design.styleDefaults?.chartBackground?.gradient?.colors?.[1]).toEqual({color:'#eeeeee',weight:3,transparency:50});
+      expect(design.styleDefaults?.chartBackground?.gradient).not.toHaveProperty('name');
+      await rows[1]!.get('input[type="checkbox"]').setValue(false);
+      expect(design.styleDefaults?.layoutBackground).toBeUndefined();
+      expect(design.styleDefaults).toMatchObject({chartColor:'#112233',hideRestrictedCharts:true});
+    } finally { wrapper.unmount(); }
   });
   it('打开旧自由画布时按原位置展示图表且不改写设计', () => {
     const design = reactive(newReportDesign('旧画布'));
@@ -899,8 +1075,8 @@ describe('报表可视化设计器', () => {
     expect(design.background).toMatchObject({ color: '#ffffff', gradient: { direction: 'DIAGONAL' } });
     design.background = {};
     const wrapper = mount(ReportDesignEditor, { props: { legacyDatasetEditor: true, modelValue: design, catalog }, global: { stubs } });
-    expect((wrapper.get('input[aria-label="页面渐变起始色"]').element as HTMLInputElement).value).toBe('#ffffff');
-    expect((wrapper.get('input[aria-label="页面渐变结束色"]').element as HTMLInputElement).value).toBe('#ffffff');
+    expect(wrapper.get('[aria-label="报表背景色模式"]').getComponent(GradientPicker).props('modelValue')?.colors[0]?.color).toBe('#ffffff');
+    expect(wrapper.get('[aria-label="报表背景色模式"]').findAll('input[type="checkbox"]').every(input=>!(input.element as HTMLInputElement).checked)).toBe(true);
     expect(design.background).toEqual({});
     wrapper.unmount();
   });
@@ -1210,14 +1386,29 @@ describe('报表可视化设计器', () => {
       template: '<button @click="$emit(\'change\', !checked)"><slot /></button>' };
     const wrapper = mount(ReportDesignEditor, { props: { legacyDatasetEditor: true, modelValue: design, catalog },
       global: { stubs: { ...stubs, ASwitch: switchStub } } });
-    await wrapper.get('select[aria-label="页面背景模式"]').setValue('IMAGE');
-    await wrapper.get('select[aria-label="页面背景模式"]').setValue('GRADIENT');
-    await wrapper.get('[aria-label="图表背景模式"]').setValue('GRADIENT');
-    expect(design.background.gradient?.direction).toBe('DIAGONAL');
-    expect(design.components[0]?.background?.gradient?.direction).toBe('DIAGONAL');
-    expect(wrapper.get('[data-testid="report-grid-preview"]').attributes('style')).toContain('linear-gradient');
-    expect(wrapper.get(`[data-report-component="${component.id}"] .design-preview-card`).attributes('style')).toContain('linear-gradient');
-    wrapper.unmount();
+    (wrapper.vm as unknown as {openChart:(id:string)=>void}).openChart(component.id);
+    await flushPromises();
+    // happy-dom 会丢弃包含多个 rgb() 色标的合法 CSS，直接核对两个预览节点实际收到的样式。
+    const page = wrapper.get<HTMLElement>('[data-testid="report-grid-preview"]').element;
+    const card = wrapper.get<HTMLElement>(`[data-report-component="${component.id}"] .design-preview-card`).element;
+    const pageImage = vi.spyOn(page.style, 'backgroundImage', 'set');
+    const cardImage = vi.spyOn(card.style, 'backgroundImage', 'set');
+    try {
+      for (const [label, angle] of [['报表背景色模式',135],['图表背景模式',90]] as const) {
+        wrapper.get(`[aria-label="${label}"]`).getComponent(GradientPicker).vm.$emit('confirm',{
+          value:{name:'蓝紫',angle,transparency:0,colors:[{color:'#ebf3ff',weight:1},{color:'#f4edff',weight:1}]},presets:[],
+        });
+      }
+      await flushPromises();
+      expect(design.background.gradient?.direction).toBe('DIAGONAL');
+      expect(design.components[0]?.background?.gradient?.direction).toBe('HORIZONTAL');
+      expect(pageImage).toHaveBeenCalledWith(expect.stringContaining('linear-gradient(135deg'));
+      expect(cardImage).toHaveBeenCalledWith(expect.stringContaining('linear-gradient(90deg'));
+    } finally {
+      pageImage.mockRestore();
+      cardImage.mockRestore();
+      wrapper.unmount();
+    }
   });
   it('连续关联多表时显示连接字段、类型及示例列', () => {
     const sourceCatalog: ReportSourceCatalog = {
@@ -1814,59 +2005,30 @@ describe('报表可视化设计器', () => {
     await flushPromises();expect(wrapper.get('[aria-label="页面筛选条件预览"]').text()).toContain('姓名');wrapper.unmount();
   });
 
-  it('选择合规背景图片并可移除，处理期间通知父页面禁止保存', async () => {
-    class Reader {
-      onerror?: () => void;
-      onload?: () => void;
-      result = 'data:image/png;base64,YWJj';
-      readAsDataURL() {
-        queueMicrotask(() => this.onload?.());
-      }
-    }
-    class Picture {
-      naturalHeight = 800;
-      naturalWidth = 1200;
-      onerror?: () => void;
-      onload?: () => void;
-      get src() {
-        return this.source;
-      }
-      set src(value: string) {
-        this.source = value;
-        queueMicrotask(() => this.onload?.());
-      }
-      private source = '';
-    }
-    vi.stubGlobal('FileReader', Reader);
-    vi.stubGlobal('Image', Picture);
+  it('历史背景图片仍可预览，修改颜色保留旧图片及内边距，图表可单独透明或恢复默认', async () => {
+    const design = reactive(newReportDesign('旧背景'));
+    const image = 'data:image/png;base64,YWJj';
+    design.background = {mode:'IMAGE', image, imageFit:'COVER', padding:18};
+    const chart = addComponent(design,'');
+    chart.tone = 'LAVENDER';
+    const wrapper = mount(ReportDesignEditor,{props:{modelValue:design,catalog},global:{stubs}});
     try {
-      const design = reactive(newReportDesign('用户分析'));
-      design.background.mode = 'IMAGE';
-      const wrapper = mount(ReportDesignEditor, {
-        props: { legacyDatasetEditor: true, modelValue: design, catalog },
-        global: { stubs },
-      });
-      const input = wrapper.get('input[type="file"]');
-      Object.defineProperty(input.element, 'files', {
-        configurable: true,
-        value: [new File(['abc'], 'bg.png', { type: 'image/png' })],
-      });
-      await input.trigger('change');
+      expect(wrapper.get('.design-canvas').attributes('style')).toContain('data:image/png');
+      const report = wrapper.get('[aria-label="报表背景色模式"]');
+      report.getComponent(GradientPicker).vm.$emit('confirm',{value:{name:'单色',angle:0,transparency:0,colors:[{color:'#334455',weight:1}]},presets:[]});
       await flushPromises();
-      expect(design.background.image).toBe('data:image/png;base64,YWJj');
-      expect(wrapper.emitted('image-pending')).toEqual([
-        [false],
-        [true],
-        [false],
-      ]);
-      await wrapper
-        .findAll('button')
-        .find((item) => item.text() === '移除')
-        ?.trigger('click');
-      expect(design.background.image).toBeUndefined();
-      wrapper.unmount();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+      expect(design.background).toMatchObject({color:'#334455',mode:'GRADIENT',image,imageFit:'COVER',padding:18});
+      expect(wrapper.get('.design-canvas').attributes('style')).not.toContain('data:image/png');
+      (wrapper.vm as unknown as {openChart:(id:string)=>void}).openChart(chart.id);
+      await flushPromises();
+      const control = wrapper.get('[aria-label="图表背景模式"]');
+      control.getComponent(GradientPicker).vm.$emit('confirm',{value:{name:'透明',angle:0,transparency:100,colors:[{color:'#334455',weight:1}]},presets:[]});
+      await flushPromises();
+      expect(chart.background).toEqual({color:'#00000000'});
+      expect(chart.tone).toBeUndefined();
+      await control.get('input[type="checkbox"]').setValue(false);
+      expect(chart.background).toBeUndefined();
+      expect(chart.tone).toBe('INHERIT');
+    } finally { wrapper.unmount(); }
   });
 });

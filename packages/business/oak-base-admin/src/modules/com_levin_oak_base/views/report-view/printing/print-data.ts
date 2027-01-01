@@ -5,7 +5,7 @@ import {
   sheetGroups,
   sheetPaint,
 } from '../../report-center/report-sheet';
-import { roles } from '../visuals/options';
+import { roles, singleItems } from '../visuals/options';
 import { printableGraph } from './print-types';
 import type { Chart, Job, Part, SourceData, Cell } from './print-types';
 import type { ReportLayoutNode } from '../../../api/report-definition-management-service';
@@ -68,22 +68,46 @@ function positions(job: Job) {
     );
   };
 }
-function graph(item: SourceData, indices: number[], paints: Paint[][]): Chart {
+function graph(
+  item: SourceData,
+  indices: number[],
+  paints: Paint[][],
+  themeColor?: string,
+): Chart {
   const { component: c, file, selection } = item;
   if (file.rows.length > 2000)
     throw Error(c.title + ' 超过 2000 个绘图分组，请改用数据表或缩小筛选范围');
   if (item.current && item.total !== file.rows.length)
     throw Error(c.title + ' 需要完整分类，请选择全部结果或只打印数据');
-  if (c.visual?.kind) {
+  const visual = themeColor ? { ...c.visual, themeColor } : c.visual;
+  if (visual?.kind === 'SINGLE') {
+    // 按记录时，两列分别承载名称和数值，任一列被禁印都不应输出图形。
+    if (visual.byRow && file.columns.some((_, i) => !indices.includes(i)))
+      throw Error(c.title + ' 缺少图形必需的打印列，请选择只打印数据');
+    const indicators = singleItems(
+      visual,
+      file.columns,
+      file.rows,
+      file.formats,
+    )
+      .filter(({ index }) => visual.byRow || indices.includes(index))
+      .map((entry) => ({
+        ...entry,
+        gauge: visual.displays?.[entry.index] === 'GAUGE',
+      }));
+    if (!indicators.length) throw Error(c.title + ' 没有可打印的指标');
+    return { indicators };
+  }
+  if (visual?.kind) {
     // 打印列的拖动排序只影响数据表。图形始终按已授权查询的字段顺序绑定角色。
-    const fields = roles(c.visual);
+    const fields = roles(visual);
     if (
       fields.length !== file.columns.length ||
       fields.some((_, i) => !indices.includes(i))
     )
       throw Error(c.title + ' 缺少图形必需的打印列，请选择只打印数据');
     return {
-      visual: c.visual,
+      visual,
       rows: file.rows.map((row) => fields.map((_, i) => row[i])),
       formats: file.formats,
     };
@@ -135,7 +159,7 @@ function graph(item: SourceData, indices: number[], paints: Paint[][]): Chart {
   return {
     props: {
       type: kind,
-      visual: c.visual,
+      visual,
       columns: titles,
       formats: file.formats?.length
         ? chosen.map((i) => file.formats[i]!)
@@ -184,6 +208,30 @@ export function prepare(job: Job): Part[] {
     const blocked = new Set(
       c.printOptions?.columns.filter((col) => col.blocked).map((col) => col.id),
     );
+    if (c.visual?.kind === 'SINGLE') {
+      const { displays, byRow } = c.visual;
+      if (byRow && ids.length !== 2)
+        throw Error(
+          c.title + ' 按记录展示必须选择两列，第一列为标题，第二列为数值',
+        );
+      if (byRow && item.current && item.total !== file.rows.length)
+        throw Error(c.title + ' 按记录展示需要完整数据，请选择全部结果');
+      if (
+        c.outputRestricted ||
+        (!byRow && displays && displays.length !== ids.length) ||
+        file.columns.length !== ids.length ||
+        file.formats.length !== ids.length ||
+        file.rows.some((row) => row.length !== ids.length) ||
+        (file.outputFieldIds &&
+          file.outputFieldIds.some((id, i) => id !== ids[i])) ||
+        (file.outputFieldIds && file.outputFieldIds.length !== ids.length)
+      )
+        throw Error(c.title + ' 指标与授权字段不一致，请重新打开报表');
+      if (!byRow)
+        ids.forEach((id, i) => {
+          if (displays?.[i] === 'HIDDEN') blocked.add(id);
+        });
+    }
     const columns = options.columns.filter(
       (col) =>
         !col.hidden &&
@@ -297,11 +345,24 @@ export function prepare(job: Job): Part[] {
       continue;
     }
     const paints = file.rows.map((row) => evaluateFormats(rules, ids, row));
+    // 旧版单指标以文字排版，保留数据条件命中的颜色，其余使用手选色或主题色。
+    if (c.type === 'METRIC' && paints[0]) {
+      const first = indices[0]!;
+      const paint = paints[0][first];
+      paints[0][first] = {
+        ...paint,
+        color: paint?.color || c.visual?.color || job.themeColor,
+      };
+    }
     const chart =
       printableGraph(c) && options.mode !== 'DATA' && file.rows.length
-        ? graph(item, indices, paints)
+        ? graph(item, indices, paints, job.themeColor)
         : undefined;
     const table = !chart || options.mode !== 'CHART';
+    const hiddenRows =
+      c.visual?.kind === 'SINGLE' && c.visual.byRow
+        ? c.visual.displays
+        : undefined;
     const rows = table
       ? file.rows.map((row, r) =>
           indices.map((i) => ({
@@ -314,7 +375,9 @@ export function prepare(job: Job): Part[] {
       ...base,
       columns: table ? columns : [],
       headers: table ? [indices.map((i) => ({ text: file.columns[i]! }))] : [],
-      rows,
+      rows: hiddenRows
+        ? rows.filter((_, i) => hiddenRows[i] !== 'HIDDEN')
+        : rows,
       chart,
       metric: c.type === 'METRIC',
     });

@@ -1,4 +1,4 @@
-import { kinds, roles, type VisualStyle } from '../report-view/visuals/options';
+import { kinds, roles, singleDisplays, singleStyle, type SingleDisplay, type VisualStyle } from '../report-view/visuals/options';
 import { reducedLabel } from './report-join-rules';
 import type { ReportComponent, ReportDataset, ReportDatasetField, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import { analysisTitle } from './report-analysis';
@@ -22,9 +22,44 @@ export function projectionOptions(dataset: ReportDataset, catalog: ReportSourceC
     const statistic = field.analysis ? analysisTitle(field.analysis) : field.reduce ? reducedLabel(field) : statistics[field.aggregation];
     const title = field.title || `${source.title} / ${meta.title}`;
     return [{ id: field.fieldId, label: statistic ? `${title}（${statistic}）` : title,
+      ...(['YOY','PREVIOUS'].includes(field.analysis?.kind ?? '') ? { comparison: true } : {}),
       dimension: field.aggregation === 'NONE', numeric,
       metric: numeric && (!aggregated || field.aggregation !== 'NONE') }];
   });
+}
+
+// 指标顺序只取自数据集，分组字段和同比、环比分析列不作为独立指标。
+export function singleMetricIds(fields: ReturnType<typeof projectionOptions>) {
+  return fields.filter(field => field.metric && !field.comparison).map(field => field.id);
+}
+
+// 按记录时保留原始列序，不对记录重排或推算记录数。
+export function rowShapeError(fields: ReturnType<typeof projectionOptions>) {
+  if (fields.length !== 2 || !fields[1]?.numeric)
+    return '按记录必须恰好两个字段，请将数据集调整为第一列标题、第二列数值';
+  return '';
+}
+
+// 展示方式与位置绑定。仅在完成字段编辑后裁剪，避免拖动排序的中间状态丢失样式。
+export function syncSingleProjection(
+  chart: ReportComponent, dataset: ReportDataset, catalog: ReportSourceCatalog,
+  initial: SingleDisplay = 'CARD', auxiliary: readonly string[] = [],
+) {
+  const style = chart.visual;
+  if (style?.kind !== 'SINGLE') return;
+  const fields = projectionOptions(dataset, catalog);
+  // 目录尚未加载或存在无权字段时拒绝重排，避免用下一列补位。
+  if (fields.length !== dataset.fields.length) return;
+  if (style.byRow) {
+    chart.selectedFields = fields.map(field => field.id);
+    if (!style.displays?.length) style.displays = ['CARD','CARD','CARD'];
+    return;
+  }
+  const ids = singleMetricIds(fields);
+  const previous = style.displays ?? [];
+  chart.selectedFields = ids;
+  style.displays = ids.map((id, index) => auxiliary.includes(id) ? 'HIDDEN' : previous[index] ?? initial);
+  if (style.itemStyles) style.itemStyles = style.itemStyles.slice(0, ids.length);
 }
 
 // 箱线图的五个统计量均由数据集提供，前端不做分位数计算。
@@ -35,6 +70,7 @@ export function visualValueStart(style: VisualStyle) {
 
 // 数值角色优先沿用已选指标，维度按原顺序分配，避免数值型维度占用唯一指标。
 export function visualProjection(style: VisualStyle, fields: ReturnType<typeof projectionOptions>, selected: string[] = []) {
+  if (style.kind === 'SINGLE') return style.byRow ? fields.map(field => field.id) : singleMetricIds(fields);
   const names = roles(style);
   const firstValue = visualValueStart(style);
   const byId = new Map(fields.map(field => [field.id, field]));
@@ -82,6 +118,31 @@ export function projectionError(component: ReportComponent, dataset: ReportDatas
   const numeric = (id: string) => fields.some((field) => field.id === id && field.numeric);
   const duplicate = (ids: string[]) => new Set(ids).size !== ids.length;
   if (selected.some((id) => id && !fields.some((field) => field.id === id))) return '字段已失效，请清空后重新选择';
+  // 仅允许按原顺序展示完整的指标集合。隐藏项仍保留位置，避免后续样式错位。
+  if (component.visual?.kind === 'SINGLE') {
+    if (component.type !== 'TABLE' || component.pivot || component.sheet || component.treeFields || config)
+      return '单值组合图不能使用表格或交互选列配置';
+    if (fields.length !== dataset.fields.length) return '数据集字段不可用，请检查来源和查看权限';
+    const { byRow, displays } = component.visual;
+    if (byRow && rowShapeError(fields)) return rowShapeError(fields);
+    const ids = visualProjection(component.visual, fields);
+    if (!ids.length) return '请在数据集中添加数值指标';
+    if (!component.selectedFields || selected.length !== ids.length || duplicate(selected) || ids.some((id,i) => selected[i] !== id))
+      return '单值组合图指标已变化，请重新打开图表样式确认顺序';
+    if (!Array.isArray(displays) || (byRow ? displays.length < 1 || displays.length > 100 : displays.length !== ids.length) ||
+        [...displays].some(display => typeof display !== 'string' || !Object.hasOwn(singleDisplays, display)))
+      return '请逐项设置单值组合图展示方式';
+    // 位置参数可留空，区间校验使用合并后的有效值。
+    const overrides = component.visual.itemStyles;
+    if (overrides && (!Array.isArray(overrides) || overrides.length > displays.length))
+      return '单值组合图样式位置超出展示项数量';
+    for (const [i, display] of displays.entries()) {
+      if (!['DIAL','RING','PROGRESS','LIQUID'].includes(display)) continue;
+      const effective = singleStyle(component.visual, i);
+      if ((effective.min ?? 0) >= (effective.max ?? 100)) return `第${i + 1}项最小值必须小于最大值`;
+    }
+    return displays.every(value => value === 'HIDDEN') ? '单值组合图至少显示一个指标' : '';
+  }
   // 专属图表使用有序角色，禁止沿用普通表格的可选列与透视设置。
   if (component.visual?.kind) {
     const names = roles(component.visual);

@@ -259,7 +259,7 @@ export interface ReportComponent extends ReportHeight {
   id: string;
   position: { height: number; width: number; x: number; y: number };
   title: string;
-  tone?: 'AMBER' | 'LAVENDER' | 'NEUTRAL' | 'ROSE';
+  tone?: 'INHERIT' | 'AMBER' | 'LAVENDER' | 'NEUTRAL' | 'ROSE';
   titleFontScale?: number;
   aspectRatio?: number;
   treeFields?:string[];
@@ -293,7 +293,7 @@ export interface ReportPageDesign {
   components: ReportComponent[];
   datasets: ReportDataset[];
   filterLayout?: { cascades?:import('../views/report-center/report-cascade').ReportCascade[]; label: 'TITLE' | 'PLACEHOLDER'; direction: 'VERTICAL' | 'HORIZONTAL'; flow?: 'WRAP' | 'SCROLL'; queryMode?: 'AUTO' | 'MANUAL' };
-  styleDefaults?: { layout?: ReportSpacing; chart?: ReportSpacing; hideRestrictedCharts?: boolean };
+  styleDefaults?: { chartColor?: string; layoutBackground?: ReportComponent['background']; chartBackground?: ReportComponent['background']; layout?: ReportSpacing; chart?: ReportSpacing; hideRestrictedCharts?: boolean };
   layout: 'CANVAS' | 'GRID';
   layoutRows?: ReportLayoutNode[];
   parameters: ReportParameter[];
@@ -302,6 +302,9 @@ export interface ReportPageDesign {
 }
 
 export interface ReportGradient {
+  colors?: Array<{ color: string; weight: number; transparency?: number }>;
+  angle?: number;
+  transparency?: number;
   direction: 'DIAGONAL' | 'HORIZONTAL' | 'VERTICAL';
   from: string;
   to: string;
