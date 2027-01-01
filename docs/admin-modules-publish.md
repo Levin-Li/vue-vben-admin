@@ -1,5 +1,7 @@
 # 后台前端模块发布说明
 
+[2027-01-02 报表图表主题与设置发布](releases/20270102-report-themes.md)
+
 [2027-01-01 报表、动态模型与公共界面发布](releases/20270101-report-center.md)
 [2026-12-30 AI 助手 6.1.36 发布](releases/20261230-assistant-choice.md)
 [2026-12-30 AI 助手与菜单展示设置发布](releases/20261230-assistant-runtime.md) · [变更清单](releases/20261230-assistant-runtime-files.json)
