@@ -215,3 +215,18 @@ it('固定投影只接受与显示列顺序一致的位置键', async () => {
     wrapper.unmount();
   }
 });
+
+it('设计器不渲染快捷工具，助手仍可检索、配置和追加图表', async () => {
+  const { wrapper } = setup();
+  try {
+    expect(wrapper.find('button, input, textarea, .quick-charts').exists()).toBe(false);
+    await action('catalog')!.run('samples');
+    expect(surface()?.feedback).toContain('分区');
+    await action('spec')!.run(JSON.stringify({ ...input[0], title: '新图' }));
+    await action('append')!.run();
+    expect(wrapper.emitted('replace')).toHaveLength(1);
+    expect(wrapper.text()).toBe('');
+  } finally {
+    wrapper.unmount();
+  }
+});

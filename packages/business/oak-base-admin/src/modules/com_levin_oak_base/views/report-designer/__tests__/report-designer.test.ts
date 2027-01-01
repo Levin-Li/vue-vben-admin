@@ -46,13 +46,15 @@ import Designer from '../index.vue';
 import { resetReportTenantView, setReportTenantView } from '../../../api/report-request-service';
 
 const stubs = {
+  APopover: { template: '<div><slot/><slot name="content"/></div>' },
+  ATooltip: { template: '<span><slot/></span>' },
   Page: { template: '<div><slot /></div>' },
   AButton: { props: ['disabled'], emits: ['click'], template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>' },
   AAlert: { props: ['message'], template: '<div>{{ message }}</div>' },
   ASpin: { props: ['spinning'], template: '<div><slot /></div>' },
   AModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
-  ReportDesignEditor: { props: ['modelValue', 'disabled', 'allowSharedDatasets', 'allowShareDataset', 'allowSavedDataPreview', 'allowExternalDataSources', 'externalSourceProvider'], emits: ['external-loading', 'update:modelValue', 'preview-saved-dataset', 'share-dataset', 'copy-shared-dataset'],
-    template: '<button data-editor :disabled="disabled" @click="$emit(\'update:modelValue\', { title: \'修改\', components: [] })">设计</button>' },
+  ReportDesignEditor: { props: ['modelValue', 'disabled', 'allowSharedDatasets', 'allowShareDataset', 'allowSavedDataPreview', 'allowExternalDataSources', 'externalSourceProvider'], emits: ['external-loading', 'update:modelValue', 'preview-saved-dataset', 'share-dataset', 'copy-shared-dataset', 'close-shared-dataset'],
+    template: '<div><button data-editor :disabled="disabled" @click="$emit(\'update:modelValue\', { title: \'修改\', components: [] })">设计</button><slot name="shared-datasets" :finish="() => {}"/></div>' },
   ReportRuntimeView: { props: ['page', 'query', 'targetTenantId'], template: '<div data-preview>{{ page.title }}</div>' },
 };
 const initial = { reportId: 'report-1', name: '测试报表', orgId: 'org', optimisticLock: 1,
@@ -97,6 +99,40 @@ describe('独立报表设计页面', () => {
     }finally{wrapper.unmount()}
     expect(leave()).toBe(true);
   });
+  it('无草稿、保存中和回读失败均不能打开预览或模拟', async () => {
+    state.getDraft.mockResolvedValueOnce({ ...initial, draft: null });
+    state.capabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true });
+    const wrapper = mount(Designer, { global: { stubs } });
+    try {
+      await flushPromises();
+      const disabled = () => expect(wrapper.get('[aria-label="预览"]').attributes('disabled')).toBeDefined();
+      disabled();
+      await wrapper.get('[data-editor]').trigger('click');
+      let reject!: (cause: Error) => void;
+      state.getDraft.mockReturnValueOnce(new Promise((_, fail) => { reject = fail; }));
+      await wrapper.findAll('button').find(b => b.text() === '保存设计')!.trigger('click');
+      await flushPromises();
+      disabled();
+      reject(new Error('回读失败'));
+      await flushPromises();
+      disabled();
+      expect(state.previewPage).not.toHaveBeenCalled();
+    } finally { wrapper.unmount(); }
+  });
+
+  it('外部已更新版本时不预览与当前画布不一致的草稿', async () => {
+    state.capabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true });
+    const wrapper = mount(Designer, { global: { stubs } });
+    try {
+      await flushPromises();
+      state.getDraft.mockResolvedValueOnce({ ...initial, definitionVersion: 3, optimisticLock: 2 });
+      await wrapper.findAll('button').find(b => b.text() === '预览已保存草稿')!.trigger('click');
+      await flushPromises();
+      expect(state.previewPage).not.toHaveBeenCalled();
+      expect(wrapper.get('[aria-label="预览"]').attributes('disabled')).toBeDefined();
+    } finally { wrapper.unmount(); }
+  });
+
   it('撤销重做保持本地，预览前必须保存并回读版本', async () => {
     state.capabilities.mockResolvedValue({writeEnabled:true,savedPreviewEnabled:true});
     state.workingPage.mockResolvedValue({ title:'未保存的预览',components:[] });
@@ -110,7 +146,14 @@ describe('独立报表设计页面', () => {
       expect(wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue').title).not.toBe('修改');
       await click('重做');
       state.getDraft.mockResolvedValue({...initial,optimisticLock:2,definitionVersion:3,draft:{title:'修改',components:[]}});
-      await click('保存并预览');
+      expect(wrapper.text()).not.toContain('保存并预览');
+      expect(wrapper.text()).not.toContain('预览整张报表（示例数据）');
+      expect(wrapper.get('[aria-label="预览"]').attributes('disabled')).toBeDefined();
+      await click('保存设计');
+      await flushPromises();
+      expect(wrapper.get('[aria-label="预览"]').attributes('disabled')).toBeUndefined();
+      expect(state.previewPage).not.toHaveBeenCalled();
+      await click('预览已保存草稿');
       await flushPromises();
       expect(state.workingPage).not.toHaveBeenCalled();
       expect(state.saveDraft).toHaveBeenCalledWith(expect.objectContaining({reportId:'report-1',design:expect.objectContaining({title:'修改'})}));
@@ -136,7 +179,9 @@ describe('独立报表设计页面', () => {
     route.query.tenantId = 'tenant-1';
     state.capabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true });
     state.previewPage.mockResolvedValue({ title: '预览', components: [] });
-    state.getDraft.mockResolvedValueOnce(initial).mockResolvedValue({ ...initial, optimisticLock: 2, definitionVersion: 3 });
+    state.getDraft.mockResolvedValueOnce({...initial,tenantId:'tenant-1'}).mockResolvedValue({
+      ...initial, tenantId:'tenant-1', optimisticLock:2, definitionVersion:3, draft:{title:'修改',components:[]},
+    });
     const wrapper = mount(Designer, { global: { stubs } });
     try {
       await flushPromises();
@@ -186,7 +231,7 @@ describe('独立报表设计页面', () => {
       await flushPromises();
       wrapper.getComponent(stubs.ReportDesignEditor).vm.$emit('copy-shared-dataset'); await flushPromises();
       expect(state.sharedList).toHaveBeenCalledWith({ pageIndex: 1, pageSize: 20, publishedOnly: true, tenantId: 'tenant-1' });
-      await wrapper.findAll('button').find((item) => item.text() === '引用数据集')!.trigger('click'); await flushPromises();
+      await wrapper.findAll('button').find((item) => item.text() === '引用')!.trigger('click'); await flushPromises();
       expect(state.sharedPublished).toHaveBeenCalledWith('shared', 'tenant-1');
       expect(wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue').datasets[0]).toMatchObject({ sharedDatasetId: 'shared', sharedDatasetVersion: 2 });
     } finally { wrapper.unmount(); }
@@ -227,7 +272,7 @@ describe('独立报表设计页面', () => {
       await flushPromises();
       expect(wrapper.getComponent(stubs.ReportDesignEditor).props('allowSharedDatasets')).toBe(true);
       wrapper.getComponent(stubs.ReportDesignEditor).vm.$emit('copy-shared-dataset'); await flushPromises();
-      await wrapper.findAll('button').find((item) => item.text() === '引用数据集')!.trigger('click'); await flushPromises();
+      await wrapper.findAll('button').find((item) => item.text() === '引用')!.trigger('click'); await flushPromises();
       expect(wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue').datasets[0]).toMatchObject({ sharedDatasetId: 'shared', sharedDatasetVersion: 2 });
     } finally { wrapper.unmount(); resetReportTenantView(); }
   });
@@ -368,7 +413,7 @@ describe('独立报表设计页面', () => {
     await flushPromises();
     wrapper.getComponent(stubs.ReportDesignEditor).vm.$emit('copy-shared-dataset');
     await flushPromises();
-    await wrapper.findAll('button').find((item) => item.text() === '引用数据集')!.trigger('click');
+    await wrapper.findAll('button').find((item) => item.text() === '引用')!.trigger('click');
     orgRevision.value++;
     await flushPromises();
     finish({ id: 'shared', publishedVersion: 1, definition: { id: 's', root: 'users', relations: [], fields: [], filters: [] } });
@@ -384,13 +429,37 @@ describe('独立报表设计页面', () => {
     state.sharedPublished.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
     const wrapper = mount(Designer, { global: { stubs } }); await flushPromises();
     wrapper.getComponent(stubs.ReportDesignEditor).vm.$emit('copy-shared-dataset'); await flushPromises();
-    await wrapper.findAll('button').find((item) => item.text() === '复制为本报表数据集')!.trigger('click');
+    await wrapper.findAll('button').find((item) => item.text() === '复制')!.trigger('click');
     if (revoked === 'edit') state.canEdit = false; else state.canReadShared = false;
     finish({ id: 'shared', name: '共享数据', publishedVersion: 1, definition: { id: 's', root: 'users', relations: [], fields: [], filters: [] } });
     await flushPromises();
     expect(wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue').datasets).toEqual([]);
     wrapper.unmount();
   });
+  it('关闭来源菜单后忽略翻页响应，再次打开只显示新目录', async () => {
+    let resolvePage!: (value: unknown) => void;
+    state.sharedList.mockResolvedValueOnce({ items: [{ id: 'one', name: '第一项' }], totals: 21 })
+      .mockReturnValueOnce(new Promise(resolve => { resolvePage = resolve; }));
+    const wrapper = mount(Designer, { global: { stubs } });
+    try {
+      await flushPromises();
+      const editor = wrapper.getComponent(stubs.ReportDesignEditor);
+      editor.vm.$emit('copy-shared-dataset');
+      await flushPromises();
+      expect(wrapper.text()).toContain('第一项');
+      expect(wrapper.find('button[aria-label="引用 第一项"]').exists()).toBe(true);
+      expect(wrapper.find('button[aria-label="复制 第一项"]').exists()).toBe(true);
+      await wrapper.findAll('button').find(item => item.text() === '下一页')!.trigger('click');
+      expect(state.sharedList).toHaveBeenLastCalledWith({ pageIndex: 2, pageSize: 20, publishedOnly: true });
+      editor.vm.$emit('close-shared-dataset');
+      editor.vm.$emit('copy-shared-dataset');
+      resolvePage({ items: [{ id: 'late', name: '旧目录' }], totals: 21 });
+      await flushPromises();
+      expect(wrapper.text()).not.toContain('旧目录');
+      expect(wrapper.text()).toContain('暂无可用的已发布数据集');
+    } finally { wrapper.unmount(); }
+  });
+
   it('共享列表读取中失去权限时不打开旧列表', async () => {
     state.getDraft.mockResolvedValue({ ...initial, draft: { title: '原设计', components: [], datasets: [] } });
     let finish!: (value: unknown) => void;
