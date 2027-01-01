@@ -69,3 +69,22 @@ describe('扩展图形实际绘图', () => {
     });
   });
 });
+
+it('百分比仪表盘保留进度值和自定义色，不重复显示指针和刻度', () => {
+  const option = extendedOption(
+    'GAUGE',
+    { categories: ['达成率'], series: [[76]] },
+    ['比例'],
+    undefined,
+    16,
+    [{ color: '#068480', endColor: '#A2DFE5' }],
+  );
+  expect(option.series).toMatchObject([
+    {
+      progress: { show: true, roundCap: true, itemStyle: { color: '#068480' } },
+      pointer: { show: false },
+      axisLabel: { show: false },
+      data: [{ name: '达成率', value: 76, rowIndex: 0 }],
+    },
+  ]);
+});

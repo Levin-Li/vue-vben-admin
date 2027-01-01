@@ -1,4 +1,4 @@
-import { chartPalette } from './visuals/theme';
+import { chartPalette, piePalette } from './visuals/theme';
 import type { VisualStyle } from './visuals/options';
 import type { EChartsOption } from 'echarts';
 import { isExtendedPlot } from '../report-center/report-plot-modes';
@@ -51,9 +51,10 @@ export function chartOption(
   const interactive = !!tooltip;
   // 单图优先，后备色按报表主题展开。静态打印和交互共用同一套颜色。
   const visual = props.visual ?? {};
-  let palette = chartPalette(visual.themeColor);
+  const paletteFor = props.type === 'PIE' ? piePalette : chartPalette;
+  let palette = paletteFor(visual.themeColor);
   if (visual.color) {
-    const custom = chartPalette(visual.color);
+    const custom = paletteFor(visual.color);
     // 单图首色与辅助色重合时重新选取辅助色，保持多系列可读性。
     const first = custom[0]!;
     if (

@@ -195,8 +195,9 @@ export function visualOption(
           type: 'line',
           step: 'end',
           data: data.map((d) => d.value),
-          symbolSize: 7,
-          lineStyle: { width: v.lineWidth ?? 3, color: paint },
+          symbol: 'circle',
+          symbolSize: 6,
+          lineStyle: { width: v.lineWidth ?? 2.5, color: paint },
           itemStyle: { color: second },
         },
       ],
@@ -317,7 +318,11 @@ export function visualOption(
       series: [
         {
           type: 'heatmap',
-          itemStyle: { borderWidth: 1, borderColor: 'transparent' },
+          itemStyle: {
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.36)',
+            borderRadius: 3,
+          },
           data: data.map((d) => [x.get(d.name), y.get(d.other), d.value]),
         },
       ],
@@ -446,7 +451,7 @@ export function visualOption(
               symbolSize: v.pointSize ?? 22,
               edgeSymbol: ['none', 'arrow'],
               label: { show: true, distance: 6 },
-              lineStyle: { curveness: 0.1, color: paint },
+              lineStyle: { curveness: 0.1, color: 'source', opacity: 0.48 },
               data: coloredNodes,
               links: links.map((link) => ({
                 ...link,
@@ -458,11 +463,16 @@ export function visualOption(
               label: {
                 formatter: ({ data }: { data: { name: string } }) => data.name,
               },
-              left: '8%',
+              left: '5%',
               right: '20%',
+              top: '6%',
+              bottom: '6%',
               data: coloredNodes,
               links,
-              lineStyle: { color: 'gradient', curveness: 0.5 },
+              nodeWidth: 12,
+              nodeGap: 8,
+              emphasis: { focus: 'adjacency' },
+              lineStyle: { color: 'gradient', opacity: 0.32, curveness: 0.5 },
             },
       ],
     };

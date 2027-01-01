@@ -22,7 +22,7 @@ import {
   VisualMapComponent,
   RadarComponent,
 } from 'echarts/components';
-import { use, registerMap } from 'echarts/core';
+import { color as chartColor, use, registerMap } from 'echarts/core';
 export { extendedError } from './report-chart-validation';
 
 use([
@@ -364,6 +364,12 @@ export function extendedOption(
         series: [
           {
             type: 'scatter',
+            itemStyle: {
+              opacity: 0.76,
+              borderWidth: 1.5,
+              borderColor: pale(78),
+            },
+            emphasis: { focus: 'self' },
             symbolSize:
               mode === 'BUBBLE'
                 ? (value: number[]) => Math.sqrt(value[2]! / scale) * diameter
@@ -467,20 +473,29 @@ export function extendedOption(
           indicator: metrics.map((name) => ({ name, min: 0 })),
           center: [width / 2, available * 0.55],
           axisName: { fontSize },
+          axisNameGap: root * 0.65,
+          splitNumber: 4,
+          splitArea: {
+            areaStyle: { color: ['transparent', 'rgba(98, 143, 201, 0.06)'] },
+          },
+          splitLine: { lineStyle: { color: 'rgba(128, 152, 186, 0.28)' } },
+          axisLine: { lineStyle: { color: 'rgba(128, 152, 186, 0.28)' } },
           radius: Math.max(root, Math.min(available * 0.35, width * 0.29)),
         },
         series: [
           {
             type: 'radar',
             colorBy: 'data',
-            areaStyle: { opacity: 0.08 },
+            symbol: 'circle',
+            symbolSize: 5,
+            areaStyle: { opacity: 0.12 },
             emphasis: { focus: 'self', lineStyle: { width: 3 } },
             data: points.map((point, index) => {
               const color = palette[index % palette.length]!.color;
               return {
                 ...point,
                 itemStyle: { color },
-                lineStyle: { color },
+                lineStyle: { color, width: 2 },
                 areaStyle: { color },
               };
             }),
@@ -496,10 +511,18 @@ export function extendedOption(
             sort: 'none',
             top: '5%',
             bottom: '5%',
-            left: '10%',
-            width: '75%',
-            gap: 2,
-            label: { position: 'inside' },
+            left: '5%',
+            width: '65%',
+            gap: 3,
+            itemStyle: { borderWidth: 0, borderRadius: 4 },
+            label: {
+              position: 'right',
+              fontSize,
+              width: width * 0.23,
+              overflow: 'truncate',
+            },
+            labelLine: { length: 6, lineStyle: { width: 1 } },
+            labelLayout: { hideOverlap: true },
             data: one,
           },
         ],
@@ -509,9 +532,31 @@ export function extendedOption(
         series: [
           {
             type: 'gauge',
-            progress: { show: true, itemStyle: { color: primary } },
-            itemStyle: { color: primary },
-            detail: { formatter: '{value}%', fontSize: root * 1.125 },
+            radius: '86%',
+            axisLine: {
+              roundCap: true,
+              lineStyle: {
+                width: root * 0.8,
+                color: [[1, 'rgba(128, 152, 186, 0.2)']],
+              },
+            },
+            progress: {
+              show: true,
+              roundCap: true,
+              width: root * 0.8,
+              itemStyle: { color: primary },
+            },
+            axisTick: { show: false },
+            splitLine: { show: false },
+            axisLabel: { show: false },
+            pointer: { show: false },
+            title: { offsetCenter: [0, '34%'], fontSize },
+            detail: {
+              formatter: '{value}%',
+              offsetCenter: [0, 0],
+              fontSize: Math.min(root * 1.8, height * 0.16, width * 0.18),
+              fontWeight: 600,
+            },
             data: one,
           },
         ],
@@ -525,9 +570,26 @@ export function extendedOption(
             nodeClick: false,
             breadcrumb: { show: false },
             sort: false,
+            left: '2.5%',
+            top: '5%',
+            squareRatio: 1.2,
+            itemStyle: {
+              gapWidth: 3,
+              borderRadius: 5,
+              borderColor: 'transparent',
+            },
+            label: { fontSize, fontWeight: 600 },
             width: '95%',
             height: '90%',
-            data: one,
+            // 小区块内的文字随实际填色调整，不能依赖浅色页面或深色页面的默认文字色。
+            data: one.map((point, index) => {
+              const color = palette[index % palette.length]!.color;
+              return {
+                ...point,
+                itemStyle: { color },
+                label: { color: chartColor.lum(color, 0) > 0.44 ? '#101828' : '#fff' },
+              };
+            }),
           },
         ],
       };
@@ -573,7 +635,17 @@ export function extendedOption(
           dimension: 2,
           inRange: { color: [endColor || pale(88), primary] },
         },
-        series: [{ type: 'heatmap', data: cells }],
+        series: [
+          {
+            type: 'heatmap',
+            itemStyle: {
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.36)',
+              borderRadius: 3,
+            },
+            data: cells,
+          },
+        ],
       };
     }
     case 'WATERFALL': {
@@ -610,10 +682,11 @@ export function extendedOption(
                   x: a[0]! - width / 2,
                   y: Math.min(a[1]!, b[1]!),
                   width,
+                  r: Math.min(4, width / 5, Math.abs(b[1]! - a[1]!) / 3),
                   height: Math.max(1, Math.abs(b[1]! - a[1]!)),
                 },
                 style: {
-                  fill: end >= start ? primary : endColor || palette[4]!.color,
+                  fill: end >= start ? primary : endColor || palette[2]!.color,
                 },
               };
             },

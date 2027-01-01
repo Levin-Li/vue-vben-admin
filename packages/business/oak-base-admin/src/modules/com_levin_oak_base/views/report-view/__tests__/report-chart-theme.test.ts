@@ -108,3 +108,47 @@ it('固定报表颜色不覆盖单独选择的系统色', async () => {
   });
   expect(value.itemStyles[0]?.endColor).toBe('SYSTEM');
 });
+
+it('扩展图使用青绿和暖橙，基础饼图仍使用原来的配色', () => {
+  const themeColor = '#2563EB';
+  const option = (type: 'BAR' | 'PIE', plotMode?: 'RADAR') =>
+    chartOption(
+      {
+        type,
+        columns: ['地区', '销售', '回款', '预算'],
+        rows: [['甲', 2, 3, 4]],
+        dimensionCount: 1,
+        visual: { themeColor },
+        plotMode,
+      },
+      { categories: ['甲'], series: [[2], [3], [4]] },
+      undefined,
+      1,
+      400,
+      250,
+      16,
+    );
+  expect(option('PIE').color).toMatchInlineSnapshot(`
+    [
+      "#2563EB",
+      "#1fa386",
+      "#6736d9",
+      "#f1721e",
+      "#36b5d9",
+      "#a31f8b",
+    ]
+  `);
+  expect(option('BAR', 'RADAR').color).toEqual([
+    themeColor,
+    '#0FA99B',
+    '#F39A45',
+    '#8176DE',
+    '#38ACDE',
+    '#E16B85',
+  ]);
+  for (const base of ['#0fa99b', '#F39A45', '#38acde']) {
+    expect(
+      new Set(chartPalette(base).map(({ color }) => color.toUpperCase())).size,
+    ).toBe(6);
+  }
+});

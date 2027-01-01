@@ -84,7 +84,8 @@ export function mixChartColor(
   );
 }
 
-export function chartPalette(
+// 保持基础饼图的扇区和图例与历史报表一致。
+export function piePalette(
   base?: string,
 ): Array<{ color: string; endColor: string }> {
   const primary = resolveChartTheme(base);
@@ -121,4 +122,37 @@ export function chartPalette(
 // 背景和显式系统色不受某一张报表的固定主题色覆盖。
 export function currentSystemColor() {
   return consumers ? primary.value : systemColor();
+}
+
+// 首色跟随报表。辅助色按类别固定，避免更换系统色时整组颜色变成高饱和撞色。
+const accents = [
+  '#0FA99B',
+  '#F39A45',
+  '#8176DE',
+  '#38ACDE',
+  '#E16B85',
+  '#4274DE',
+];
+
+export function chartPalette(base?: string) {
+  const primary = resolveChartTheme(base);
+  const rgb = colors.parse(primary);
+  const distance = (color: string) => {
+    const other = colors.parse(color);
+    return Math.hypot(
+      ...rgb.slice(0, 3).map((channel, i) => channel - other[i]!),
+    );
+  };
+  // 自选主色接近某个辅助色时，换用预留色，防止相邻系列难以区分。
+  const distances = accents.map(distance);
+  const closest = distances.indexOf(Math.min(...distances));
+  const extra = accents.filter((_, i) => i !== closest);
+  return [primary, ...extra].map((color) => ({
+    color,
+    endColor: mixChartColor(
+      color,
+      colors.lum(color, 0) > 0.65 ? '#18365A' : '#FFFFFF',
+      32,
+    ),
+  }));
 }
