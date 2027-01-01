@@ -2777,6 +2777,46 @@ describe('标准 CRUD 游标与默认分页兼容', () => {
     await flushPromises();
     return wrapper;
   }
+  it.each([
+    ['排序参数可用', true, true, true, true],
+    ['普通列仍需同名输入', false, true, true, false],
+    ['排序方向未授权', true, false, true, false],
+    ['输出字段未授权', true, true, false, false],
+  ] as const)('筛选属性与排序字段独立校验 %s', async (_, separate, direction, output, expected) => {
+    const dto = policy();
+    const attr = (name: string, allowed: boolean) => ({
+      name, wireName: name, nodeId: 'value', groupIds: allowed ? [] : ['finance'],
+    });
+    dto.nodes.dto!.fields = [
+      attr('name', false), attr('__query_f_name_contains', true),
+      attr('orderBy', true), attr('orderDir', direction),
+    ];
+    dto.nodes.result = { kind: 'object', fields: [attr('name', output)] };
+    dto.nodes.dto!.selectorNodeId = 'result';
+    dto.responseRoot = 'result';
+    dto.viewRoots.response = ['result'];
+    const list = vi.fn().mockResolvedValue({ items: [], totals: 0 });
+    const wrapper = await mountList({
+      fields: [{ key: 'name', label: '名称', table: true }],
+      apiService: { list },
+      sortFields: { name: separate ? { inputMode: 'sortParams' } : {} },
+      dataAttrPolicyProvider: async () => dto,
+    });
+    try {
+      const vm = setupState(wrapper);
+      expect(vm.sortTargets.map((item: { value: string }) => item.value)).toEqual(expected ? ['name'] : []);
+      const column = vm.tableColumns.find((item: { key: string }) => item.key === 'name');
+      expect(Boolean(column?.sorter)).toBe(expected);
+      if (expected) {
+        vm.handleTableChange({}, {}, { column, columnKey: 'name', order: 'ascend' }, { action: 'sort' });
+        await flushPromises();
+        expect(list.mock.lastCall?.[0]).toMatchObject({ orderBy: 'name', orderDir: 'Asc' });
+      }
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it('排序失败保留第二页、方向和数据，继续排序成功后才回首页', async () => {
     const list = vi.fn().mockResolvedValue({ items: [{ id: 'old' }], totals: 300 });
     const wrapper = await mountList({ apiService: { list }, sortFields: { name: {} } });

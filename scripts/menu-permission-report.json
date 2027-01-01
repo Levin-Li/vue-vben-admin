@@ -1364,31 +1364,31 @@
     ],
     "modelOperations": [
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:624",
+        "at": "views/data-model-record/standard-crud-adapter.ts:630",
         "action": "queryPermission",
         "code": "QUERY",
         "source": "运行时模型 permissionExpr"
       },
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:625",
+        "at": "views/data-model-record/standard-crud-adapter.ts:631",
         "action": "createPermission",
         "code": "CREATE",
         "source": "运行时模型 permissionExpr"
       },
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:626",
+        "at": "views/data-model-record/standard-crud-adapter.ts:632",
         "action": "editPermission",
         "code": "EDIT",
         "source": "运行时模型 permissionExpr"
       },
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:628",
+        "at": "views/data-model-record/standard-crud-adapter.ts:634",
         "action": "detailPermission",
         "code": "DETAIL",
         "source": "运行时模型 permissionExpr"
       },
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:627",
+        "at": "views/data-model-record/standard-crud-adapter.ts:633",
         "action": "deletePermission",
         "code": "DELETE",
         "source": "运行时模型 permissionExpr"
@@ -1432,31 +1432,31 @@
     ],
     "modelOperations": [
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:624",
+        "at": "views/data-model-record/standard-crud-adapter.ts:630",
         "action": "queryPermission",
         "code": "QUERY",
         "source": "运行时模型 permissionExpr"
       },
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:625",
+        "at": "views/data-model-record/standard-crud-adapter.ts:631",
         "action": "createPermission",
         "code": "CREATE",
         "source": "运行时模型 permissionExpr"
       },
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:626",
+        "at": "views/data-model-record/standard-crud-adapter.ts:632",
         "action": "editPermission",
         "code": "EDIT",
         "source": "运行时模型 permissionExpr"
       },
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:628",
+        "at": "views/data-model-record/standard-crud-adapter.ts:634",
         "action": "detailPermission",
         "code": "DETAIL",
         "source": "运行时模型 permissionExpr"
       },
       {
-        "at": "views/data-model-record/standard-crud-adapter.ts:627",
+        "at": "views/data-model-record/standard-crud-adapter.ts:633",
         "action": "deletePermission",
         "code": "DELETE",
         "source": "运行时模型 permissionExpr"

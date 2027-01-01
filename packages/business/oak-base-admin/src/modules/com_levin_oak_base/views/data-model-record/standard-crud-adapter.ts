@@ -567,7 +567,13 @@ export function createDynamicCrudAdapter(
       pathPatterns: [],
       groups: [{ id: 'denied', name: '未授予', allowed: false }],
       nodes: {
-        input: root(inputNames),
+        input: {
+          ...root(inputNames),
+          ...(op === 'list' ? { selectorNodeId: 'sort' } : {}),
+        },
+        ...(op === 'list'
+          ? { sort: root(new Set((model.sortFields ?? []).filter((key) => outputNames.has(key)))) }
+          : {}),
         output: root(outputNames),
         value: { kind: 'value' },
       },
@@ -635,7 +641,9 @@ export function createDynamicCrudAdapter(
     prepareCreate,
     loadEditRecord,
     // 表头和虚拟列仅允许映射到本次运行目录授权的字段。
-    sortFields: Object.fromEntries((model.sortFields ?? []).map((key) => [key, {}])),
+    sortFields: Object.fromEntries(
+      (model.sortFields ?? []).map((key) => [key, { inputMode: 'sortParams' as const }]),
+    ),
     apiService: {
       ...(allowed('CREATE') && importFields().length ? {batchCreate} : {}),
       list: async (input: Record<string, unknown> = {}) => {

@@ -7,6 +7,7 @@ import type {
 } from '../../../api/data-model-service';
 
 import {
+  assertDataAttrInput,
   fieldAllowed,
   validatePolicy,
 } from '@levin/admin-framework/framework-commons/data-attr-policy';
@@ -480,9 +481,33 @@ describe('后端元数据适配公共CRUD', () => {
       )?.defaultHidden?.query,
     ).toBe(true);
   });
+  it('查询权限撤销后旧排序能力不能再用于列表请求', async () => {
+    const definition = model(['QUERY']);
+    definition.operations![0]!.authorized = false;
+    const { config } = createDynamicCrudAdapter(
+      { ...definition, sortFields: ['amount'] },
+      () => 'actor',
+    );
+    const policy = await config.dataAttrPolicyProvider!('list');
+    expect(fieldAllowed(policy, 'input', 'orderBy')).toBe(false);
+    expect(fieldAllowed(policy, 'output', 'amount')).toBe(false);
+    await expect(config.apiService!.list!({ orderBy: 'amount', orderDir: 'Desc' }))
+      .rejects.toThrow('未授权');
+    expect(service.queryRecords).not.toHaveBeenCalled();
+  });
+
   it('公共表头排序只映射已授权LIST标量字段，JSON与未返回字段拒绝', async () => {
     const adapter = createDynamicCrudAdapter({ ...model(), sortFields: ['amount'] }, () => 'actor');
-    expect(adapter.config.sortFields).toEqual({amount:{}});
+    expect(adapter.config.sortFields).toEqual({ amount: { inputMode: 'sortParams' } });
+    const policy = await adapter.config.dataAttrPolicyProvider!('list');
+    validatePolicy(policy);
+    expect(() => assertDataAttrInput(policy, { orderBy: 'amount', orderDir: 'Asc' })).not.toThrow();
+    expect(() => assertDataAttrInput(policy, { orderBy: 'name' })).toThrow('未授予');
+    expect(() => assertDataAttrInput(policy, { amount: '100' })).toThrow('未授予');
+    expect(fieldAllowed(policy, 'input', 'amount')).toBe(false);
+    expect(fieldAllowed(policy, 'output', 'amount', true)).toBe(true);
+    expect(fieldAllowed(policy, 'input', 'orderBy', true)).toBe(true);
+    expect(fieldAllowed(policy, 'input', 'orderDir', true)).toBe(true);
     expect(adapter.config.fields.find(f=>f.key==='name')!.tableOrder)
       .toBeLessThan(adapter.config.fields.find(f=>f.key==='amount')!.tableOrder!);
     expect(
