@@ -44,10 +44,8 @@ const route = useRoute(),
   busy = ref(false);
 const selected = ref(''),
   cached = ref('');
-const query = ref(''),
-  json = ref(''),
-  status = ref(''),
-  expanded = ref(false);
+const json = ref(''),
+  status = ref('');
 // 目录和设计都留在组件内。引用只携带当前实例和修订号，避免把整份目录串入每个控件。
 const instance = crypto.randomUUID();
 const generation = ref(0);
@@ -77,7 +75,6 @@ function clear() {
   serial++;
   status.value = '';
   json.value = '';
-  query.value = '';
   selected.value = cached.value = '';
   busy.value = false;
 }
@@ -112,8 +109,6 @@ const available = () =>
   !busy.value &&
   !tenantReportSource(props.design);
 function lookup(value: string) {
-  query.value = value;
-  expanded.value = true;
   const queries = value
     .split(/[;；]/)
     .map((v) => v.trim())
@@ -153,12 +148,8 @@ function deletionMessage() {
     )
   );
 }
-function confirmDelete() {
-  return window.confirm(deletionMessage());
-}
 function apply(confirmed = false) {
   if (!available() || (deletes.value && !confirmed)) return false;
-  expanded.value = true;
   try {
     const next = editCharts(props.design, props.catalog, json.value);
     emit('replace', next);
@@ -170,7 +161,6 @@ function apply(confirmed = false) {
   }
 }
 function selectChart(value: string) {
-  expanded.value = true;
   selected.value = value.trim();
   cached.value = '';
   const hits = selectedCharts();
@@ -193,7 +183,6 @@ function selectedCharts(design = props.design) {
 }
 function inspectDesign() {
   if (!available()) return false;
-  expanded.value = true;
   const charts = selectedCharts();
   status.value =
     JSON.stringify(configuration()) +
@@ -303,7 +292,6 @@ async function preview(
     return false;
   const token = ++serial,
     current = revision.value;
-  expanded.value = true;
   busy.value = true;
   const check = () => {
     guard?.();
@@ -497,10 +485,9 @@ async function preview(
     if (token === serial) busy.value = false;
   }
 }
-const hint =
-  '名称或标识检索，空格加字段词、type:类型、use:SUM、relations 或 enum:字段，#2 续读。指定图表后检查和试算只看该图，留空查看全部。应用只改变工作副本，保存沿用原入口。';
 const editFormat =
   '编辑项 {operation:update|duplicate|reference|delete|deleteDataset,source:图表标识或数据集标识,changes:{title,type,group,grain,metric,metrics,sort,limit,where,dateRange,having,columns,position,showTable}}。reference 引用已有数据集。where 替换开头整日范围以外的条件，dateRange 替换开头整日范围；addWhere 追加且条件，replaceFilter:{index,condition} 修改单项，removeFilter 传从零起的下标。sort、limit、having 用 null 清除。删除须确认。';
+// 仅注册助手操作。保留工作副本、确认与权限检查，不在业务页面渲染操作控件。
 usePageOperations(() => {
   if (
     [
@@ -541,7 +528,6 @@ usePageOperations(() => {
       readOnly: true,
       run: (v) => {
         json.value = v ?? '';
-        expanded.value = true;
         try {
           const trial = editCharts(
             editing.value ? props.design : newReportDesign(props.draft.name),
@@ -637,119 +623,4 @@ usePageOperations(() => {
   };
 });
 </script>
-<template>
-  <div
-    v-if="!tenantReportSource(design)"
-    data-agent-exclude="shared-query-controls"
-    class="quick-charts"
-  >
-    <button
-      type="button"
-      :aria-expanded="expanded"
-      @click="expanded = !expanded"
-    >
-      {{ expanded ? '收起' : '展开' }}快捷制图与数据核对
-    </button>
-    <div v-if="expanded">
-      <p>{{ hint }}</p>
-      <input
-        v-model="query"
-        placeholder="业务名称或来源标识"
-        aria-label="检索来源和字段"
-      />
-      <button type="button" :disabled="!available()" @click="lookup(query)">
-        检索来源和字段
-      </button>
-      <details>
-        <summary>配置格式</summary>
-        {{ format }} {{ editFormat }}
-      </details>
-      <textarea
-        v-model="json"
-        :disabled="!available()"
-        aria-label="图表配置 JSON"
-        rows="4"
-        maxlength="12000"
-        placeholder="填写一张图或多张图的 JSON 数组"
-      />
-      <button
-        type="button"
-        :disabled="!available() || !json"
-        @click="apply(!deletes || confirmDelete())"
-      >
-        {{ applyLabel }}
-      </button>
-      <button type="button" :disabled="!available()" @click="inspectDesign">
-        检查工作副本
-      </button>
-      <button
-        type="button"
-        :disabled="!available() || !json || !canRead"
-        @click="preview(true)"
-      >
-        检查配置（不保存）
-      </button>
-      <button
-        type="button"
-        :disabled="!available() || dirty || !canRead"
-        @click="preview(false)"
-      >
-        读取已保存图表实际汇总
-      </button>
-      <p>{{ summary }}</p>
-      <input
-        :value="selected"
-        aria-label="指定核对图表"
-        placeholder="图表标识或标题，留空全部"
-        :disabled="!available()"
-        @change="selectChart(($event.target as HTMLInputElement).value)"
-      />
-      <button
-        type="button"
-        :disabled="!available() || !canRead"
-        @click="preview(true, undefined, true)"
-      >
-        检查当前工作副本
-      </button>
-      <button
-        v-if="cached && canRead && !dirty"
-        type="button"
-        :disabled="!available()"
-        @click="status = '历史快照，实时核对请重新查询。' + cached"
-      >
-        查看上次汇总快照
-      </button>
-      <pre aria-live="polite">{{ busy ? '正在查询…' : status }}</pre>
-    </div>
-  </div>
-</template>
-<style scoped>
-.quick-charts {
-  padding: 0.5rem 1rem;
-  background: var(--background);
-  border-bottom: 1px solid var(--border);
-}
-.quick-charts button {
-  color: var(--primary);
-  margin-right: 1rem;
-  padding: 0.25rem 0;
-}
-.quick-charts button:disabled {
-  opacity: 0.55;
-}
-.quick-charts input,
-.quick-charts textarea {
-  border: 1px solid var(--border);
-  padding: 0.4rem;
-  background: transparent;
-}
-.quick-charts textarea,
-.quick-charts pre {
-  display: block;
-  width: 100%;
-  max-height: 10rem;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-</style>
+<template></template>

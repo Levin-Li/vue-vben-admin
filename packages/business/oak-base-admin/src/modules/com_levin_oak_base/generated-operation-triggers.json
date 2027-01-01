@@ -955,6 +955,22 @@
   ],
   "modules/com_levin_oak_base/views/report-designer/index.vue": [
     {
+      "ref": "/ReportDataset/published",
+      "status": "已定位",
+      "entries": [
+        "shared-datasets · SharedDatasetOptions · @select · copyShared"
+      ],
+      "total": 1
+    },
+    {
+      "ref": "/ReportDefinition/query",
+      "status": "已定位",
+      "entries": [
+        "ReportRuntimeView · :query · queryPreview"
+      ],
+      "total": 1
+    },
+    {
       "ref": "/ReportDefinition/previewSlice",
       "status": "已定位",
       "entries": [
@@ -964,14 +980,6 @@
     },
     {
       "ref": "/ReportDefinition/datasetQuery",
-      "status": "已定位",
-      "entries": [
-        "ReportRuntimeView · :query · queryPreview"
-      ],
-      "total": 1
-    },
-    {
-      "ref": "/ReportDefinition/query",
       "status": "已定位",
       "entries": [
         "ReportRuntimeView · :query · queryPreview"
@@ -1007,17 +1015,7 @@
       "status": "共用",
       "entries": [
         "ReportDesignEditor · @copy-shared-dataset · openShared",
-        "Button · 上一页 · @click · openShared",
-        "Button · 下一页 · @click · openShared"
-      ],
-      "total": 3
-    },
-    {
-      "ref": "/ReportDataset/published",
-      "status": "共用",
-      "entries": [
-        "Button · 引用数据集 · @click · copyShared",
-        "Button · 复制为本报表数据集 · @click · copyShared"
+        "shared-datasets · SharedDatasetOptions · @page · openShared"
       ],
       "total": 2
     },
@@ -1026,10 +1024,9 @@
       "status": "共用",
       "entries": [
         "Button · @click · save",
-        "Button · 保存并预览 · @click · saveAndPreview",
         "ReportDesignEditor · @save-preview-dataset · savePreviewDataset"
       ],
-      "total": 3
+      "total": 2
     },
     {
       "ref": "/ReportDefinition/releaseEditLease",
@@ -1062,12 +1059,23 @@
       "total": 2
     },
     {
+      "ref": "/ReportDefinition/page",
+      "status": "待核对",
+      "entries": [
+        "ReportDesignEditor · @preview-saved-dataset · preview",
+        "content · Button · 预览已保存草稿 · @click · choosePreview",
+        "content · Button · 分辨率模拟 · @click · choosePreview",
+        "ReportDesignEditor · @save-preview-dataset · savePreviewDataset"
+      ],
+      "total": 4
+    },
+    {
       "ref": "/ReportDefinition/getDraft",
       "status": "待核对",
       "entries": [
-        "Button · 预览已保存草稿 · @click · preview",
         "ReportDesignEditor · @preview-saved-dataset · preview",
-        "Button · 保存并预览 · @click · saveAndPreview",
+        "content · Button · 预览已保存草稿 · @click · choosePreview",
+        "content · Button · 分辨率模拟 · @click · choosePreview",
         "ReportDesignEditor · @save-preview-dataset · savePreviewDataset"
       ],
       "total": 4
@@ -1076,20 +1084,9 @@
       "ref": "/ReportDefinition/datasetPage",
       "status": "待核对",
       "entries": [
-        "Button · 预览已保存草稿 · @click · preview",
         "ReportDesignEditor · @preview-saved-dataset · preview",
-        "Button · 保存并预览 · @click · saveAndPreview",
-        "ReportDesignEditor · @save-preview-dataset · savePreviewDataset"
-      ],
-      "total": 4
-    },
-    {
-      "ref": "/ReportDefinition/page",
-      "status": "待核对",
-      "entries": [
-        "Button · 预览已保存草稿 · @click · preview",
-        "ReportDesignEditor · @preview-saved-dataset · preview",
-        "Button · 保存并预览 · @click · saveAndPreview",
+        "content · Button · 预览已保存草稿 · @click · choosePreview",
+        "content · Button · 分辨率模拟 · @click · choosePreview",
         "ReportDesignEditor · @save-preview-dataset · savePreviewDataset"
       ],
       "total": 4

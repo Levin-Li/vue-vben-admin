@@ -29,7 +29,7 @@ import { useSelectViewport } from '@levin/admin-framework/framework-commons/shar
 const selectViewport = useSelectViewport();
 
 type Component = ReportRuntimePage['components'][number];
-const props = defineProps<{ columnScope?: string; sorting?: ReportSort; simulated?:boolean; bounded?: boolean; printing?:boolean; restoredPivot?:PivotAxes; paged?:boolean; diagnostics?:boolean; orgLoadApi?: UserOrgSelectorLoadOrgTree; component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
+const props = defineProps<{ designPreview?:boolean; columnScope?: string; sorting?: ReportSort; simulated?:boolean; bounded?: boolean; printing?:boolean; restoredPivot?:PivotAxes; paged?:boolean; diagnostics?:boolean; orgLoadApi?: UserOrgSelectorLoadOrgTree; component: Component; componentState?: ReportComponentState; localValues: Record<string, string>; selection?: ReportFieldSelection; layout: 'GRID' | 'CANVAS'; missingRequired: boolean; exportEnabled: boolean; spacingDefaults?: Component['spacing'] }>();
 const emit = defineEmits<{ sortChange:[string, ReportSort | undefined]; print:[string]; pieChange:[string,number]; printPage:[string,{start:number;size:number;closed:string[]}]; layoutChange:[string,PivotAxes]; interact:[string,unknown[]]; cancelQuery:[string]; turn:[string,number,number,boolean?]; refresh: [string]; export: [Component,PivotAxes?,ReportColumnItem[]?]; localChange: [string, string, Period?]; selectionChange: [ReportFieldSelection] }>();
 const pivotAxes=ref<PivotAxes>();
 const openData = ref<boolean>();
@@ -62,7 +62,8 @@ const metric = computed(() => {
   const display=formatReportNumber(result.value?.rows[0]?.[0], formats.value?.[0]);
   return {...display,text:(styles.value[0]?.[0]?.icon||'')+display.text};
 });
-const actions=computed(()=>props.component.interactions??[]);
+// 设计画布保留原编辑工具栏，完整联动与筛选在整页预览使用。
+const actions=computed(()=>props.designPreview ? [] : props.component.interactions??[]);
 const actionLabel=computed(()=>actions.value.some(a=>a.mode==='DRILL')?'查看明细':'联动筛选');
 const indexes=computed(()=>actions.value.map(a=>result.value?.outputFieldIds?.indexOf(a.fieldId)??-1));
 function pick(row:unknown[]) {
@@ -157,12 +158,12 @@ function changeMetrics(value: string | string[]) {
   <Card class="report-card" :class="[`report-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-card-restricted': restricted, 'report-card-auto': !size.height && !size.maxHeight, 'report-fit-card': !!(size.height || size.maxHeight || size.minHeight) }]" :style="{ ...reportBackground(component.background, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), height: component.heightMode==='PERCENT' && size.height ? `var(--report-assigned-height, ${size.height})` : size.height, minHeight:size.minHeight, maxHeight:size.maxHeight, '--report-title-size': reportFontSize(component.titleFontScale) }">
     <CardHeader v-if="!restricted && component.type !== 'DECORATION'" class="report-card-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
       <CardTitle class="report-card-title">{{ component.title }}</CardTitle>
-      <div v-if="!restricted && component.chartSelection && selection" class="report-local-parameters" aria-label="图表维度和指标">
+      <div v-if="!designPreview && !restricted && component.chartSelection && selection" class="report-local-parameters" aria-label="图表维度和指标">
         <div v-if="component.chartSelection.dimensions.filter(item=>!selection!.metrics.includes(item.id)).length>1" class="dimension-setting"><span>分组维度</span><ReportDimensionSelector :key="`dimension-${selectionRevision}`" :options="component.chartSelection.dimensions.filter((item) => !selection!.metrics.includes(item.id))" :required="component.chartSelection.requiredFields" :selected="selection.dimensions" :multiple="component.chartSelection.multiDimension" :control-id="`report-dimensions-${component.id}`" @change="changeDimensions" /></div>
         <label v-if="component.chartSelection.allowMetricSelection!==false && component.chartSelection.metrics.length>1"><span>指标</span><Select v-bind="selectViewport.select" :key="`metric-${selectionRevision}`" :mode="component.type === 'PIE' ? undefined : 'multiple'" :value="component.type === 'PIE' ? selection.metrics[0] : selection.metrics" :options="component.chartSelection.metrics.filter((item) => !selection!.dimensions.includes(item.id)).map((item) => ({ value: item.id, label: item.title }))" aria-label="选择指标" @change="(value) => changeMetrics(value as string | string[])" /></label>
         <span v-if="component.chartSelection.requiredFields?.length" class="report-ranking-hint">排行排序字段必须保留</span>
       </div>
-      <div v-if="!restricted && component.localParameters?.length" :key="String(!!simulated)" class="report-local-parameters" aria-label="图表筛选条件">
+      <div v-if="!designPreview && !restricted && component.localParameters?.length" :key="String(!!simulated)" class="report-local-parameters" aria-label="图表筛选条件">
         <Tooltip v-for="parameter in component.localParameters" :key="parameter.key" :title="filterHint(parameter)"
           :open="!!(localValues[parameter.key] || parameter.type === 'TIME_GRAIN') && (hoveredFilter === parameter.key || focusedFilter === parameter.key)">
           <label @mouseenter="hoveredFilter=parameter.key" @mouseleave="hoveredFilter=undefined"
@@ -175,7 +176,7 @@ function changeMetrics(value: string | string[]) {
           </label>
         </Tooltip>
       </div>
-    <div v-if="!restricted" class="report-card-actions">
+    <div v-if="!designPreview && !restricted" class="report-card-actions">
       <Tooltip v-if="!repeatedGroups && component.type !== 'TABLE' && component.type !== 'METRIC'" :title="isDataOpen ? '收起数据' : '查看数据'" :trigger="['hover','focus']"><button  type="button" class="report-icon-button"  :aria-label="`${isDataOpen ? '收起' : '查看'}${component.title}数据`" :aria-expanded="isDataOpen" :disabled="!result" @click="openData = !isDataOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9" /></svg></button></Tooltip>
       <Tooltip title="刷新" :trigger="['hover','focus']"><button type="button" class="report-icon-button"  :aria-label="`刷新${component.title}`" :disabled="missingRequired || componentState?.loading" @click="emit('refresh', component.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5A7 7 0 0 0 18.4 15" /></svg></button></Tooltip>
       <Popover v-if="plainTable && items.length" v-model:open="columnsOpen" placement="bottomRight" trigger="click">

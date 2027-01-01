@@ -7,7 +7,9 @@ import { reportFontSize } from '../report-center/report-font';
 import { reducedLabel } from './report-join-rules';
 import type { ReportComponent, ReportDataset, ReportParameter, ReportSourceCatalog } from '../../api/report-definition-management-service';
 
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
+import { canvasKey } from '../report-designer/saved-canvas';
+import SavedCanvasCard from '../report-designer/saved-canvas-card.vue';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@vben-core/ui/shadcn';
 import { effectiveSpacing, reportSpacing } from './report-spacing';
@@ -19,6 +21,7 @@ import { formatReportNumber } from '../report-view/report-number-format';
 import { reportBackground } from '../report-view/report-background';
 
 const props = defineProps<{
+  live?: boolean;
   full?: boolean;
   bounded?: boolean;
   canvas?: boolean;
@@ -29,6 +32,8 @@ const props = defineProps<{
   spacingDefaults?: ReportComponent['spacing'];
 }>();
 
+// 样式和字段编辑弹窗始终使用示例；只有画布与模拟视口可读取草稿结果。
+const canvasResults = inject(canvasKey, undefined);
 const size = computed(() => cardSize(props.component, !!props.bounded, !props.full, props.canvas));
 // 使用当前字段配置生成固定示例，不访问接口或执行未保存的查询。
 const selectedFields = computed(() => {
@@ -111,7 +116,9 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
 
 <template>
   <!-- 复用运行页面板和图表；示例值只用于说明样式。 -->
-  <Card class="design-preview-card" :class="[`design-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-fit-card': !!(size.height || size.maxHeight || size.minHeight), 'report-card-auto': full && !size.height && !size.maxHeight, 'design-compact': !full }]" :style="{ height: component.heightMode==='PERCENT' && size.height ? `var(--report-assigned-height, ${size.height})` : size.height, minHeight:size.minHeight, maxHeight:size.maxHeight, ...reportBackground(component.background, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), '--report-title-size': reportFontSize(component.titleFontScale) }">
+  <SavedCanvasCard v-if="live && canvasResults && canvasResults.mode !== 'sample' && component.type !== 'DECORATION'"
+    :id="component.id" :title="component.title || '未命名报表'" :bounded="bounded" />
+  <Card v-else class="design-preview-card" :class="[`design-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-fit-card': !!(size.height || size.maxHeight || size.minHeight), 'report-card-auto': full && !size.height && !size.maxHeight, 'design-compact': !full }]" :style="{ height: component.heightMode==='PERCENT' && size.height ? `var(--report-assigned-height, ${size.height})` : size.height, minHeight:size.minHeight, maxHeight:size.maxHeight, ...reportBackground(component.background, true), ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), '--report-title-size': reportFontSize(component.titleFontScale) }">
     <CardHeader v-if="component.type !== 'DECORATION'" class="design-preview-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined"><CardTitle class="design-preview-title">{{ component.title || '未命名报表' }}</CardTitle><div v-if="localParameters?.length" class="design-local-filters"><label v-for="item in localParameters" :key="item.key">{{ item.title || item.key }} <input disabled placeholder="保存后可使用" /></label></div></CardHeader>
     <CardContent class="report-content" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
