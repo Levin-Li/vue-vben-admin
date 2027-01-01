@@ -42,6 +42,6 @@ const key=computed(()=>{
   </svg>
 </template>
 <style scoped>
-.database-logo { display:inline-block; flex:none; width:22px; height:22px; object-fit:contain; vertical-align:middle; color:hsl(var(--foreground)); }
-:global(.dark) img.database-logo { background:white; border-radius:4px; }
+.database-logo { display:inline-block; flex:none; width:1.375rem; height:1.375rem; object-fit:contain; vertical-align:middle; color:hsl(var(--foreground)); }
+:global(.dark) img.database-logo { background:white; border-radius:0.25rem; }
 </style>

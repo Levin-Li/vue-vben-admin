@@ -112,8 +112,8 @@ async function changeScope(
     notifyApiErrorOnce(error_);
   }
 }
-async function openCreate(code: 'CREATE' | `CUSTOM_${string}`) {
-  adapter.chooseCreate(code);
+async function openCreate(code: 'CREATE' | `CUSTOM_${string}`, source?: Record<string, unknown>) {
+  adapter.chooseCreate(code,source);
   await page.value?.openCreate();
 }
 </script>
@@ -129,9 +129,12 @@ async function openCreate(code: 'CREATE' | `CUSTOM_${string}`) {
     v-slot="workflow"
   >
     <DynamicCrudPage ref="page" :config="adapter.config" embedded>
-      <template v-if="workflow.supported" #row-actions="{ record, reload }">
+      <template v-if="workflow.supported || adapter.allowed('CREATE')" #row-actions="{ record, reload }">
+        <Button v-if="adapter.allowed('CREATE')" type="link" size="small" @click="openCreate('CREATE',record)">
+          复制新增
+        </Button>
         <Button
-          v-if="workflow.canOpen(record)"
+          v-if="workflow.supported && workflow.canOpen(record)"
           type="link"
           size="small"
           @click="workflow.open(record, reload)"
@@ -140,6 +143,9 @@ async function openCreate(code: 'CREATE' | `CUSTOM_${string}`) {
         </Button>
       </template>
       <template #toolbar-extra>
+        <Button v-if="adapter.config.apiService?.batchCreate" @click="adapter.downloadTemplate">
+          下载导入模板
+        </Button>
         <ModelQueryRunner v-if="queries.length" :context="String(metadataContext)" :model-key="model.key" :operations="queries"/>
         <Button
           v-if="adapter.allowed('CREATE')"

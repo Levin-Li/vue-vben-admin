@@ -23,6 +23,7 @@ export type DataModelFieldType =
   | 'UUID';
 
 export interface DataModelField {
+  uniqueValue?: boolean;
   relation?: import('../views/data-model-record/relations').Relation;
   createEnabled?: boolean;
   defaultValue?: boolean | number | string;
@@ -191,7 +192,14 @@ export interface DataModelQueryPlan {
   dataset: import('./report-definition-management-service').ReportDataset;
   parameters: import('./report-definition-management-service').ReportParameter[];
 }
+export interface ModelSort {
+  name: string;
+  sort?: 'ASC' | 'DESC';
+  sortPriority?: number;
+  nulls?: 'FIRST' | 'LAST';
+}
 export interface DataModelOperationDefinition {
+  defaultSort?: ModelSort[];
   queryPlan?: DataModelQueryPlan;
   hiddenConditions?: Record<string, DataModelContextVariable>;
   actionType?: DataModelActionType;

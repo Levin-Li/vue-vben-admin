@@ -223,6 +223,8 @@ export interface CrudFieldConfig {
   /** 后端排序字段；展示字段来自 join 或计算属性时显式声明。 */
   sortField?: string;
   showEmptyImage?: boolean;
+  /** 只影响列表初始顺序，页面展示设置和用户列顺序优先。 */
+  tableOrder?: number;
   sortable?: boolean;
   span?: number;
   table?: boolean;

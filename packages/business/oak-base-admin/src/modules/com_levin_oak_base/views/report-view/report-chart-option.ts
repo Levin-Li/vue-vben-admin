@@ -66,7 +66,9 @@ export function chartOption(
     itemHeight: root * 0.875,
     itemGap: root * 0.625,
   };
-  const textStyle = { fontSize: root * 0.75 };
+  // 渲染和画布测量统一使用同一个相对字号。
+  const labelRem = 0.75;
+  const textStyle = { fontSize: root * labelRem };
   const tooltipStyle = { fontSize: root * 0.875 };
   function pointStyle(index: number, metric: number) {
     if (!props.paints?.length) return;
@@ -105,7 +107,7 @@ export function chartOption(
   const context =
     view?.CanvasRenderingContext2D &&
     probe?.ownerDocument.createElement('canvas').getContext('2d');
-  if (context && probe) context.font = `${textStyle.fontSize}px sans-serif`;
+  if (context && probe) context.font = `${labelRem}rem sans-serif`;
   const label = categories.reduce(
     (max, name) =>
       Math.max(

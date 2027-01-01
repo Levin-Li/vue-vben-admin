@@ -270,11 +270,10 @@ describe('后端元数据适配公共CRUD', () => {
     await adapter.config.loadEditRecord!(original);
     const policy = await adapter.config.dataAttrPolicyProvider!('update');
     expect(fieldAllowed(policy, 'input', 'tenantId')).toBe(true);
-    const changed = await adapter.config.transformSubmit!(
-      { name: 'Rejected', amount: null },
-      original,
-    );
-    expect(changed).toEqual({ amount: null });
+    const input = { name: 'Rejected', amount: null };
+    const changed = await adapter.config.transformSubmit?.(input,original) ?? input;
+    // 通过公共表单的最终必填校验后，才在更新边界移除未变化的值。
+    expect(changed).toEqual({ name: 'Rejected', amount: null });
     service.updateRecord.mockResolvedValue({});
     await adapter.config.apiService!.update!({
       ...changed,
@@ -483,6 +482,9 @@ describe('后端元数据适配公共CRUD', () => {
   });
   it('公共表头排序只映射已授权LIST标量字段，JSON与未返回字段拒绝', async () => {
     const adapter = createDynamicCrudAdapter({ ...model(), sortFields: ['amount'] }, () => 'actor');
+    expect(adapter.config.sortFields).toEqual({amount:{}});
+    expect(adapter.config.fields.find(f=>f.key==='name')!.tableOrder)
+      .toBeLessThan(adapter.config.fields.find(f=>f.key==='amount')!.tableOrder!);
     expect(
       adapter.config.fields.find((item) => item.key === 'amount')?.sortable,
     ).toBe(true);
@@ -600,5 +602,24 @@ describe('后端元数据适配公共CRUD', () => {
       expect.any(String),
       {},
     );
+  });
+});
+
+
+describe('动态模型公共导入', () => {
+  it('未授权时隐藏入口，不允许把系统标识带入批量创建', async () => {
+    expect(createDynamicCrudAdapter(model(['QUERY']), () => 'user').config.apiService?.batchCreate).toBeUndefined();
+    const { config } = createDynamicCrudAdapter(model(), () => 'user');
+    await expect(config.apiService!.batchCreate!([{id:'fake'}])).rejects.toThrow('不可导入');
+    expect(service.createRecord).not.toHaveBeenCalled();
+  });
+  it('记录分配不同的请求键，提交当前表单允许的字段', async () => {
+    context.fields = [field('name')];
+    const {config} = createDynamicCrudAdapter(model(), () => 'user');
+    await config.apiService!.batchCreate!([{name:'甲'},{name:'乙'}]);
+    expect(service.createRecord).toHaveBeenCalledTimes(2);
+    const [a,b] = service.createRecord.mock.calls;
+    expect(a![2]).not.toEqual(b![2]);
+    expect(b![1]).toEqual({name:'乙'});
   });
 });

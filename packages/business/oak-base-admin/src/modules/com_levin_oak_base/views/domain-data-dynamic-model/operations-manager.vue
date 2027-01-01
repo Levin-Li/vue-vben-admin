@@ -31,6 +31,7 @@ import {
 } from 'ant-design-vue';
 
 import { dataModelService } from '../../api/data-model-service';
+import QueryOutput from './query-output.vue';
 import StandardQueryEditor from './standard-query-editor.vue';
 import {
   buildConditionDefinition,
@@ -118,7 +119,18 @@ function addHidden() {
 
 const showQueryCodes = ref(false);
 const hasCombination = ref(false);
+// 固定条件仍然留在接口契约中，未提交前可取消。
+function removeSystemInputs() {
+  if (!draft.value || conditionEnabled.value || hasCombination.value) return;
+  const removable = new Set(visibleInputs.value.filter(item => item.source === 'RECORD_SYSTEM').map(item=>item.key));
+  draft.value.queryInputs = draft.value.queryInputs?.filter(item=>!removable.has(item.key));
+}
+
 function chooseQueryMode(combined: boolean) {
+  if (combined && visibleInputs.value.length > 20 && !hasCombination.value) {
+    message.warning('组合查询最多 20 项，请先移除不需要的查询条件');
+    return;
+  }
   if (combined && !hasCombination.value) {
     conditionDraft.value = {
       type: 'AND',
@@ -798,7 +810,8 @@ async function save() {
           "
         />
       </Form.Item>
-      <Form.Item label="可以查看的内容">
+      <QueryOutput v-if="draft.code==='QUERY'" :operation="draft" :fields="responseCandidates" />
+      <Form.Item v-else label="可以查看的内容">
         <Select
           v-bind="selectViewport.select"
           v-model:value="draft.responseFields"
@@ -924,6 +937,10 @@ async function save() {
           class="col-span-full mb-2 flex flex-wrap items-center justify-between gap-2"
         >
           <strong>查询条件</strong>
+          <span class="text-xs">已选 {{ visibleInputs.length }} 项，组合查询最多 20 项</span>
+          <!-- 不改变隐藏条件和已有组合规则，仅在新建组合前提供显式精简入口。 -->
+          <Button v-if="!conditionEnabled && !hasCombination && visibleInputs.some(item=>item.source==='RECORD_SYSTEM')"
+            @click="removeSystemInputs">移除普通系统查询项</Button>
           <Button type="link" @click="showQueryCodes = !showQueryCodes">{{
             showQueryCodes ? '隐藏内部名称' : '显示内部名称'
           }}</Button>

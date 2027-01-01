@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OutputPosition from '../query-config/output-position.vue';
 import { Tooltip } from 'ant-design-vue';
 import type { ReportDataset, ReportDatasetField, ReportFormula, ReportParameter, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import type { ReportExternalMetadata } from '../../api/report-data-source-service';
@@ -32,6 +33,17 @@ const tabs=['输出字段','筛选条件','汇总后过滤条件','排序'];
 const sqlOnly=computed(()=>!!props.external||!!props.dataset.modelSources?.length);
 const readonly=computed(()=>!!props.disabled||!!props.dataset.sharedDatasetId);
 type ScopeCondition=NonNullable<ReportDataset['scopeConditions']>[number];
+// 只在编辑者明确操作时更新模型引用，数据集的字段和范围仍由保存端逐项校验。
+const outdated = computed(() => !props.external && props.dataset.modelSources?.some(ref => {
+  const source = props.catalog.sources.find(item => item.id === ref.id && item.modelKey === ref.key);
+  return source?.modelVersion && source.modelVersion !== ref.version;
+}));
+function refreshSources() {
+  if (readonly.value || !outdated.value) return;
+  delete props.dataset.modelSources;
+  syncModelSources(props.dataset,props.catalog);
+  emit('change');
+}
 const activeScopes=computed(()=>props.dataset.scopeConditions?.filter(condition=>condition.enabled)??[]);
 const removedScopes=computed(()=>props.dataset.scopeConditions?.filter(condition=>!condition.enabled)??[]);
 function removeScope(condition:ScopeCondition,event:MouseEvent){event.preventDefault();if(readonly.value||!canDisableScope(condition.kind,props.catalog))return;condition.enabled=false;emit('change');}
@@ -188,6 +200,7 @@ const queryPreview=computed(()=>{const name=(id:string)=>source(id)?.entityName?
 <template>
   <div class="query-dataset" data-query-dataset>
     <div class="query-header"><Input v-if="!modelQuery" :value="dataset.title??undefined" @update:value="value=>{if(String(value).trim())dataset.title=String(value);else delete dataset.title}" :disabled="readonly" aria-label="数据集名称" placeholder="数据集名称" :maxlength="128"/><Input v-if="!modelQuery" :value="dataset.remark??undefined" @update:value="value=>{if(String(value).trim())dataset.remark=String(value);else delete dataset.remark}" :disabled="readonly" aria-label="数据集备注" placeholder="备注（可选）" :maxlength="256"/><Button size="small" :disabled="readonly" @click="openParameters">{{standalone?'查询参数':'页面变量'}}</Button><Tag v-if="dataset.sharedDatasetId">公共引用 · 只读</Tag></div>
+    <div v-if="outdated">模型已更新，请刷新后核对输出字段、条件和排序。<Button :disabled="readonly" @click="refreshSources">更新模型版本</Button></div>
     <section class="query-source-region" aria-label="对象关系">
     <div class="query-objects"><label>业务对象 <Select v-bind="selectViewport.select" :get-popup-container="queryPopupContainer" :value="dataset.root" :disabled="readonly||modelQuery" aria-label="业务对象" :options="catalog.sources.map(item=>({value:item.id,label:reportSourceLabel(item)}))" show-search :filter-option="(input,option)=>filterCatalogOption(input,option)" @change="value=>emit('change-root',String(value))"/><code aria-label="业务对象别名">{{alias['root:'+dataset.root]}}</code></label><Button v-if="allowExternal" :disabled="readonly" @click="emit('select-source')">切换数据源</Button><Button :disabled="readonly||!available.length||dataset.relations.length>=7" @click="startRelation">＋ 添加关联对象</Button></div>
     <label v-if="logWindow" class="inline-flex items-center gap-2">创建时间 · 最近
@@ -204,7 +217,7 @@ const queryPreview=computed(()=>{const name=(id:string)=>source(id)?.entityName?
         <Input :value="field.title??undefined" @update:value="value=>{if(String(value).trim())field.title=String(value);else delete field.title}" :disabled="readonly" aria-label="输出字段名称" :maxlength="128" placeholder="显示名称"/>
         <select v-model="field.aggregation" :disabled="readonly||field.aggregation==='CALC'" aria-label="统计方式" @change="aggregationChange(field)"><option value="NONE">分组 / 明细</option><option value="COUNT">计数</option><option value="UNIQUE">去重计数</option><option v-for="(title,key) in {SUM:'求和',AVG:'平均值',MIN:'最小值',MAX:'最大值'}" :key="key" :value="key">{{title}}</option><option v-if="field.aggregation==='CALC'" value="CALC">表达式统计</option></select>
         <Select v-if="!modelQuery" v-bind="selectViewport.select" :get-popup-container="queryPopupContainer" :value="field.attributeGroups" @update:value="value=>setAttributeGroups(field,value)" :max-tag-count="2" mode="tags" :disabled="readonly" aria-label="权限分组" placeholder="未分组" :options="[...new Set(dataset.fields.flatMap(item=>item.attributeGroups??[]))].map(value=>({value,label:value}))"/>
-        <div><Tooltip title="上移输出字段" :trigger="['hover','focus']"><button type="button" :disabled="readonly||index===0" aria-label="上移输出字段" @click="dataset.fields.splice(index-1,0,dataset.fields.splice(index,1)[0]!)">↑</button></Tooltip><Tooltip title="下移输出字段" :trigger="['hover','focus']"><button type="button" :disabled="readonly||index===dataset.fields.length-1" aria-label="下移输出字段" @click="dataset.fields.splice(index+1,0,dataset.fields.splice(index,1)[0]!)">↓</button></Tooltip><button type="button" :disabled="readonly" @click="removeField(index)">删除</button></div>
+        <div><OutputPosition :index="index" :count="dataset.fields.length" :disabled="readonly" @move="step=>dataset.fields.splice(index+step,0,dataset.fields.splice(index,1)[0]!)"/><button type="button" :disabled="readonly" @click="removeField(index)">删除</button></div>
       </div>
     </section>
     <section v-show="tab==='筛选条件'">

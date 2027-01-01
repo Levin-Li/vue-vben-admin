@@ -321,7 +321,7 @@ button {
 }
 button:focus-visible {
   outline: 2px solid hsl(var(--primary));
-  outline-offset: 2px;
+  outline-offset: 0.125rem;
 }
 button:disabled {
   cursor: default;

@@ -200,3 +200,18 @@ it('切换核对对象和待应用输入后，旧动作引用失效，配置引�
     wrapper.unmount();
   }
 });
+
+it('固定投影只接受与显示列顺序一致的位置键', async () => {
+  const {viewer,wrapper} = setup();
+  try {
+    const answer = (outputFieldIds:string[]) => ({...result,result:{...result.result,outputFieldIds}});
+    viewer.previewSlice.mockResolvedValue(answer(['field-0','field-1']));
+    await action('results')!.run();
+    expect(surface()?.feedback).toContain('完整查询结果');
+    viewer.previewSlice.mockResolvedValue(answer(['field-1','field-0']));
+    await action('results')!.run();
+    expect(surface()?.feedback).toContain('未验证');
+  } finally {
+    wrapper.unmount();
+  }
+});

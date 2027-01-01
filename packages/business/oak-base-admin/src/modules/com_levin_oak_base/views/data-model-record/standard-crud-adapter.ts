@@ -16,6 +16,7 @@ import type {
 
 import { reactive, ref } from 'vue';
 import { isApiErrorNotified } from '@levin/admin-framework/framework-commons/app/api';
+import { downloadRecordTemplate, importValues } from './record-import';
 import { ids } from './relations';
 
 import { dataModelService } from '../../api/data-model-service';
@@ -110,6 +111,7 @@ export function createDynamicCrudAdapter(
   const queryContext = reactive<{ value?: DataModelFormContext }>({});
   let pendingCreate: DataModelOperationCode = 'CREATE';
   let requestKey = '';
+  let copySource: Record<string, unknown> | undefined;
   let formGeneration = 0;
   const relationRevision = ref(0);
   function saveRequest<T>(request: Promise<T>, fallback: string) {
@@ -276,6 +278,10 @@ export function createDynamicCrudAdapter(
           : undefined,
     };
   });
+  // 已发布的输出顺序作为公共列表初始顺序，用户仍可在列设置调整。
+  const order = new Map([...listNames].map((key,index)=>[key,index]));
+  for (const field of fields) field.tableOrder = order.get(field.key);
+
   for (const input of model.queryInputs || []) {
     const business = model.fields.find((field) => field.name === input.field);
     const base = business
@@ -370,6 +376,8 @@ export function createDynamicCrudAdapter(
   async function prepareCreate() {
     const request = ++formGeneration;
     const code = pendingCreate;
+    const source = copySource;
+    copySource = undefined;
     pendingCreate = 'CREATE';
     assertOperation(code);
     const received = await loadContext(code);
@@ -391,6 +399,15 @@ export function createDynamicCrudAdapter(
       ),
       ...recordScopeValues(activeFormFields(), received.scope),
     };
+    // 仅复制当前列表已经返回且新建允许写入的普通字段。唯一键、归属、关联和有默认值的字段重新选择。
+    if (source && code === 'CREATE') {
+      for (const field of activeFormFields()) {
+        if (field.source === 'BUSINESS' && !field.uniqueValue && !field.relation &&
+            !field.readOnly && !field.serverManaged && field.defaultValue == null &&
+            listNames.has(field.name) && Object.hasOwn(source,field.name) && source[field.name] != null)
+          Object.assign(defaults,{[field.name]:source[field.name]});
+      }
+    }
     return defaults;
   }
   async function loadEditRecord(row: Record<string, unknown>) {
@@ -454,6 +471,10 @@ export function createDynamicCrudAdapter(
         continue;
       let value = input[field.name];
       const original = form.original?.[field.name];
+      // 省略未变化的文本和整数，避免回写流程绑定状态。显式清空仍提交。
+      if (form.operation === 'EDIT' && form.original &&
+          ['BIG_INTEGER','INTEGER','STRING'].includes(field.type) &&
+          Object.hasOwn(form.original, field.name) && Object.is(value,original)) continue;
       // 公共日期控件只负责交互；未变的秒级投影恢复原始微秒值。
       if (
         original &&
@@ -482,6 +503,8 @@ export function createDynamicCrudAdapter(
     let inputFields: string[] = [];
     if (op === 'list')
       inputFields = (model.queryInputs || []).map((field) => field.key);
+    else if (op === 'batchCreate')
+      inputFields = importFields().map((field) => field.name);
     else if (op === 'create' || op === 'update')
       inputFields = activeFormFields()
         // 只读归属由已返回formContext提供展示入口；提交仍由独立只读/归属白名单排除。
@@ -508,7 +531,7 @@ export function createDynamicCrudAdapter(
         'orderDir',
       ])
         inputNames.add(key);
-    if (op !== 'create') for (const key of identityFields) inputNames.add(key);
+    if (op !== 'create' && op !== 'batchCreate') for (const key of identityFields) inputNames.add(key);
     // 公共编辑器会补原记录租户作为定位条件，写入范围仍由 EDIT 元数据收窄。
     if (
       op === 'update' &&
@@ -555,6 +578,33 @@ export function createDynamicCrudAdapter(
   }
   const permission = (code: DataModelOperationCode) =>
     operation(code)?.permissionExpr || '__dynamic_operation_unavailable__';
+  // 导入与单行新增共用授权及服务；不使用当前编辑窗口的归属和操作。
+  function importFields() {
+    return initialCreate.filter((field) => field.source === 'BUSINESS' && !field.readOnly);
+  }
+  const importKeys = new WeakMap<object,string>();
+  async function batchCreate(rows: Record<string, unknown>[]) {
+    assertOperation('CREATE');
+    const identity = context();
+    const received = await loadContext('CREATE', undefined, undefined, true);
+    const active = operationFormFields(received.fields,model.fields,received.scope);
+    const values = importValues(active.filter((field) => field.source === 'BUSINESS'),rows);
+    const scope = recordScopeValues(active,received.scope);
+
+    // 同一预检行重试沿用请求键。失败停止，明确已经提交的前缀，禁止自动重放。
+    for (const [index,row] of rows.entries()) {
+      if (context() !== identity) throw new Error('身份已切换，请重新加载');
+      const key = importKeys.get(row) ?? crypto.randomUUID();
+      importKeys.set(row,key);
+      try {
+        await dataModelService.createRecord(model.key,values[index]!,key,scope);
+      } catch {
+        throw new Error(`本批第 ${index+1} 条未确认成功，前 ${index} 条已提交，请先刷新核对再继续`);
+      }
+    }
+    return { count: rows.length };
+  }
+
   const config: CrudPageConfig = reactive({
     apiBase: `/DataModel/${model.key}`,
     tenantObject: true,
@@ -584,25 +634,10 @@ export function createDynamicCrudAdapter(
     dataAttrPolicyProvider: policy,
     prepareCreate,
     loadEditRecord,
-    transformSubmit: (input, editing) => {
-      if (!editing || !form.original || form.operation !== 'EDIT') return input;
-      // 动态记录按字段局部更新。普通表单不能原样回写绑定状态，显式清空仍保留。
-      const unchanged = new Set<string>();
-      for (const field of activeFormFields()) {
-        if (
-          field.source === 'BUSINESS' &&
-          ['BIG_INTEGER', 'INTEGER', 'STRING'].includes(field.type) &&
-          Object.hasOwn(form.original, field.name) &&
-          Object.is(input[field.name], form.original[field.name])
-        )
-          unchanged.add(field.name);
-      }
-      return Object.fromEntries(
-        Object.entries(input).filter(([key]) => !unchanged.has(key)),
-      );
-    },
+    // 表头和虚拟列仅允许映射到本次运行目录授权的字段。
     sortFields: Object.fromEntries((model.sortFields ?? []).map((key) => [key, {}])),
     apiService: {
+      ...(allowed('CREATE') && importFields().length ? {batchCreate} : {}),
       list: async (input: Record<string, unknown> = {}) => {
         assertOperation('QUERY');
         const condition = {
@@ -749,6 +784,10 @@ export function createDynamicCrudAdapter(
     relationRevision,
     queryContext,
     allowed,
+    downloadTemplate() {
+      assertOperation('CREATE');
+      downloadRecordTemplate(model.title, importFields());
+    },
     customCreates: (model.operations || []).filter(
       (item) =>
         allowed(item.code) &&
@@ -756,9 +795,11 @@ export function createDynamicCrudAdapter(
         item.target === 'OBJECT' &&
         item.executionType === 'CREATE_RECORD',
     ),
-    chooseCreate(code: DataModelOperationCode) {
+    chooseCreate(code: DataModelOperationCode, source?: Record<string, unknown>) {
+      copySource = undefined;
       assertOperation(code);
       pendingCreate = code;
+      copySource = source;
       config.allowCreate = true;
       config.createPermission = permission(code);
     },

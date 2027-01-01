@@ -83,6 +83,16 @@
       "total": 3
     }
   ],
+  "modules/com_levin_oak_base/views/client-app/index.vue": [
+    {
+      "ref": "/TenantSite/list",
+      "status": "已定位",
+      "entries": [
+        "row-actions · Button · 复制对接参数 · @click · copyParams"
+      ],
+      "total": 1
+    }
+  ],
   "modules/com_levin_oak_base/views/customer/index.vue": [
     {
       "ref": "/LegalSubject/list",
@@ -945,26 +955,10 @@
   ],
   "modules/com_levin_oak_base/views/report-designer/index.vue": [
     {
-      "ref": "/ReportDefinition/getDraft",
-      "status": "已定位",
-      "entries": [
-        "Button · @click · save"
-      ],
-      "total": 1
-    },
-    {
       "ref": "/ReportDefinition/previewSlice",
       "status": "已定位",
       "entries": [
         "ReportRuntimeView · :reader · previewReader"
-      ],
-      "total": 1
-    },
-    {
-      "ref": "/ReportDefinition/workingQuery",
-      "status": "已定位",
-      "entries": [
-        "ReportRuntimeView · :query · queryPreview"
       ],
       "total": 1
     },
@@ -1028,40 +1022,14 @@
       "total": 2
     },
     {
-      "ref": "/ReportDefinition/workingPage",
-      "status": "共用",
-      "entries": [
-        "Button · 预览当前设计 · @click · workingPreview",
-        "ReportDesignEditor · @preview-step · workingPreview"
-      ],
-      "total": 2
-    },
-    {
       "ref": "/ReportDefinition/getDraft",
       "status": "共用",
       "entries": [
-        "Button · 预览已保存草稿 · @click · preview",
-        "ReportDesignEditor · @preview-saved-dataset · preview"
+        "Button · @click · save",
+        "Button · 保存并预览 · @click · saveAndPreview",
+        "ReportDesignEditor · @save-preview-dataset · savePreviewDataset"
       ],
-      "total": 2
-    },
-    {
-      "ref": "/ReportDefinition/datasetPage",
-      "status": "共用",
-      "entries": [
-        "Button · 预览已保存草稿 · @click · preview",
-        "ReportDesignEditor · @preview-saved-dataset · preview"
-      ],
-      "total": 2
-    },
-    {
-      "ref": "/ReportDefinition/page",
-      "status": "共用",
-      "entries": [
-        "Button · 预览已保存草稿 · @click · preview",
-        "ReportDesignEditor · @preview-saved-dataset · preview"
-      ],
-      "total": 2
+      "total": 3
     },
     {
       "ref": "/ReportDefinition/releaseEditLease",
@@ -1092,6 +1060,39 @@
         "onActivated"
       ],
       "total": 2
+    },
+    {
+      "ref": "/ReportDefinition/getDraft",
+      "status": "待核对",
+      "entries": [
+        "Button · 预览已保存草稿 · @click · preview",
+        "ReportDesignEditor · @preview-saved-dataset · preview",
+        "Button · 保存并预览 · @click · saveAndPreview",
+        "ReportDesignEditor · @save-preview-dataset · savePreviewDataset"
+      ],
+      "total": 4
+    },
+    {
+      "ref": "/ReportDefinition/datasetPage",
+      "status": "待核对",
+      "entries": [
+        "Button · 预览已保存草稿 · @click · preview",
+        "ReportDesignEditor · @preview-saved-dataset · preview",
+        "Button · 保存并预览 · @click · saveAndPreview",
+        "ReportDesignEditor · @save-preview-dataset · savePreviewDataset"
+      ],
+      "total": 4
+    },
+    {
+      "ref": "/ReportDefinition/page",
+      "status": "待核对",
+      "entries": [
+        "Button · 预览已保存草稿 · @click · preview",
+        "ReportDesignEditor · @preview-saved-dataset · preview",
+        "Button · 保存并预览 · @click · saveAndPreview",
+        "ReportDesignEditor · @save-preview-dataset · savePreviewDataset"
+      ],
+      "total": 4
     },
     {
       "ref": "/ReportDefinition/designCapabilities",
@@ -1197,11 +1198,10 @@
       "operation": "com.levin.oak.base:平台数据-报表定义::新增",
       "refresh": 0,
       "entries": [
-        "actions · Button · 重新打开报表（重置筛选和图表选择） · @click · reopenReport",
         "watch · reportId · context",
         "onActivated"
       ],
-      "total": 3
+      "total": 2
     }
   ],
   "modules/com_levin_oak_base/views/role/index.vue": [

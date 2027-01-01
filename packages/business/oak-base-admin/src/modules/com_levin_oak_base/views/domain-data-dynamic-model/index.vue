@@ -394,8 +394,7 @@ function newField(): DataModelField {
     type: 'STRING',
     nullable: true,
     length: 255,
-    precision: 78,
-    scale: 18,
+
   });
 }
 
@@ -403,6 +402,7 @@ function setFieldType(
   field: DataModelField,
   type: DataModelField['type'] | 'RELATION',
 ) {
+  if (!['STRING','INTEGER','BIG_INTEGER','UUID'].includes(type)) field.uniqueValue = false;
   if (type === 'RELATION') {
     field.type = 'TEXT';
     field.relation = { target: 'USER', label: 'name' };
@@ -419,7 +419,7 @@ function setFieldType(
   if (type === 'STRING') field.length ??= 255;
   if (type === 'DECIMAL' || type === 'MONEY') {
     field.precision ??= 38;
-    field.scale ??= type === 'MONEY' ? 8 : 6;
+    field.scale ??= type === 'MONEY' ? 2 : 6;
   }
   field.queryOperators = (field.queryOperators || []).filter((operator) =>
     allowedQueryOperators(type).includes(operator),
@@ -1239,6 +1239,10 @@ watch(metadataContext, () => {
         />
         <Form.Item label="允许留空">
           <Switch v-model:checked="rowDraft.nullable" />
+        </Form.Item>
+        <Form.Item v-if="['STRING','INTEGER','BIG_INTEGER','UUID'].includes(rowDraft.type)" label="租户内唯一">
+          <Switch v-model:checked="rowDraft.uniqueValue" aria-label="租户内唯一" />
+          <span class="ml-2 text-xs">非空值不得重复，生效后不能直接取消</span>
         </Form.Item>
         <Form.Item label="数据权限组">
           <div class="flex gap-2">

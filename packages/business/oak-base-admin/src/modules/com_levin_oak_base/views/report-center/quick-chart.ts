@@ -19,6 +19,7 @@ import {
   validateReportDesign,
 } from './report-design';
 import { appendLayoutItem } from './report-layout';
+import { syncModelSources } from './report-dataset-catalog';
 import { syncScopeConditions } from './report-scope-conditions';
 import { tenantReportSource } from '../../report-agent-boundary';
 
@@ -576,6 +577,8 @@ export function buildCharts(
         },
       ];
     }
+    // 与手工选择主对象一致，写入本次所选动态模型的同步版本。
+    syncModelSources(dataset, catalog);
     syncScopeConditions(dataset, catalog);
     const chart = addComponent(design, dataset.id);
     chart.title = title;

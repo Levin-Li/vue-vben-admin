@@ -245,3 +245,10 @@ it('平台规则同时约束字段检索、直接配置与关联键，不允许�
     expect(()=>previewSummary({ rows:[['凭据内容',1]] },['说明','计数'])).toThrow(/分享/);
   } finally { initializeAgentSensitiveFields() }
 });
+
+it('快捷制图保存已授权动态模型及版本，保留原目录', () => {
+  const source = { ...catalog.sources[0], modelKey: 'sales', modelVersion: 3 };
+  const result = buildCharts(newReportDesign('月报'), { sources: [source], relations: [] },
+    JSON.stringify({ title: '月报', source: 'orders', group: 'kind', metric: ['SUM','price'] }));
+  expect(result.datasets[0]?.modelSources).toEqual([{ id: 'orders', key: 'sales', version: 3 }]);
+});

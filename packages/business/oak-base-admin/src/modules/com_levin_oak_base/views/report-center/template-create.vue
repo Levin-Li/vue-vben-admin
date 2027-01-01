@@ -13,8 +13,7 @@ import {
   currentGlobalTenantId,
 } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
 import { useUserStore } from '@vben/runtime/stores';
-import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
-import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
+import { usePermission } from '@levin/admin-framework/framework-commons/permission';
 import type {
   ReportDefinitionManagementService,
   ReportSourceCatalog,
@@ -24,7 +23,8 @@ import { planReport } from '../../report-plan';
 
 const props = defineProps<{ service: ReportDefinitionManagementService }>();
 const emit = defineEmits<{ created: [] }>();
-const { hasPermission } = useRbacAccess();
+// 从实际接口声明核验目录、新增和回读权限，缺少声明时拒绝。
+const permission = usePermission();
 const user = useUserStore();
 const visible = ref(false),
   keyword = ref(''),
@@ -38,7 +38,7 @@ const selected = shallowRef<Template>();
 let generation = 0;
 const allowed = computed(() =>
   ['catalog', 'create', 'getDraft'].every((method) =>
-    hasPermission(buildApiMethodPermissions(props.service, method)),
+    permission.canCall(props.service, method),
   ),
 );
 const results = computed(() =>

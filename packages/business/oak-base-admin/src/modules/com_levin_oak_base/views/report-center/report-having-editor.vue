@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Tooltip } from 'ant-design-vue';
-import type { ReportDataset, ReportDatasetField, ReportHaving, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
-import { computed, ref } from 'vue';
+import QuerySort from '../query-config/query-sort.vue';
+import type { ReportDataset, ReportHaving, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
+import { computed } from 'vue';
 import ReportLogicEditor from './report-logic-editor.vue';
 import { ensureFieldIds } from './report-projection';
 import { noValue } from './report-operators';
@@ -16,11 +16,8 @@ const options = computed(() => props.dataset.fields.map((field, index) => {
   return { field, index, label: (index + 1) + '. ' + label + (field.aggregation === 'NONE' ? '' : '（' + statistics[field.aggregation] + '）') };
 }));
 const metrics = computed(() => options.value);
-const sorted = computed(() => options.value.filter(o => o.field.sort)
-  .sort((a,b) => (a.field.sortPriority ?? 65) - (b.field.sortPriority ?? 65)));
-const available = computed(() => options.value.filter(o => !o.field.sort));
 const errors = computed(() => resultErrors(props.dataset,props.catalog));
-const drag = ref<number>();
+
 const needsDatabase = computed(() => !!props.dataset.aggregationMode || props.dataset.root === 'dailyAccess');
 function typeOf(item: ReportHaving) {
   const field = metrics.value.find(o => o.field.fieldId === item.fieldId)?.field;
@@ -53,32 +50,6 @@ function setOperator(item: ReportHaving, operator: ReportHaving['operator']) {
   if (noValue(operator)) delete item.literal;
   else item.literal ??= '';
 }
-function priority(fields: ReportDatasetField[]) {
-  fields.forEach((field,i) => { field.sortPriority = i+1; });
-}
-function addSort(event: Event) {
-  const input = event.target as HTMLSelectElement;
-  const option = available.value.find(o => String(o.index) === input.value);
-  input.value = '';
-  if (props.disabled || !option) return;
-  const fields = sorted.value.map(o => o.field);
-  option.field.sort = 'ASC';
-  option.field.nulls = 'LAST';
-  priority([...fields, option.field]);
-}
-function removeSort(field: ReportDatasetField) {
-  delete field.sort;
-  delete field.nulls;
-  delete field.sortPriority;
-  priority(sorted.value.map(o => o.field));
-}
-function move(from: number | undefined, to: number) {
-  if (props.disabled || from == null || from === to || to < 0 || to >= sorted.value.length) return;
-  const fields = sorted.value.map(o => o.field);
-  fields.splice(to,0,fields.splice(from,1)[0]!);
-  priority(fields);
-  drag.value = undefined;
-}
 </script>
 <template>
   <fieldset data-report-step="result" :disabled="disabled" class="grid gap-3 rounded border p-3">
@@ -108,25 +79,7 @@ function move(from: number | undefined, to: number) {
       <button type="button" @click="removeCondition(i)">移除统计条件</button>
     </div>
     </template>
-    <div class="flex flex-wrap items-center gap-3">
-      <strong>排序设置</strong>
-      <select aria-label="添加排序字段" value="" :disabled="!available.length" @change="addSort">
-        <option value="">＋ 添加排序字段</option>
-        <option v-for="o in available" :key="o.index" :value="o.index">{{ o.label }}</option>
-      </select>
-      <small class="text-muted-foreground">从上到下依次排序，再取前 N 条。拖动调整优先级，不改变展示列顺序。</small>
-    </div>
-    <div v-for="(o,i) in sorted" :key="o.index" class="flex flex-wrap items-center gap-2" :draggable="!disabled"
-      @dragstart.stop="drag = i" @dragend="drag = undefined" @dragover.prevent @drop.prevent.stop="move(drag,i)">
-      <span class="cursor-move">⠿ 第 {{ i+1 }} 顺位</span><span class="flex-1">{{ o.label }}</span>
-      <select v-model="o.field.sort" :aria-label="'排序方向 ' + (i+1)"><option value="ASC">升序</option><option value="DESC">降序</option></select>
-      <select :aria-label="'空值位置 ' + (i+1)" :value="o.field.nulls ?? ''" @change="event => o.field.nulls = (event.target as HTMLSelectElement).value as 'FIRST' | 'LAST'">
-        <option value="" disabled>沿用原规则</option><option value="FIRST">空值在前</option><option value="LAST">空值在后</option>
-      </select>
-      <Tooltip :title="'上移排序 ' + (i+1)" :trigger="['hover','focus']"><button type="button" :aria-label="'上移排序 ' + (i+1)" :disabled="!i" @click="move(i,i-1)">↑</button></Tooltip>
-      <Tooltip :title="'下移排序 ' + (i+1)" :trigger="['hover','focus']"><button type="button" :aria-label="'下移排序 ' + (i+1)" :disabled="i+1 === sorted.length" @click="move(i,i+1)">↓</button></Tooltip>
-      <button type="button" @click="removeSort(o.field)">移除排序</button>
-    </div>
+    <QuerySort :options="options" :disabled="disabled" />
     <small v-for="error in errors" :key="error" role="alert" class="text-destructive">{{ error }}</small>
   </fieldset>
 </template>

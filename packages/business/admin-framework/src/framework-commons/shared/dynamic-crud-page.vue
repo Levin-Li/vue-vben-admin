@@ -2595,8 +2595,9 @@ const tableFields = computed(() =>
     .filter((field) => dataAttrAccess.allowed('list', 'output', field))
     .sort(
       (left, right) =>
-        (getPageDisplayHeader(left.key)?.order ?? Number.MAX_SAFE_INTEGER) -
-        (getPageDisplayHeader(right.key)?.order ?? Number.MAX_SAFE_INTEGER),
+        // 模型列表的输出顺序不应改变新增、编辑、详情的表单顺序。
+        (getPageDisplayHeader(left.key)?.order ?? left.tableOrder ?? Number.MAX_SAFE_INTEGER) -
+        (getPageDisplayHeader(right.key)?.order ?? right.tableOrder ?? Number.MAX_SAFE_INTEGER),
     ),
 );
 

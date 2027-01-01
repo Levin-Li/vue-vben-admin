@@ -394,7 +394,7 @@ async function preview(
         chart.combine ||
         !dataset ||
         dataset.sharedDatasetId ||
-        dataset.dataSourceId ||
+        (dataset.dataSourceId && dataset.dataSourceId !== '__system__') ||
         c.outputRestricted ||
         c.localParameters?.some((p) => p.required) ||
         !dataset.fields.some((f) => f.aggregation !== 'NONE') ||
@@ -431,6 +431,14 @@ async function preview(
           new AbortController().signal,
         );
         check();
+        // 固定投影的服务端列键按数据集原始下标生成，必须逐列同序对应。
+        const matchedColumns = c.outputFieldIds.length === r?.outputFieldIds?.length &&
+          c.outputFieldIds.every((id,index) => {
+            const actual = r?.outputFieldIds?.[index];
+            if (actual === id) return true;
+            const position = dataset.fields.findIndex(field => field.fieldId === id);
+            return !chart.chartSelection && position >= 0 && actual === 'field-' + position;
+          });
         if (
           !r ||
           file ||
@@ -439,8 +447,7 @@ async function preview(
           !Number.isSafeInteger(stats.total) ||
           stats.total < r.rows.length ||
           r.snapshotId !== String(version.expectedDefinitionVersion) ||
-          JSON.stringify(c.outputFieldIds) !==
-            JSON.stringify(r.outputFieldIds) ||
+          !matchedColumns ||
           !!r.pivot !== !!chart.pivot
         )
           throw Error('输出版本或列变化');
