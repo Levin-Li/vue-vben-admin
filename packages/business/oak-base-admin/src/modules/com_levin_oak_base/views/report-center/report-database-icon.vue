@@ -43,5 +43,5 @@ const key=computed(()=>{
 </template>
 <style scoped>
 .database-logo { display:inline-block; flex:none; width:1.375rem; height:1.375rem; object-fit:contain; vertical-align:middle; color:hsl(var(--foreground)); }
-:global(.dark) img.database-logo { background:white; border-radius:0.25rem; }
+.dark img.database-logo { background:white; border-radius:0.25rem; }
 </style>
