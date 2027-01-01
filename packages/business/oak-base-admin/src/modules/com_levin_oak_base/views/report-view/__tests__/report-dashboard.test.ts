@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   dashboardError,
+  displayDashboard,
   dashboardMenus,
   tabSurface,
 } from '../report-dashboard';
@@ -47,6 +48,8 @@ describe('大屏展示边界', () => {
     const design = reactive(newReportDesign('看板'));
     const wrapper = mount(DashboardEditor, { props: { design, disabled: false } });
     try {
+      expect(wrapper.get('summary').text()).toBe('大屏轮播设置');
+      expect(wrapper.findAll('input[type="number"]').map(item => (item.element as HTMLInputElement).value)).toEqual(['30','10']);
       const toggle = wrapper.get('input[type="checkbox"]');
       expect((toggle.element as HTMLInputElement).checked).toBe(false);
       expect(design.dashboard).toBeUndefined();
@@ -64,6 +67,47 @@ describe('大屏展示边界', () => {
       expect(design.dashboard?.tabsEnabled).toBe(false);
     } finally { wrapper.unmount(); }
   });
+  it('明确开启后每个授权图表一屏，排除查询来源、装饰与两类无权组件', () => {
+    const auto: ReportRuntimePage = {
+      ...page, dashboard:{...board,tabsEnabled:true,tabs:[],rotateSeconds:10},
+      components:[
+        ...page.components,
+        {...page.components[0]!,id:'input',queryOnly:true},
+        {...page.components[0]!,id:'secret',outputRestricted:true},
+        {...page.components[0]!,id:'header',type:'DECORATION'},
+      ],
+    };
+    const visible = displayDashboard(auto,id => id==='shared');
+    expect(visible?.tabs.map(tab => tab.componentIds)).toEqual([['a'],['b']]);
+    expect(visible?.rotateSeconds).toBe(10);
+    expect(tabSurface(auto,1,visible).components.map(c=>c.id)).toEqual(['b']);
+    const last = displayDashboard(auto,id => id!=='a');
+    expect(last?.rotateSeconds).toBe(0);
+    expect(tabSurface(auto,1,last).components.map(c=>c.id)).toEqual(['a']);
+    expect(tabSurface(auto,0,displayDashboard(auto,()=>true)).components).toEqual([]);
+    expect(auto.dashboard?.tabs).toEqual([]);
+    expect(auto.dashboard?.rotateSeconds).toBe(10);
+  });
+
+  it('旧版和关闭时不自动分屏，自定义单页不轮播，零间隔仍可手动切换', () => {
+    const legacy = {...page,dashboard:{...board,tabs:[],rotateSeconds:0}};
+    expect(displayDashboard(legacy)?.tabs).toEqual([]);
+    expect(tabSurface(legacy,0)).toBe(legacy);
+    const off = {...page,dashboard:{...board,tabsEnabled:false}};
+    expect(displayDashboard(off)).toMatchObject({tabs:[],rotateSeconds:0,refreshSeconds:30});
+    expect(tabSurface(off,0)).toBe(off);
+    const single = {...page,dashboard:{...board,tabsEnabled:true,tabs:board.tabs.slice(0,1)}};
+    expect(displayDashboard(single)?.rotateSeconds).toBe(0);
+    expect(tabSurface(single,0).components.map(c=>c.id)).toEqual(['a','b','shared']);
+    const manual = {...legacy,dashboard:{...legacy.dashboard,tabsEnabled:true}};
+    expect(displayDashboard(manual)?.rotateSeconds).toBe(0);
+    expect(tabSurface(manual,1).components.map(c=>c.id)).toEqual(['b']);
+    for(const tabs of [[],board.tabs.slice(0,1)]) {
+      expect(dashboardError({...board,tabs,rotateSeconds:10},new Set(['a']))).toBe('');
+      expect(dashboardError({...board,tabs,rotateSeconds:4},new Set(['a']))).toBeTruthy();
+    }
+  });
+
   it('配置区只保留主题、间隔和页签，编辑时不清空原有链接', async () => {
     const design = newReportDesign('销售');
     design.dashboard = { ...board, tabs: [], links: ['/clob/V1/Customer'] };

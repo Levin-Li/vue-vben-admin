@@ -1,3 +1,4 @@
+import type { VisualKind } from '../report-view/visuals/options';
 import { localEditorCycle } from '@levin/admin-framework/framework-commons/shared/ui-semantics';
 import { validHeight } from './report-size';
 import { interactionError } from './report-interactions';
@@ -9,7 +10,7 @@ import { addComponent, addDataset, addParameter, duplicateComponent } from './re
 import { backgroundImage } from '../report-view/report-background';
 import { bindStarts, buildQuickDataset, emptyQuickChart } from './report-quick-chart';
 import { appendLayoutItem } from './report-layout';
-import { defaultProjection, ensureFieldIds, projectionError, projectionOptions } from './report-projection';
+import { defaultProjection, ensureFieldIds, projectionError, projectionOptions, visualProjection } from './report-projection';
 import { syncScopeConditions } from './report-scope-conditions';
 import { resultErrors } from './report-result-rules';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './report-source-kind';
@@ -136,8 +137,38 @@ export function useReportEditorSession(
     if (design.value.datasets[0]) ensureFieldIds(design.value, design.value.datasets[0]);
     editingChart.value = chart.id;
   }
+  // 图表库和旧类型下拉共用切换入口。专属图表仅复用后台有序列投影。
+  function changeVisual(chart: ReportComponent, kind: VisualKind) {
+    if (props.disabled || chart.visual?.kind === kind) return;
+    const visual = chart.visual;
+    if (chart.type !== 'TABLE') changeChartType(chart, 'TABLE');
+    delete chart.sheet;
+    delete chart.treeFields;
+    delete chart.pivot;
+    delete chart.chartSelection;
+    delete chart.interactions;
+    delete chart.formatRules;
+    delete chart.showTable;
+    chart.visual = { ...visual, kind };
+    if (!['DIAL','RING','PROGRESS','LIQUID'].includes(kind)) {
+      delete chart.visual.min;
+      delete chart.visual.max;
+    }
+    const dataset = design.value.datasets.find(item => item.id === chart.dataset);
+    chart.selectedFields = dataset ? visualProjection(chart.visual, projectionOptions(dataset, catalogFor(dataset)), chart.selectedFields) : [];
+  }
+
   function changeChartType(chart: ReportComponent, type: ReportComponent['type']) {
-    if (props.disabled || chart.type === type) return;
+    if (props.disabled || (chart.type === type && !chart.visual?.kind)) return;
+    if (type === 'DECORATION' || type === 'TABLE') delete chart.visual;
+    else if (chart.visual?.kind) {
+      delete chart.visual.kind;
+      delete chart.visual.yoy;
+      delete chart.visual.mom;
+      delete chart.visual.trend;
+      delete chart.visual.min;
+      delete chart.visual.max;
+    }
     const previous = chart.type;
     if(type==='DECORATION'||type==='METRIC') delete chart.interactions;
     if(type==='DECORATION'){delete chart.printOptions;delete chart.formatRules;}
@@ -199,6 +230,10 @@ export function useReportEditorSession(
     const chart = design.value.components.find((item) => item.id === editingChart.value);
     if (save && chart && !validHeight(chart)) { message.warning('请输入大于 0 的卡片总高度（rem）'); return; }
     if (save && chart && !chart.title.trim()) { message.warning('请填写图表名称'); return; }
+    if (save && chart?.visual && (chart.visual.min ?? 0) >= (chart.visual.max ?? 100)) {
+      message.warning('最小值必须小于最大值');
+      return;
+    }
     let generated: ReportDataset | undefined;
     if (save && chart && chart.type !== 'DECORATION' && quickChart.value) {
       try {
@@ -279,7 +314,10 @@ export function useReportEditorSession(
       component.bindings = { ...design.value.datasets.find((item) => item.id === dataset)?.parameterBindings };
       component.selectedFields = [];
       const selected = design.value.datasets.find((item) => item.id === dataset);
-      if (selected) ensureFieldIds(design.value, selected);
+      if (selected) {
+        ensureFieldIds(design.value, selected);
+        if (component.visual?.kind) component.selectedFields = defaultProjection(component, selected, catalogFor(selected));
+      }
     };
     if (Object.keys(component.bindings).length === 0) {
       apply();
@@ -310,6 +348,7 @@ export function useReportEditorSession(
     openChart,
     beginAddChart,
     changeChartType,
+    changeVisual,
     advancedChart,
     closeChart,
     copyChart,

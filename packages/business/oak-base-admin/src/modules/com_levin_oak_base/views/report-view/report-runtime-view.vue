@@ -41,7 +41,8 @@ import ReportPresets from './report-presets.vue';
 import type { Snapshot } from './report-presets';
 import { resolvePreset } from './report-presets';
 import ReportRuntimeCard from './report-runtime-card.vue';
-import {tabSurface} from './report-dashboard';
+import { provideChartSwitch } from './visuals/motion';
+import {displayDashboard, tabSurface} from './report-dashboard';
 import ReportDashboardToolbar from './report-dashboard-toolbar.vue';
 import ReportSurface from './report-surface.vue';
 import { formatReportNumber } from './report-number-format';
@@ -327,8 +328,14 @@ function applyPreset(snapshot?:Snapshot) {
 }
 const showDetail=ref(false);
 const tabIndex=ref(0);
+const resetChartSwitch = provideChartSwitch(tabIndex);
+// 工具栏和当前屏幕共用同一份可见页签，权限变化后及时修正页码。
+const dashboard = computed(() => displayDashboard(props.page, id => !runtime.value.canQuery(id)));
+watch(() => dashboard.value?.tabs.length, count => {
+  if (tabIndex.value >= (count ?? 0)) tabIndex.value = 0;
+});
 const surface=computed(()=>{
-  const selected=tabSurface(props.page,tabIndex.value);
+  const selected=tabSurface(props.page,tabIndex.value,dashboard.value);
   const components=selected.components.filter(c=>!c.queryOnly);
   if (!props.page.styleDefaults?.hideRestrictedCharts) return {...selected,components};
   const visible=components.filter(c=>!c.outputRestricted && !state.value.components[c.id]?.restricted);
@@ -420,6 +427,7 @@ watch(
 
     showDetail.value=false;
     tabIndex.value=0;
+    resetChartSwitch();
     runtime.value.dispose();
     runtime.value = createReportRuntime(props.page, props.query,props.reader);
     const defaults = Object.fromEntries(props.page.parameters
@@ -469,7 +477,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
       </template>
     </div>
     </Teleport>
-    <ReportDashboardToolbar v-if="page.dashboard" :key="presetGeneration" :board="page.dashboard" :busy="dashboardBusy" :index="tabIndex" :allow-links="!!presetCode && !targetTenantId" @tab="tabIndex=$event" @refresh="refreshDashboard" />
+    <ReportDashboardToolbar v-if="dashboard" :key="presetGeneration" :board="dashboard" :busy="dashboardBusy" :index="tabIndex" :allow-links="!!presetCode && !targetTenantId" @tab="tabIndex=$event" @refresh="refreshDashboard" />
     <div v-if="page.parameters.length || (favoriteKey && hasFilters)" class="report-filter-strip">
       <div v-if="page.parameters.length" :key="String(!!screenTarget)" class="report-parameters" :style="{ '--report-parameter-min-width': reportParameterMinWidth }">
         <Tooltip v-for="parameter in page.parameters" :key="parameter.key" :title="filterHint(parameter)"

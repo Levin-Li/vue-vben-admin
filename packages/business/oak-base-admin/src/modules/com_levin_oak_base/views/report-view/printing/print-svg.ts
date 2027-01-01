@@ -1,9 +1,13 @@
+import { visualOption } from '../visuals/build';
+import { kinds } from '../visuals/options';
+import { metricSvg } from './print-metric';
 import { chartOption } from '../report-chart-option';
 import { linePositions, tint } from './print-paint';
 import type { Chart, PrintTemplate, Sheet } from './print-types';
 import { init, use } from 'echarts/core';
 import { BarChart, LineChart, PieChart } from 'echarts/charts';
 import { GridComponent, LegendComponent } from 'echarts/components';
+import { LegacyGridContainLabel } from 'echarts/features';
 import { SVGRenderer } from 'echarts/renderers';
 use([
   BarChart,
@@ -11,6 +15,7 @@ use([
   PieChart,
   GridComponent,
   LegendComponent,
+  LegacyGridContainLabel,
   SVGRenderer,
 ]);
 const ns = 'http://www.w3.org/2000/svg';
@@ -21,6 +26,8 @@ function node(tag: string, attributes: Record<string, string | number>) {
   return el;
 }
 export function graphSvg(data: Chart, w: number, h: number, gray: boolean) {
+  if ('visual' in data && kinds[data.visual.kind!][1] === '指标')
+    return metricSvg(data, w, h, gray);
   const chart = init(null, undefined, {
     renderer: 'svg',
     ssr: true,
@@ -29,20 +36,24 @@ export function graphSvg(data: Chart, w: number, h: number, gray: boolean) {
   });
   try {
     // PDF 使用磅，按 96 CSS px = 72 pt 换算页面的 1rem。
-    const option = chartOption(
-      data.props,
-      data.value,
-      data.multi,
-      1,
-      w,
-      h,
-      12,
-      document.documentElement,
-    );
+    const option =
+      'visual' in data
+        ? visualOption(data.visual, data.rows, true, false, data.formats)
+        : chartOption(
+            data.props,
+            data.value,
+            data.multi,
+            1,
+            w,
+            h,
+            12,
+            document.documentElement,
+          );
     const { tooltip, dataZoom, ...drawing } = option;
     chart.setOption({
       ...drawing,
       animation: false,
+      progressive: 0,
       textStyle: { fontFamily: 'NotoSC', fontSize: 9 },
     });
     const xml = new DOMParser().parseFromString(
@@ -73,6 +84,12 @@ export function graphSvg(data: Chart, w: number, h: number, gray: boolean) {
         }
       }
     svg.querySelectorAll('text').forEach((el) => {
+      // PDF 内嵌字体只有常规与粗体，ECharts 的相对字重无法直接映射。
+      const weight =
+        el.style.fontWeight || el.getAttribute('font-weight') || '';
+      el.style.fontWeight = /^(bold|bolder|[6-9]00)$/.test(weight)
+        ? 'bold'
+        : 'normal';
       el.style.fontFamily = 'NotoSC, sans-serif';
       el.setAttribute('font-family', 'NotoSC');
     });

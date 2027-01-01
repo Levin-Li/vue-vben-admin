@@ -1,4 +1,6 @@
-import type { EChartsOption } from 'echarts';import { isExtendedPlot } from '../report-center/report-plot-modes';
+import type { VisualStyle } from './visuals/options';
+import type { EChartsOption } from 'echarts';
+import { isExtendedPlot } from '../report-center/report-plot-modes';
 import { extendedOption, referenceMark } from './report-extended-chart';
 import type { ReportPieStyle } from '../../api/report-definition-management-service';
 import { chartDensity, pieGeometry } from './report-chart-geometry';
@@ -10,6 +12,7 @@ import { categoryLabel } from './report-chart';
 import { formatReportAxis, formatReportNumber } from './report-number-format';
 
 export type ChartProps = {
+  visual?: VisualStyle;
   paints?: import('../report-center/report-formats').Paint[][];
   columns: string[];
   dimensionCount: number;
@@ -166,7 +169,7 @@ export function chartOption(
       formatter: props.plotMode === 'PERCENT' ? ' {value}%' : formatReportAxis,
     },
   };
-  return isExtendedPlot(props.plotMode)
+  const option: EChartsOption = isExtendedPlot(props.plotMode)
     ? {
         color: colors,
         tooltip: {
@@ -354,4 +357,65 @@ export function chartOption(
             }),
           })),
         };
+
+  // 打印与交互共用图形样式，条件格式仍能逐点覆盖系列颜色。
+  const visual = props.visual ?? {};
+  // 只替换调色板首色，组合图的不同指标和饼图的各个分类仍可区分。
+  const palette = visual.color ? [visual.color, ...colors.slice(1)] : colors;
+  option.color = palette;
+  if (
+    visual.color &&
+    props.plotMode === 'HEATMAP' &&
+    option.visualMap &&
+    !Array.isArray(option.visualMap)
+  ) {
+    option.visualMap.inRange = { color: ['#dbeafe', visual.color] };
+  }
+  const series = Array.isArray(option.series) ? option.series : [option.series];
+  for (const [index, item] of series.entries()) {
+    if (!item) continue;
+    if (item.type === 'pie') item.animationType = 'expansion';
+    if (item.type === 'bar') {
+      if (visual.barWidth) item.barWidth = item.barMaxWidth = visual.barWidth;
+      if (visual.barGap != null) {
+        item.barGap = visual.barGap + '%';
+        // 组内间距相对柱宽，组间间距相对整个分类；即使设为 200% 也要留出柱宽。
+        item.barCategoryGap =
+          (100 * visual.barGap) / (100 + visual.barGap) + '%';
+      }
+      if (visual.radius != null)
+        item.itemStyle = { ...item.itemStyle, borderRadius: visual.radius };
+    }
+    if (item.type === 'scatter' && visual.pointSize) {
+      const size = visual.pointSize;
+      const original = item.symbolSize;
+      // 气泡面积编码第三指标，只缩放最大直径。
+      item.symbolSize =
+        typeof original === 'function'
+          ? (value, params) => (Number(original(value, params)) * size) / 40
+          : size;
+    }
+    if (item.type !== 'bar' && item.type !== 'line' && item.type !== 'scatter')
+      continue;
+    if (visual.color || visual.gradient) {
+      const start = palette[index % palette.length]!;
+      const color = visual.gradient
+        ? {
+            type: 'linear' as const,
+            x: 0,
+            y: 0,
+            x2: horizontal ? 1 : 0,
+            y2: horizontal ? 0 : 1,
+            colorStops: [
+              { offset: 0, color: start },
+              { offset: 1, color: visual.endColor || '#21bca6' },
+            ],
+          }
+        : start;
+      item.itemStyle = { ...item.itemStyle, color };
+      if (item.type === 'line') item.lineStyle = { ...item.lineStyle, color };
+    }
+  }
+  if (!interactive) option.animation = false;
+  return option;
 }

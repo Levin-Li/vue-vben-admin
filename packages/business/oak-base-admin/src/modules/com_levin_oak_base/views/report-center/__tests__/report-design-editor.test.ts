@@ -7,6 +7,7 @@ import { message, Modal } from 'ant-design-vue';
 import { describe, expect, it, vi } from 'vitest';
 
 import { addComponent, addDataset, addParameter, newReportDesign, validateReportDesign } from '../report-design';
+import { visualProjection } from '../report-projection';
 import { bindDatasetParameter, datasetParameterChoices } from '../report-filter-bindings';
 import ReportExternalRelationEditor from '../report-external-relation-editor.vue';
 import ReportDesignEditor from '../report-design-editor.vue';
@@ -739,6 +740,55 @@ describe('报表可视化设计器', () => {
       editor.closeChart(false); await flushPromises();
       editor.beginAddChart(); await flushPromises();
       expect(tab('基本样式').attributes('aria-pressed')).toBe('true');
+    } finally { wrapper.unmount(); }
+  });
+
+  it('数值分类按已选顺序保留，数值不足时给统计角色预留字段', () => {
+    const numeric = ['id','price','amount'].map(id => ({id,label:id,dimension:true,numeric:true,metric:true}));
+    expect(visualProjection({kind:'STEP'},numeric,['id','amount'])).toEqual(['id','amount']);
+    const region = {id:'name',label:'地区',dimension:true,numeric:false,metric:false};
+    expect(visualProjection({kind:'CHINA'},[numeric[0]!,region])).toEqual(['name','id']);
+  });
+
+  it('图表库保持有序字段、默认动画、重播和取消快照', async () => {
+    const design = reactive(newReportDesign('指标面板'));
+    const dataset = addDataset(design,'users');
+    dataset.fields.push({source:'users', name:'name', aggregation:'NONE', fieldId:'group'});
+    for (let i=1; i<=5; i++) dataset.fields.push({source:'users', name:'name', aggregation:'COUNT', fieldId:'n'+i});
+    const chart = addComponent(design,dataset.id);
+    chart.type = 'TABLE';
+    chart.treeFields = ['group'];
+    chart.selectedFields = ['group','n1','n2','n3','n4','n5'];
+    const before = JSON.stringify(design);
+    const wrapper = mount(ReportDesignEditor,{props:{modelValue:design,catalog},global:{stubs}});
+    const editor = wrapper.vm as unknown as {openChart:(id:string)=>void;closeChart:(save:boolean)=>void};
+    const choose = (type:string) => wrapper.get(`[data-visual-kind="${type}"]`).trigger('click');
+    try {
+      editor.openChart(chart.id);
+      await flushPromises();
+      await choose('BOX');
+      expect(chart.treeFields).toBeUndefined();
+      expect(chart.selectedFields).toEqual(['group','n1','n2','n3','n4','n5']);
+      await choose('FLIGHT');
+      expect((wrapper.get('[aria-label="动画时长"]').element as HTMLInputElement).value).toBe('3000');
+      expect(chart.selectedFields).toEqual(['group','n1']);
+      await choose('CARD');
+      await wrapper.get('[aria-label="环比"]').setValue(true);
+      await wrapper.get('[aria-label="同比"]').setValue(true);
+      expect(chart.selectedFields).toEqual(['n1','n3','n2']);
+      await wrapper.get('[aria-label="同比"]').setValue(false);
+      expect(chart.selectedFields).toEqual(['n1','n2']);
+      await wrapper.get('[aria-label="动画时长"]').setValue('750');
+      expect(chart.visual?.duration).toBe(750);
+      const preview = wrapper.get('.style-live-preview').element.lastElementChild;
+      await wrapper.get('.replay').trigger('click');
+      expect(wrapper.get('.style-live-preview').element.lastElementChild).not.toBe(preview);
+      await choose('AREA');
+      expect(chart.type).toBe('LINE');
+      expect(chart.plotMode).toBe('AREA');
+      expect(chart.visual?.kind).toBeUndefined();
+      editor.closeChart(false);
+      expect(JSON.stringify(design)).toBe(before);
     } finally { wrapper.unmount(); }
   });
 

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import MetricReading from '../report-view/visuals/metric.vue';
+import ReportVisual from '../report-view/visuals/visual.vue';
 import ReportDateRange from './report-date-range.vue';
 import type { Period } from './report-presets';
 import ReportTree from './report-tree.vue';
@@ -23,7 +25,7 @@ import ReportDimensionSelector from './report-dimension-selector.vue';
 import { reportParameterMinimumWidthRem } from './report-parameter-width';
 import ReportDecoration from './report-decoration.vue';
 import { css, evaluateFormats } from '../report-center/report-formats';
-import { formatReportCell, formatReportNumber } from './report-number-format';
+import { formatReportCell } from './report-number-format';
 import { useSelectViewport } from '@levin/admin-framework/framework-commons/shared/select-viewport';
 
 const selectViewport = useSelectViewport();
@@ -58,10 +60,6 @@ const selectedFields = computed(() => {
 const titles = computed(() => selectedFields.value?.map((field) => field.title) ?? props.component.columns);
 const formats = computed(() => selectedFields.value?.map((field) => field.format) ?? props.component.formats);
 const styles=computed(()=>result.value?.rows.map(row=>evaluateFormats(props.component.formatRules,result.value?.outputFieldIds,row))??[]);
-const metric = computed(() => {
-  const display=formatReportNumber(result.value?.rows[0]?.[0], formats.value?.[0]);
-  return {...display,text:(styles.value[0]?.[0]?.icon||'')+display.text};
-});
 // 设计画布保留原编辑工具栏，完整联动与筛选在整页预览使用。
 const actions=computed(()=>props.designPreview ? [] : props.component.interactions??[]);
 const actionLabel=computed(()=>actions.value.some(a=>a.mode==='DRILL')?'查看明细':'联动筛选');
@@ -108,7 +106,7 @@ const columns = computed(() => titles.value.map((title, index) => ({
     return display.hint ? h(Tooltip, { title: display.hint }, content) : content();
   },
 })));
-const plainTable = computed(() => props.component.type==='TABLE' && !props.component.sheet &&
+const plainTable = computed(() => props.component.type==='TABLE' && !props.component.visual?.kind && !props.component.sheet &&
   !props.component.treeFields && !result.value?.pivot && !restricted.value);
 const {items,visible,open:columnsOpen,all,changed,move,shift,toggle,reset,showAll} = useReportColumns(() => ({
   scope: props.columnScope,
@@ -230,19 +228,20 @@ function changeMetrics(value: string | string[]) {
       <div v-else-if="componentState?.missingRequired" role="status" class="text-muted-foreground p-3">{{componentState.hint||'请选择该图表的必填条件'}}</div>
       <template v-else-if="result">
         <div v-if="actions.length" class="report-hint">{{indexes.includes(-1)?'请切回已配置的分组字段':'点击分组数据可'+actionLabel+(actions.some(a=>a.mode==='DRILL') && actions.some(a=>a.mode==='LINK')?'并联动筛选':'')}}</div>
-        <ReportTree @pick="pick" :interactive="!!actions.length" v-if="component.treeFields" :levels="component.treeFields" :ids="result.outputFieldIds??[]" :rows="result.rows" :columns="titles" :formats="formats" :partial="result.hasMore||!!result.stats&&result.stats.total>result.rows.length" />
+        <ReportVisual v-if="component.visual?.kind" :visual="component.visual" :height="size.plot" :formats="formats" :rows="result.rows" :partial="result.hasMore||!!result.stats&&(result.stats.pageIndex!==1||result.stats.total>result.rows.length)" />
+        <ReportTree @pick="pick" :interactive="!!actions.length" v-else-if="component.treeFields" :levels="component.treeFields" :ids="result.outputFieldIds??[]" :rows="result.rows" :columns="titles" :formats="formats" :partial="result.hasMore||!!result.stats&&result.stats.total>result.rows.length" />
         <ReportSheetView v-else-if="component.sheet" :cells="result.cells" :partial="result.hasMore||!!result.stats&&(result.stats.total>result.rows.length||result.stats.pageIndex!==1)"  :sheet="component.sheet" :fields="result.outputFieldIds??[]" :rows="result.rows"/>
         <ReportPivotTable @print-page="emit('printPage',component.id,$event)" v-else-if="result.pivot" :rules="component.formatRules" :output-ids="result.outputFieldIds" :action-indexes="indexes" :action-label="actionLabel" @pick="pick" :data="result.pivot" :titles="titles" :formats="formats"  :restored="restoredPivot" @change="pivotAxes=$event; if(result.pivot.interactive) emit('layoutChange',component.id,$event)" />
-        <div v-else-if="component.type === 'METRIC'" class="report-metric" :style="css(styles[0]?.[0])"><Tooltip v-if="metric.hint" :title="metric.hint"><span>{{ metric.text }}</span></Tooltip><span v-else>{{ metric.text }}</span></div>
+        <div v-else-if="component.type === 'METRIC'" class="report-metric" :style="css(styles[0]?.[0])"><MetricReading :rows="result.rows" :formats="formats" :visual="component.visual ?? {}" :rule-icon="styles[0]?.[0]?.icon" /></div>
         <template v-else>
           <div v-if="repeatedGroups" role="status" class="report-hint">当前维度组合有重复，已按原分组显示数据。</div>
-          <ReportChart :cells="result.cells" :partial="result.hasMore || !!result.stats && (result.stats.pageIndex!==1||result.stats.total>result.rows.length)" :reference-line="component.referenceLine" :plot-mode="component.plotMode" :pie-style="component.pieStyle" v-else-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" @pie-change="emit('pieChange',component.id,$event)" :paints="styles" @pick="pick" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :aspect-ratio="!size.height && (!component.heightMode || component.heightMode==='AUTO') ? component.aspectRatio : undefined" :height="size.plot" />
+          <ReportChart :visual="component.visual" :cells="result.cells" :partial="result.hasMore || !!result.stats && (result.stats.pageIndex!==1||result.stats.total>result.rows.length)" :reference-line="component.referenceLine" :plot-mode="component.plotMode" :pie-style="component.pieStyle" v-else-if="component.type === 'BAR' || component.type === 'LINE' || component.type === 'PIE'" @pie-change="emit('pieChange',component.id,$event)" :paints="styles" @pick="pick" :type="component.type" :columns="titles" :formats="formats" :dimension-count="selection?.dimensions.length || 1" :rows="result.rows" :aspect-ratio="!size.height && (!component.heightMode || component.heightMode==='AUTO') ? component.aspectRatio : undefined" :height="size.plot" />
           <div v-if="component.type !== 'TABLE' && (repeatedGroups || isDataOpen)" class="report-data-details"><Table @change="sortTable" :columns="columns" :data-source="rows" :pagination="false" size="small" :scroll="{ x: true }" /></div>
           <div v-if="component.type==='TABLE'" class="report-responsive-table">
             <div class="table-scroll"><div :style="{minWidth:tableColumns.length*8+'rem'}"><Table @change="sortTable" :columns="tableColumns" :data-source="rows" :pagination="false" size="small" /></div></div>
           </div>
         </template>
-        <div v-if="!result.pivot && result.stats && component.type==='TABLE'" class="flex flex-wrap items-center justify-end gap-3 pt-2 text-sm">
+        <div v-if="!result.pivot && result.stats && component.type==='TABLE' && (!component.visual?.kind || result.stats.total>result.stats.pageSize)" class="flex flex-wrap items-center justify-end gap-3 pt-2 text-sm">
           <span>共 {{result.stats.total}} 条</span>
           <select aria-label="每页条数" class="bg-background rounded border" :value="result.stats.pageSize" @change="e=>emit('turn',component.id,1,Number((e.target as HTMLSelectElement).value))"><option v-for="n in [10,20,50,100]" :key="n" :value="n">每页 {{n}} 条</option></select>
           <button type="button" :disabled="result.stats.pageIndex<=1" @click="emit('turn',component.id,result.stats.pageIndex-1,result.stats.pageSize)">上一页</button>

@@ -5,6 +5,8 @@ import {
   sheetGroups,
   sheetPaint,
 } from '../../report-center/report-sheet';
+import { roles } from '../visuals/options';
+import { printableGraph } from './print-types';
 import type { Chart, Job, Part, SourceData, Cell } from './print-types';
 import type { ReportLayoutNode } from '../../../api/report-definition-management-service';
 import {
@@ -68,7 +70,25 @@ function positions(job: Job) {
 }
 function graph(item: SourceData, indices: number[], paints: Paint[][]): Chart {
   const { component: c, file, selection } = item;
-  const kind = c.type as Chart['props']['type'];
+  if (file.rows.length > 2000)
+    throw Error(c.title + ' 超过 2000 个绘图分组，请改用数据表或缩小筛选范围');
+  if (item.current && item.total !== file.rows.length)
+    throw Error(c.title + ' 需要完整分类，请选择全部结果或只打印数据');
+  if (c.visual?.kind) {
+    // 打印列的拖动排序只影响数据表。图形始终按已授权查询的字段顺序绑定角色。
+    const fields = roles(c.visual);
+    if (
+      fields.length !== file.columns.length ||
+      fields.some((_, i) => !indices.includes(i))
+    )
+      throw Error(c.title + ' 缺少图形必需的打印列，请选择只打印数据');
+    return {
+      visual: c.visual,
+      rows: file.rows.map((row) => fields.map((_, i) => row[i])),
+      formats: file.formats,
+    };
+  }
+  const kind = c.type as 'BAR' | 'LINE' | 'PIE';
   const count = selection?.dimensions.length ?? 1;
   const dims = Array.from({ length: count }, (_, i) => i);
   const metrics =
@@ -78,10 +98,6 @@ function graph(item: SourceData, indices: number[], paints: Paint[][]): Chart {
     [...dims, ...metrics].some((i) => !indices.includes(i))
   )
     throw Error(c.title + ' 缺少图形必需的打印列，请选择只打印数据');
-  if (file.rows.length > 2000)
-    throw Error(c.title + ' 超过 2000 个绘图分组，请改用数据表或缩小筛选范围');
-  if (item.current && item.total !== file.rows.length)
-    throw Error(c.title + ' 需要完整分类，请选择全部结果或只打印数据');
   const stacked = c.plotMode === 'PERCENT';
   if (stacked && metrics.length !== file.columns.length - count)
     throw Error('百分比堆叠需要所有指标，请改为只打印数据');
@@ -119,7 +135,11 @@ function graph(item: SourceData, indices: number[], paints: Paint[][]): Chart {
   return {
     props: {
       type: kind,
+      visual: c.visual,
       columns: titles,
+      formats: file.formats?.length
+        ? chosen.map((i) => file.formats[i]!)
+        : undefined,
       rows,
       dimensionCount: count,
       plotMode: c.plotMode,
@@ -277,9 +297,8 @@ export function prepare(job: Job): Part[] {
       continue;
     }
     const paints = file.rows.map((row) => evaluateFormats(rules, ids, row));
-    const isGraph = ['BAR', 'LINE', 'PIE'].includes(c.type);
     const chart =
-      isGraph && options.mode !== 'DATA' && file.rows.length
+      printableGraph(c) && options.mode !== 'DATA' && file.rows.length
         ? graph(item, indices, paints)
         : undefined;
     const table = !chart || options.mode !== 'CHART';

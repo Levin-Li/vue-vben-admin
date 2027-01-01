@@ -205,3 +205,33 @@ ReportModelSources 从同步快照的模型字段与记录系统字段建立目�
 DefaultDataModelService 复核启用、可见性、QUERY 动作、记录范围和字段组。目录和执行采用同一列授权逻辑，角色不会自动获得同组但未被原授权覆盖的字段。按行限制的列通过数据库条件投影，后端独立追加隐藏条件。报表负责在受权输入上编译业务条件与聚合，结果在数据库中排序和分页。记录管理仍按原有接口契约接收 queryValues。升级时核查同名参数和原组合过滤的依赖，按使用指南补齐报表条件。
 
 隔离回归使用 DataModelReportReadPlanPostgresTest、DataModelConditionTreePostgresTest、DataModelOperationDefinitionPostgresTest 和 ReportQueryDesignerPostgresTest，覆盖显示列、同名参数、撤权、隐藏条件和授权计划。模型表只能在仓库批准的独立测试库内通过正常模型服务创建和清理。
+
+## 离线地图数据与再分发
+
+中国分区、地理热力、涟漪和飞线共用 [Supeset/China-GeoData 的省级边界](https://github.com/Supeset/China-GeoData/blob/main/geojson/china_province_full.geojson)。底图随包提供，浏览器在本地匹配地区，不调用在线定位服务。可在断网状态向图表传入一行“华东”和数值，核对江苏、山东边界悬停均显示同一条华东记录。大区点位仅为示意中心，不能解读为城市坐标或省级统计。地理热力打印采用矢量渐变，重叠点的颜色与屏幕位图可能略有差异。
+
+分发包含底图的包及其副本时保留下列版权声明和许可全文。对外发布地图前另行核实底图版本、展示范围和适用的地图审核要求。此处仅记录上游许可，不提供审图证明。
+
+```text
+MIT License
+
+Copyright (c) 2025 圈集
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

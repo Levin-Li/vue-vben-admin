@@ -2,9 +2,30 @@ import type { ReportDashboard } from '../../api/report-definition-management-ser
 import type { ReportRuntimePage } from './report-runtime';
 import { datasetPreviewPage } from './report-runtime';
 
-export function tabSurface(page: ReportRuntimePage, index: number) {
-  const tabs = page.dashboard?.tabs ?? [];
-  const active = tabs[index];
+// 只在显式启用且未分组时，根据当前授权投影生成页签。旧报表不隐式开启。
+function singleChartScreens(board?: ReportDashboard) {
+  return board?.tabsEnabled === true && board.tabs.length === 0;
+}
+
+export function displayDashboard(page: ReportRuntimePage, restricted: (id: string) => boolean = () => false) {
+  const board = page.dashboard;
+  if (!board) return;
+  if (board.tabsEnabled === false) return { ...board, tabs: [], rotateSeconds: 0 };
+  const tabs = singleChartScreens(board)
+    ? page.components
+        .filter(c => !c.queryOnly && !c.outputRestricted && c.type !== 'DECORATION' && !restricted(c.id))
+        .map(c => ({ title: c.title, componentIds: [c.id] }))
+    : board.tabs;
+  return { ...board, tabs, rotateSeconds: tabs.length > 1 ? board.rotateSeconds : 0 };
+}
+
+export function tabSurface(page: ReportRuntimePage, index: number, board = displayDashboard(page)) {
+  const tabs = board?.tabs ?? [];
+  const active = tabs[index] ?? tabs[0];
+  // 自动分屏不共享其它图表。权限变更后不回退到展示全部组件。
+  if (singleChartScreens(page.dashboard)) {
+    return datasetPreviewPage(page, (active?.componentIds ?? []).map(id => ({id,bindings:{}})));
+  }
   if (!active) return page;
   const assigned = new Set(tabs.flatMap((tab) => tab.componentIds));
   const ids = new Set(active.componentIds);
@@ -63,9 +84,9 @@ export function dashboardError(value: ReportDashboard, ids: Set<string>) {
     return '刷新间隔为 30 至 3600 秒，填 0 关闭';
   if (
     !Number.isInteger(t) ||
-    (t !== 0 && (t < 5 || t > 3600 || tabs.length < 2))
+    (t !== 0 && (t < 5 || t > 3600))
   )
-    return '轮播需至少两个页签，间隔 5 至 3600 秒，填 0 关闭';
+    return '轮播间隔为 5 至 3600 秒，填 0 关闭';
   if (
     tabs.length > 12 ||
     tabs.some((tab) => !tab.title?.trim() || tab.title.length > 30) ||

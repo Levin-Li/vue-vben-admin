@@ -60,6 +60,8 @@ import ReportReuse from './report-reuse.vue';
 import ReportEventTemplate from './report-event-template.vue';
 import {pruneQueryInputs} from './report-combinations';
 import ReportCombinationEditor from './report-combination-editor.vue';
+import ReportVisualSettings from './report-visual-settings.vue';
+import { kinds, type VisualKind } from '../report-view/visuals/options';
 import ReportProjectionEditor from './report-projection-editor.vue';
 import ReportViewport from './report-viewport.vue';
 import { mountReportViewport } from './report-viewport';
@@ -278,6 +280,7 @@ const {
   openChart,
   beginAddChart,
   changeChartType,
+  changeVisual,
   closeChart,
   copyChart,
   setComponentDataset,
@@ -631,7 +634,38 @@ const componentTypes = [
   { label: '折线图', value: 'LINE' },
   { label: '柱状图', value: 'BAR' },
   { label: '饼图', value: 'PIE' },
+  ...Object.entries(kinds).map(([value, [label]]) => ({ value, label })),
 ];
+
+// 图库快捷入口和原有类型下拉使用相同的草稿切换逻辑。
+function chooseVisual(component: ReportComponent, key: string, gallery = false) {
+  if (props.disabled) return;
+  if (Object.hasOwn(kinds,key)) {
+    changeVisual(component,key as VisualKind);
+    return;
+  }
+  if (componentTypes.some(item => item.value === key)) {
+    changeChartType(component,key as ReportComponent['type']);
+    if (gallery && ['BAR','LINE'].includes(key)) setSeries(component,'DEFAULT');
+    return;
+  }
+  changeChartType(component,key === 'AREA' ? 'LINE' : 'BAR');
+  setSeries(component,key);
+}
+
+// 仅重建当前样式预览，不重新请求报表数据。
+const replayKey = ref(0);
+function replayVisual() {
+  replayKey.value++;
+  nextTick(() => {
+    const preview = document.querySelector<HTMLDetailsElement>('[data-report-component-editor="' + editingChart.value + '"] .style-live-preview');
+    if (preview) {
+      preview.open = true;
+      preview.scrollIntoView?.({block:'nearest'});
+    }
+  });
+}
+
 function relationOptions(dataset: ReportDataset) {
   return availableRelations(dataset, catalogFor(dataset)).map((relation) => {
     return {
@@ -1390,11 +1424,11 @@ function copyDataset(index: number) {
             placeholder="报表名称"
           /><Select
             v-bind="selectViewport.select"
-            :value="component.type" show-search :filter-option="filterCatalogOption" aria-label="图表类型"
+            :value="component.visual?.kind ?? component.type" show-search :filter-option="filterCatalogOption" aria-label="图表类型"
             :disabled="disabled"
             class="w-36"
             :options="componentTypes"
-            @change="(value) => changeChartType(component, value as ReportComponent['type'])"
+            @change="(value) => chooseVisual(component,String(value))"
           /><ReportFontScale
             v-if="component.type !== 'DECORATION'"
             v-model="component.titleFontScale"
@@ -1427,6 +1461,11 @@ function copyDataset(index: number) {
           />
           <Button v-if="!chartIsNew" size="small" :disabled="disabled" :aria-label="`复制报表 ${index + 1}`" @click="copyChart(index)">复制图表</Button>
         </div>
+        <!-- 分类缩略图、角色与动画只在现有样式弹层内编辑。 -->
+        <ReportVisualSettings v-if="editingChart===component.id" :component="component"
+          :dataset="design.datasets.find(item => item.id === component.dataset)"
+          :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))"
+          :disabled="disabled" @choose="key=>chooseVisual(component,key,true)" @replay="replayVisual"/>
         <section class="chart-style-dimensions">
           <strong>尺寸与边距</strong>
           <ReportDimensions v-if="chartLayoutNode" :node="chartLayoutNode" :disabled="disabled" />
@@ -1487,6 +1526,7 @@ function copyDataset(index: number) {
         </div>
         </section>
         <section class="space-y-3" v-show="styleTab==='展示设置'">
+          <p v-if="component.visual?.kind" class="text-muted-foreground">可在基本样式中按图表类型设置展示字段。</p>
           <label v-if="chartIsNew && design.datasets.length" class="flex items-center gap-2">报表数据集
             <Select v-bind="selectViewport.select" aria-label="选择报表数据集" class="w-64" :disabled="disabled" :value="component.dataset"
               :options="design.datasets.map(item=>({value:item.id,label:datasetName(item.id)}))" @change="value=>setComponentDataset(component,String(value))"/>
@@ -1502,20 +1542,20 @@ function copyDataset(index: number) {
             size="small"
           />图表下方显示数据表
         </label>
-        <ReportProjectionEditor mode="display" v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
-        <ReportFormatEditor v-if="!quickChart && !datasetOnly && component.type!=='DECORATION'" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item=>item.id===component.dataset))" :disabled="disabled" />
+        <ReportProjectionEditor mode="display" v-if="!component.visual?.kind && component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
+        <ReportFormatEditor v-if="!component.visual?.kind && !quickChart && !datasetOnly && component.type!=='DECORATION'" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item=>item.id===component.dataset))" :disabled="disabled" />
         </section>
         <section class="space-y-3" v-show="styleTab==='交互设置'">
         <ReportProjectionEditor mode="interaction" v-if="['BAR','LINE','PIE'].includes(component.type) && !quickChart" :design="design" :component="component" :dataset="design.datasets.find((item) => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
-        <ReportInteractionEditor v-if="!quickChart && !datasetOnly && ['TABLE','LINE','BAR','PIE'].includes(component.type)" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))" :disabled="disabled" />
-          <p v-if="component.type==='METRIC'||quickChart" class="text-muted-foreground">当前图表暂无可设置的交互。</p>
+        <ReportInteractionEditor v-if="!component.visual?.kind && !quickChart && !datasetOnly && ['TABLE','LINE','BAR','PIE'].includes(component.type)" :design="design" :component="component" :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))" :disabled="disabled" />
+          <p v-if="component.visual?.kind||component.type==='METRIC'||quickChart" class="text-muted-foreground">当前图表暂无可设置的交互。</p>
         </section>
         <!-- 旧版组合、二次分析和私有筛选保留原数据，正常图表设置不展示。 -->
         <template v-if="legacyDatasetEditor">
         <ReportCombinationEditor :catalog-for="c=>catalogFor(design.datasets.find(d=>d.id===c.dataset))" :can-preview="false" v-if="!quickChart && !datasetOnly" :design="design" :component="component" :disabled="disabled" />
         <ReportChartFilterEditor v-if="component.type !== 'DECORATION' && !quickChart" :design="design" :component="component" :catalog="catalogFor(design.datasets.find((item) => item.id === component.dataset))" :disabled="disabled" />
         </template>
-        <details class="style-live-preview" open><summary>样式实时预览 · 示例数据</summary><ReportDesignPreviewCard :component="component" :dataset="design.datasets.find(item => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))" :spacing-defaults="design.styleDefaults?.chart" /></details>
+        <details class="style-live-preview" open><summary>样式实时预览 · 示例数据</summary><ReportDesignPreviewCard :key="replayKey" :component="component" :dataset="design.datasets.find(item => item.id === component.dataset)" :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))" :spacing-defaults="design.styleDefaults?.chart" /></details>
       </div>
       </Modal>
     </div>

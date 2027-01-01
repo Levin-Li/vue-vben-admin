@@ -69,7 +69,7 @@ watch(
   >
     <button
       v-for="(tab, i) in board.tabs"
-      :key="tab.title"
+      :key="i"
       type="button"
       :aria-pressed="index === i"
       @click="emit('tab', i)"

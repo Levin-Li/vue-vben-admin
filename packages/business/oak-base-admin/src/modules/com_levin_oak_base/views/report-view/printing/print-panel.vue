@@ -13,6 +13,7 @@ import type { ReportReader, ReportRuntimePage } from '../report-runtime';
 import {
   defaults,
   optionsFor,
+  printableGraph,
   pageNumbers,
   personal,
   validate,
@@ -83,7 +84,7 @@ const entries = ref(
         (c.outputFieldIds ?? []).map((id, i) => [id, c.columns[i]!]),
       ),
       sheet: !!c.sheet,
-      graph: ['BAR', 'LINE', 'PIE'].includes(c.type),
+      graph: printableGraph(c),
       decoration: c.type === 'DECORATION',
     };
   }),

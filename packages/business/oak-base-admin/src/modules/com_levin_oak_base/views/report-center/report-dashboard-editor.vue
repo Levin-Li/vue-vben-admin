@@ -12,8 +12,8 @@ function defaults(): ReportDashboard {
     theme: 'DEFAULT',
     tabsEnabled: false,
     tabs: [],
-    rotateSeconds: 0,
-    refreshSeconds: 0,
+    rotateSeconds: 10,
+    refreshSeconds: 30,
     links: [],
   };
 }
@@ -63,12 +63,11 @@ function append() {
 function remove(index: number) {
   if (!board.value || props.disabled) return;
   board.value.tabs.splice(index, 1);
-  if (board.value.tabs.length < 2) board.value.rotateSeconds = 0;
 }
 </script>
 <template>
   <details class="mb-3 rounded border p-3">
-    <summary class="cursor-pointer">大屏与页签</summary>
+    <summary class="cursor-pointer">大屏轮播设置</summary>
     <fieldset :disabled="disabled" class="mt-3 space-y-3">
       <div class="flex flex-wrap items-center gap-4">
         <label
@@ -84,7 +83,7 @@ function remove(index: number) {
           <input v-model.number="refresh" type="number" min="0" max="3600"
         /></label>
         <label class="inline-flex items-center gap-2">
-          <input v-model="tabsEnabled" type="checkbox" />启用页签
+          <input v-model="tabsEnabled" type="checkbox" />启用大屏轮播
         </label>
         <label
           >轮播间隔（秒）
@@ -92,9 +91,9 @@ function remove(index: number) {
         /></label>
       </div>
       <p class="text-muted-foreground text-xs">
-        关闭页签时，所有图表同页展示，已配置的页签保留。开启后，未分配的图表在所有页签显示。
-        轮播至少需要两个页签，间隔至少 5 秒。自动刷新间隔至少 30 秒。填 0
-        关闭对应功能。
+        开启后，默认每个可见图表一屏。添加页签后按自定义分组展示，未分配的图表在所有页签显示。
+        关闭时所有图表同页展示，保留页签和间隔设置。至少两屏时才会轮播，间隔至少 5 秒，填 0 可手动切换。
+        自动刷新独立生效，间隔至少 30 秒，填 0 关闭。
       </p>
       <div
         v-for="(tab, i) in board.tabs"

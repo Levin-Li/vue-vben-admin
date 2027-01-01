@@ -20,7 +20,7 @@ export interface ReportRuntimePage {
   global?: boolean;
   background: { color?: string; gradient?: ReportGradient; image?: string; imageFit?: 'COVER' | 'CONTAIN' | 'STRETCH' | 'TILE'; padding?: number; mode?: 'GRADIENT' | 'IMAGE' };
   components: Array<
-    Pick<ReportComponent, 'queryOnly' | 'printOptions' | 'formatRules' | 'interactions' | 'background' | 'heightMode' | 'heightRem' | 'heightPercent' | 'minHeightRem' | 'maxHeightRem' | 'aspectRatio' | 'treeFields' | 'sheet' | 'referenceLine' | 'plotMode' | 'pieStyle' | 'id' | 'position' | 'title' | 'titleFontScale' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
+    Pick<ReportComponent, 'visual' | 'queryOnly' | 'printOptions' | 'formatRules' | 'interactions' | 'background' | 'heightMode' | 'heightRem' | 'heightPercent' | 'minHeightRem' | 'maxHeightRem' | 'aspectRatio' | 'treeFields' | 'sheet' | 'referenceLine' | 'plotMode' | 'pieStyle' | 'id' | 'position' | 'title' | 'titleFontScale' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
       columns: string[];
       outputRestricted?: boolean;
       serialQuery?: boolean;
@@ -276,7 +276,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
         const previous=paging.get(component.id);
         const input = previous
           ? { ...previous, pageIndex: attempt ? 1 : previous.pageIndex }
-          : { pageIndex: 1, pageSize: component.type === 'TABLE' ? 10 : 100 };
+          : { pageIndex: 1, pageSize: component.type === 'TABLE' && !component.visual?.kind ? 10 : 100 };
         const requestId=readId(),controller=new AbortController();
         pending.set(component.id,{requestId,controller});
         try {
@@ -323,7 +323,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     }
     finally { if (valid()) target.loading = false; }
   }
-  function replace(component: ReportRuntimePage['components'][number], parameters: Readonly<Record<string, string>>,keepPage=false, attempt?: SortAttempt) {
+  function replace(component: ReportRuntimePage['components'][number], parameters: Readonly<Record<string, string>>,keepPage=false, attempt?: SortAttempt, animateRefresh=false) {
     if(component.outputRestricted || denied.has(component.id) || plans.get(component.id)?.inputs.some(c=>c.outputRestricted || denied.has(c.id))) {
       restrict(component.id);
       return;
@@ -332,7 +332,10 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     if(!keepPage)paging.delete(component.id);
     const ticket = (revisions.get(component.id) || 0) + 1;
     revisions.set(component.id, ticket);
-    const result = attempt ? state.components[component.id]?.result : null;
+    // 仅同一授权上下文、同一筛选的原地刷新复用画面。改筛选、翻页、撤权与失败仍清空。
+    const retain = animateRefresh && (component.type !== 'TABLE' || component.visual?.kind)
+      && !component.sheet && !component.treeFields && !component.outputRestricted;
+    const result = attempt || retain ? state.components[component.id]?.result : null;
     state.components[component.id] = { ...empty(), result: result ?? null };
     wake();
     return load(component, parameters, generation, ticket, attempt);
@@ -459,7 +462,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     const component = page.components.find((item) => item.id === id);
     if (disposed || state.missingRequired || !component || state.components[id]?.loading) return;
     if(reader)refreshId=readId();
-    if(!component.queryOnly)await replace(component,state.parameters,true);
+    if(!component.queryOnly)await replace(component,state.parameters,true,undefined,true);
   }
   async function changeLocalParameter(id: string, key: string, value: string) {
     const component = page.components.find((item) => item.id === id);
@@ -502,7 +505,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   async function refreshVisible(ids:ReadonlySet<string>) {
     if(disposed || state.linked || state.missingRequired || Object.values(state.components).some(item=>item.loading || item.versionMismatch))return;
     if(reader)refreshId=readId();
-    await Promise.all(visible.filter(c=>ids.has(c.id) && !c.outputRestricted && c.type!=='DECORATION').map(c=>replace(c,state.parameters,true)));
+    await Promise.all(visible.filter(c=>ids.has(c.id) && !c.outputRestricted && c.type!=='DECORATION').map(c=>replace(c,state.parameters,true,undefined,true)));
   }
   function dispose() { stopPermissionWatch(); state.linked=undefined;state.history=[];reset(); disposed = true; state.parameters = {}; state.localParameters = {}; state.selections = {}; state.sorting = {}; state.missingRequired = false; }
   reset();

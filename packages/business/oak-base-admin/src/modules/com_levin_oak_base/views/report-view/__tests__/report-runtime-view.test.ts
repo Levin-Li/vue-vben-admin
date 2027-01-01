@@ -95,6 +95,30 @@ const stubs = {
 };
 
 describe('报表运行页面', () => {
+  it('自动轮播按授权图表分屏，收到拒绝后移除对应页签和画布位置', async () => {
+    const auto: ReportRuntimePage = {
+      ...page, parameters: [],
+      dashboard: { theme:'DEFAULT', tabsEnabled:true, tabs:[], rotateSeconds:10, refreshSeconds:30 },
+      components: [...page.components, { ...page.components[0]!, id:'private', title:'受限图表' }],
+    };
+    const query = vi.fn(async (id:string) => {
+      if (id === 'private') throw {status:403};
+      return { rows: [['结果-' + id]], hasMore:false };
+    });
+    const wrapper = mount(ReportRuntimeView, {props:{page:auto,query,contextKey:'automatic'},global:{stubs}});
+    try {
+      await flushPromises();
+      const tabs = wrapper.findAll('nav[aria-label="报表页签与关联页面"] button[aria-pressed]');
+      expect(tabs.map(tab => tab.text())).toEqual(['one','two']);
+      expect(wrapper.text()).toContain('结果-one');
+      expect(wrapper.text()).not.toContain('结果-two');
+      expect(wrapper.find('.report-access-mask').exists()).toBe(false);
+      await tabs[1]!.trigger('click');
+      expect(wrapper.text()).toContain('结果-two');
+      expect(wrapper.text()).not.toContain('结果-one');
+    } finally { wrapper.unmount(); }
+  });
+
   it('查询收到权限拒绝后显示整图门板并移除图表操作入口',async()=>{
     const restricted:ReportRuntimePage={...page,parameters:[],components:[{...page.components[0]!,parameterKeys:[]}]};
     const query=vi.fn(async()=>{throw {status:403};});

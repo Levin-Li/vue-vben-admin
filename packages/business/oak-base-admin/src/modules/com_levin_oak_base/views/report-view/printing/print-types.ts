@@ -120,11 +120,22 @@ export type Cell = {
   span?: number;
   depth?: number;
 };
-export type Chart = {
-  props: import('../report-chart-option').ChartProps;
-  multi?: import('../report-multidimensional-chart').MultidimensionalChartResult;
-  value: {categories:string[];series:(number|null)[][]};
+export function printableGraph(c: Component) {
+  return !!c.visual?.kind || ['BAR', 'LINE', 'PIE'].includes(c.type);
+}
+
+export type VisualChart = {
+  visual: import('../visuals/options').VisualStyle;
+  rows: unknown[][];
+  formats: DataFile['formats'];
 };
+export type Chart =
+  | VisualChart
+  | {
+      props: import('../report-chart-option').ChartProps;
+      multi?: import('../report-multidimensional-chart').MultidimensionalChartResult;
+      value: { categories: string[]; series: (number | null)[][] };
+    };
 export type Part = {
   breaks?: number[];
   overlay?: boolean;

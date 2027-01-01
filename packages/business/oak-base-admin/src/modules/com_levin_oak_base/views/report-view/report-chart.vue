@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { playChartEffect, useChartSwitch } from './visuals/motion';
+import { motion } from './visuals/options';
+import type { VisualStyle } from './visuals/options';
 import { isExtendedPlot } from '../report-center/report-plot-modes';
 import { extendedError } from './report-extended-chart';
 import type { ReportPieStyle } from '../../api/report-definition-management-service';
@@ -18,6 +21,7 @@ import { formatReportNumber } from './report-number-format';
 
 const props = withDefaults(
   defineProps<{
+    visual?: VisualStyle;
     paints?:import('../report-center/report-formats').Paint[][];
     columns: string[];
     dimensionCount?: number;
@@ -56,6 +60,8 @@ let fontObserver: ResizeObserver | undefined;
 onMounted(() => {
   const Observer = remProbe.value?.ownerDocument.defaultView?.ResizeObserver;
   if (!remProbe.value || !Observer) return;
+  const view = remProbe.value.ownerDocument.defaultView;
+  rootSize.value = Number.parseFloat(view?.getComputedStyle(remProbe.value).width ?? '') || rootSize.value;
   fontObserver = new Observer(([entry]) => {
     if (entry && entry.contentRect.width > 0) rootSize.value = entry.contentRect.width;
   });
@@ -70,10 +76,13 @@ watch(chartRef, (target, _, cleanup) => {
   const view = element?.ownerDocument.defaultView;
   if (!element || !view?.ResizeObserver) return;
   // 跨窗口 Teleport 时主窗口的尺寸监听不会随预览窗口重排。
+  // 首帧采用真实容器尺寸，避免首个观察回调打断入场动画。
+  plotWidth.value = element.clientWidth;
+  plotHeight.value = element.clientHeight;
   const observer = new view.ResizeObserver(([entry]) => {
     if (!entry || !entry.contentRect.height || !entry.contentRect.width) return;
-    plotHeight.value = entry.contentRect.height;
-    plotWidth.value = entry.contentRect.width;
+    plotHeight.value = Math.round(entry.contentRect.height);
+    plotWidth.value = Math.round(entry.contentRect.width);
     if (view !== window) resize();
   });
   observer.observe(element);
@@ -163,30 +172,86 @@ onBeforeUnmount(() => {
   revision += 1;
 });
 
+// 系列数量或名称改变时重建，避免合并更新残留已经消失的分组。
+const switches = useChartSwitch();
+const signature = computed(() => JSON.stringify([
+  props.visual, props.type, props.plotMode, props.pieStyle, props.referenceLine,
+  props.columns, props.dimensionCount,
+  multiData.value && !('error' in multiData.value) ? multiData.value.series.map(item => item.key) : [],
+]));
+let effect: Animation | undefined;
+onBeforeUnmount(() => effect?.cancel());
+
 watch(
-  [data, chartRef, () => props.paints, rootSize, plotHeight, plotWidth, () => props.pieStyle?.type, () => props.pieStyle?.holePercent, () => props.plotMode, () => props.referenceLine,()=>props.cells],
-  ([value, target, paints, root, height], previous) => {
+  [data, chartRef, () => props.paints, rootSize, plotHeight, plotWidth, () => props.cells, signature, switches],
+  ([value, target, paints, root, height, width, cells, shape, turn], previous, cleanup) => {
     const current = ++revision;
     if ('error' in value || !target) {
+      effect?.cancel();
       clearEcharts();
       return;
     }
-    // 尺寸重排时保留用户框选区间；新数据仍按密度选择初始窗口。
-    const resizing = previous?.[0] === value && previous[1] === target && previous[2] === paints;
-    const saved = resizing && userZoom ? (getChartInstance?.()?.getOption()?.dataZoom as Array<{start:number;end:number}> | undefined)?.[0] : undefined;
-    if (!resizing) userZoom=false;
-    const option=chartOption(props,value,multiData.value,pieMetric.value,plotWidth.value||root*32,height,root,remProbe.value,tooltip,saved);
-    const rendered = resizing ? renderEcharts(option, false) : renderEcharts(option);
-    void rendered.then(instance=>{
-      if(instance && current===revision) {
-        instance.off('click',pick);
-        instance.on('click',pick);
-        instance.off('datazoom',rememberZoom);
-        instance.on('datazoom',rememberZoom);
+
+    // 切页不查数。首次挂载到非初始页时同样遵守该图的切换开关。
+    const visual = props.visual ?? {};
+    const switched = turn > 0 && (previous[1] !== target || previous[8] !== turn);
+    const reuse = !switched && previous[1] === target && previous[7] === shape;
+    const resizing = reuse && previous[0] === value && previous[2] === paints && previous[6] === cells;
+    const refresh = reuse && !resizing;
+    if (!resizing) {
+      effect?.cancel();
+      userZoom = false;
+    }
+
+    // 尺寸重排和循环保留当前缩放区间。刷新时根据新数据重新计算密度。
+    const zoom = () => userZoom
+      ? (getChartInstance?.()?.getOption()?.dataZoom as Array<{start:number;end:number}> | undefined)?.[0]
+      : undefined;
+    const build = () => chartOption(props, value, multiData.value, pieMetric.value, width || root*32, height, root, remProbe.value, tooltip, zoom());
+    const mode = props.plotMode || props.type;
+    const element = (target as { $el?: HTMLElement }).$el;
+
+    // 原生折线沿横轴裁剪，柱子从基线生长，饼图从起始角展开。
+    async function render(replay = false) {
+      const anim = motion(visual, mode, !replay && (resizing || (switched && visual.onSwitch === false)), !replay && refresh);
+      // 热力、矩形树、漏斗和自绘瀑布没有统一的入场动画，自动模式采用淡入。
+      const fallback = ['HEATMAP', 'TREEMAP', 'WATERFALL', 'FUNNEL'].includes(mode);
+      const custom = visual.effect === 'FADE' || visual.effect === 'GROW';
+      const fade = fallback && !custom && (!refresh || mode !== 'TREEMAP' || replay);
+      const timing = {
+        ...anim,
+        animation: anim.animation && !custom && !fade,
+        animationDelayUpdate: anim.animationDelay,
+      };
+      const option = { ...build(), ...timing };
+      // 饼图、折线图有自己的默认时长或缓动，显式指定系列参数以覆盖它们。
+      const series = Array.isArray(option.series) ? option.series : [option.series];
+      for (const item of series) if (item) Object.assign(item, timing);
+      const instance = await (reuse && !replay ? renderEcharts(option, false) : renderEcharts(option));
+      if (!instance || current !== revision) return;
+      if (element && anim.animation && (custom || fade)) {
+        effect = playChartEffect(element, fade ? { ...visual, effect: 'FADE' } : visual, anim.animationDuration);
       }
-    }).catch(() => {
+      instance.off('click', pick);
+      instance.on('click', pick);
+      instance.off('datazoom', rememberZoom);
+      instance.on('datazoom', rememberZoom);
+    }
+    function fail() {
       if (current === revision) failed.value = true;
-    });
+    }
+    void render().catch(fail);
+
+    // 隐藏的页签不重绘，监听项失效或卸载后取消重播。
+    if (visual.loop && visual.enabled !== false) {
+      const anim = motion(visual, mode);
+      const timer = setInterval(() => {
+        if (current === revision && !element?.ownerDocument.hidden && element?.clientWidth && element.clientHeight) {
+          void render(true).catch(fail);
+        }
+      }, anim.animationDuration + anim.animationDelay + 800);
+      cleanup(() => clearInterval(timer));
+    }
   },
   { flush: 'post', immediate: true },
 );

@@ -1,3 +1,4 @@
+import { kinds, roles, type VisualStyle } from '../report-view/visuals/options';
 import { reducedLabel } from './report-join-rules';
 import type { ReportComponent, ReportDataset, ReportDatasetField, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import { analysisTitle } from './report-analysis';
@@ -26,8 +27,41 @@ export function projectionOptions(dataset: ReportDataset, catalog: ReportSourceC
   });
 }
 
+// 箱线图的五个统计量均由数据集提供，前端不做分位数计算。
+export function visualValueStart(style: VisualStyle) {
+  if (!style.kind || kinds[style.kind][1] === '指标') return 0;
+  return style.kind === 'BOX' ? 1 : roles(style).length - 1;
+}
+
+// 数值角色优先沿用已选指标，维度按原顺序分配，避免数值型维度占用唯一指标。
+export function visualProjection(style: VisualStyle, fields: ReturnType<typeof projectionOptions>, selected: string[] = []) {
+  const names = roles(style);
+  const firstValue = visualValueStart(style);
+  const byId = new Map(fields.map(field => [field.id, field]));
+  const ordered = [...new Set([...selected, ...byId.keys()])].flatMap(id => byId.get(id) ?? []);
+  const result = names.map(() => '');
+  const values = names.length - firstValue;
+  let availableNumbers = ordered.filter(field => field.numeric).length;
+
+  // 编号也可能是数值。仅在剩余数值不足时，优先把数值列留给统计角色。
+  for (let i = 0; i < firstValue; i++) {
+    const index = ordered.findIndex(field => !field.numeric || availableNumbers > values);
+    if (index < 0) break;
+    const [field] = ordered.splice(index, 1);
+    if (field!.numeric) availableNumbers--;
+    result[i] = field!.id;
+  }
+  for (let i = firstValue; i < names.length; i++) {
+    const index = ordered.findIndex(field => field.numeric);
+    if (index < 0) break;
+    result[i] = ordered.splice(index, 1)[0]!.id;
+  }
+  return result;
+}
+
 export function defaultProjection(component: ReportComponent, dataset: ReportDataset, catalog: ReportSourceCatalog): string[] {
   const fields = projectionOptions(dataset, catalog);
+  if (component.visual?.kind) return visualProjection(component.visual, fields);
   if (component.type === 'TABLE') return fields.map((item) => item.id);
   if (component.type === 'METRIC') return fields.filter((item) => item.numeric).slice(0, 1).map((item) => item.id);
   const dimension = fields.find((item) => item.dimension);
@@ -48,6 +82,16 @@ export function projectionError(component: ReportComponent, dataset: ReportDatas
   const numeric = (id: string) => fields.some((field) => field.id === id && field.numeric);
   const duplicate = (ids: string[]) => new Set(ids).size !== ids.length;
   if (selected.some((id) => id && !fields.some((field) => field.id === id))) return '字段已失效，请清空后重新选择';
+  // 专属图表使用有序角色，禁止沿用普通表格的可选列与透视设置。
+  if (component.visual?.kind) {
+    const names = roles(component.visual);
+    const firstValue = visualValueStart(component.visual);
+    if (selected.length > names.length) return '请重新选择图表字段';
+    for (const [index, name] of names.entries()) {
+      const id = selected[index];
+      if (!id || (index >= firstValue && !numeric(id))) return `请为「${name}」选择${index >= firstValue ? '数值' : ''}字段`;
+    }
+  }
   if (duplicate(selected)) return '请移除重复字段';
   const pivot = component.pivot;
   if (pivot) {

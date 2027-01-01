@@ -119,7 +119,6 @@ export function removeLayoutItem(design: ReportPageDesign, target: ReportLayoutN
   if(design.dashboard) {
     for (const tab of design.dashboard.tabs) tab.componentIds=tab.componentIds.filter(id=>!removed.includes(id));
     design.dashboard.tabs=design.dashboard.tabs.filter(tab=>tab.componentIds.length);
-    if(design.dashboard.tabs.length<2)design.dashboard.rotateSeconds=0;
   }
   design.parameters = design.parameters.filter((parameter) => !parameter.owner || !removed.includes(parameter.owner));
   if (design.layoutRows.length === 0) delete design.layoutRows;
