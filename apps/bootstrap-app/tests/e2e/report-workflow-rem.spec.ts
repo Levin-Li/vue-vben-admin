@@ -39,6 +39,35 @@ async function resizeDesign(page: Page, width: number, root: number) {
   await expect(page.locator('html')).toHaveCSS('font-size', `${root}px`);
 }
 
+test('报表设计器在窄屏、常规和宽屏保持样式、数据集、画布上下展开', async ({ page }) => {
+  // 在同一设计中往返切换宽度，不应需要手动展开或改成左右分栏。
+  page.setDefaultNavigationTimeout(60_000);
+  await openLengthFixture(page, 'report-sample');
+  const editor = page.getByTestId('report-design-editor');
+  await expect(editor).toBeVisible({ timeout: 30_000 });
+  const style = editor.locator('.design-properties');
+  const sources = editor.locator('.design-sources');
+  const canvas = editor.locator('.design-canvas');
+
+  for (const width of [720, 1200, 1920, 720]) {
+    await resizeDesign(page, width, 16);
+    await expect(editor.locator('.panel-switch')).toHaveCount(0);
+    await expect(style.getByText('页面样式', { exact: true })).toBeVisible();
+    await expect(style.getByRole('button', { name: '打印模板' })).toBeVisible();
+    await expect(sources.getByText('报表数据集', { exact: true })).toBeVisible();
+    await expect(canvas.getByText('报表内容', { exact: true })).toBeVisible();
+
+    // 三块同时可见还不够，必须依次在上一块下方。
+    const [top, middle, bottom] = await Promise.all([
+      style.boundingBox(),
+      sources.boundingBox(),
+      canvas.boundingBox(),
+    ]);
+    expect(top!.y + top!.height).toBeLessThanOrEqual(middle!.y);
+    expect(middle!.y + middle!.height).toBeLessThanOrEqual(bottom!.y);
+  }
+});
+
 test('四档报表编辑保留旧设计单位并同步预览', async ({ page }) => {
   await openLengthFixture(page, 'report-sample');
   const input = page.getByLabel('页面内边距', { exact: true });
