@@ -99,3 +99,12 @@ describe('报表图表配色', () => {
     });
   });
 });
+
+it('固定报表颜色不覆盖单独选择的系统色', async () => {
+  const { resolveVisualColors } = await import('../visuals/options');
+  const value = { themeColor: '#123456', color: 'SYSTEM', itemStyles: [{ color: '#abcabc', endColor: 'SYSTEM' }] };
+  expect(resolveVisualColors(value, '#789abc')).toEqual({
+    themeColor: '#123456', color: '#789abc', itemStyles: [{ color: '#abcabc', endColor: '#789abc' }],
+  });
+  expect(value.itemStyles[0]?.endColor).toBe('SYSTEM');
+});

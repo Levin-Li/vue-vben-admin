@@ -7,7 +7,8 @@ import { newRule } from '../../report-center/report-formats';
 import { singlePalette } from '../visuals/options';
 import { paginate } from '../printing/print-layout';
 import { prepare } from '../printing/print-data';
-import { graphSvg } from '../printing/print-svg';
+import { paperColor } from '../printing/print-color';
+import { graphSvg, renderPage } from '../printing/print-svg';
 import { defaults, optionsFor } from '../printing/print-types';
 
 function job(visual: VisualStyle, rows: unknown[][]): Job {
@@ -195,10 +196,35 @@ it('指标、热力图和图表通过打印入口生成静态 PDF', async () => 
     );
     const pages = (Object.keys(samples) as VisualKind[]).flatMap((kind) => {
       const input = job(
-        { ...(kind === 'SINGLE' ? single : {}), kind, icon: 'target' },
+        {
+          ...(kind === 'SINGLE' ? single : {}),
+          kind,
+          icon: 'target',
+          color: 'SYSTEM',
+        },
         samples[kind],
       );
+      input.systemColor = '#337766';
       return paginate(prepare(input), input.template, input.values);
+    });
+    const decoration = job({}, [[]]);
+    decoration.systemColor = '#337766';
+    const component = decoration.parts[0]!.component;
+    component.type = 'DECORATION';
+    component.decoration = {
+      align: 'START',
+      direction: 'VERTICAL',
+      gap: 0,
+      items: [{ type: 'ICON', value: 'star', color: 'SYSTEM' }],
+    };
+    const [page] = paginate(
+      prepare(decoration),
+      decoration.template,
+      decoration.values,
+    );
+    pages.push({
+      ...page!,
+      color: paperColor({ color: 'SYSTEM:50' }, decoration.systemColor),
     });
     const file = await createPdf(
       pages,
@@ -209,7 +235,7 @@ it('指标、热力图和图表通过打印入口生成静态 PDF', async () => 
     const content = new TextDecoder().decode(await file.arrayBuffer());
     expect(content.startsWith('%PDF-')).toBe(true);
     expect(content.match(/\/Type \/Page\b/g)).toHaveLength(
-      Object.keys(samples).length,
+      Object.keys(samples).length + 1,
     );
   } finally {
     vi.unstubAllGlobals();
@@ -428,4 +454,102 @@ it('旧版指标文字优先使用手选色，未设置则跟随报表主题', (
   rule.color = '#c14241';
   source.component.formatRules = [rule];
   expect(color()).toBe('#c14241');
+});
+
+it('SYSTEM 是打印时的系统主色，独立于报表主题，并保留原始声明和固定色', () => {
+  const input = job(
+    {
+      kind: 'SINGLE',
+      color: 'SYSTEM',
+      endColor: 'SYSTEM',
+      displays: ['CARD', 'FLIP', 'PROGRESS'],
+      itemStyles: [
+        { color: '#004422' },
+        { color: 'SYSTEM', endColor: 'SYSTEM' },
+      ],
+    },
+    [[12, 24, 48]],
+  );
+  input.themeColor = '#ff9988';
+  input.systemColor = '#123456';
+  const original = JSON.stringify(input.parts);
+  const part = prepare(input)[0]!;
+  const svg = graphSvg(part.chart!, 520, 200, false);
+  expect(svg.outerHTML).toContain('#123456');
+  expect(svg.outerHTML).toContain('#004422');
+  expect(JSON.stringify(part)).not.toContain('SYSTEM');
+  expect(JSON.stringify(input.parts)).toBe(original);
+  input.systemColor = '#734abc';
+  expect(
+    graphSvg(prepare(input)[0]!.chart!, 520, 200, false).outerHTML,
+  ).toContain('#734abc');
+});
+it('普通图、条件数据条与装饰使用排版前的系统色快照', () => {
+  const input = job({ color: 'SYSTEM', endColor: 'SYSTEM' }, [['甲', 12]]);
+  input.systemColor = '#128841';
+  const item = input.parts[0]!;
+  item.component.type = 'BAR';
+  item.options.mode = 'BOTH';
+  const rule = newRule('列1', 'NUMBER');
+  Object.assign(rule, {
+    tests: [{ op: 'GT', values: ['0'] }],
+    color: 'SYSTEM',
+    effect: 'BAR',
+    from: '#ffffff',
+    to: 'SYSTEM',
+    min: '0',
+    max: '100',
+  });
+  item.component.formatRules = [rule];
+  const part = prepare(input)[0]!;
+  expect(part.rows[0]?.[1]?.paint).toMatchObject({
+    color: '#128841',
+    fill: '#128841',
+    bar: 12,
+  });
+  expect(part.chart).toMatchObject({
+    props: { visual: { color: '#128841', endColor: '#128841' } },
+  });
+  expect(rule.to).toBe('SYSTEM');
+  item.component.type = 'DECORATION';
+  item.component.decoration = {
+    align: 'START',
+    direction: 'VERTICAL',
+    gap: 0,
+    items: [
+      { type: 'TEXT', value: '测试', color: 'SYSTEM' },
+      { type: 'ICON', value: 'star', color: 'SYSTEM' },
+    ],
+  };
+  const pages = paginate(prepare(input), input.template, input.values);
+  const svg = renderPage(pages[0]!, input.template);
+  expect(svg.querySelector('text[fill="#128841"]')?.textContent).toBe('测试');
+  expect(svg.querySelector('path[stroke="#128841"]')).toBeTruthy();
+});
+it('纸张以白底合成单色和渐变首色透明度，拒绝越界标识', () => {
+  const paper = (color: string) => paperColor({ color }, '#123456');
+  expect(paper('SYSTEM')).toBe('#123456');
+  expect(paper('SYSTEM:0')).toBe('#123456');
+  expect(paper('SYSTEM:50')).toBe('#899aab');
+  expect(paper('SYSTEM:100')).toBe('#ffffff');
+  expect(paper('SYSTEM:105')).toBeUndefined();
+  expect(paper('#aabbcc')).toBe('#aabbcc');
+  expect(
+    paperColor(
+      {
+        gradient: {
+          direction: 'VERTICAL',
+          angle: 0,
+          from: 'SYSTEM',
+          to: '#112233',
+          transparency: 50,
+          colors: [
+            { color: 'SYSTEM', weight: 1 },
+            { color: '#112233', weight: 1 },
+          ],
+        },
+      },
+      '#123456',
+    ),
+  ).toBe('#899aab');
 });

@@ -85,3 +85,7 @@ function choose(result: { value?: GradientPreset; presets: GradientPreset[] }) {
 ## 单色与渐变共用窗口
 
 GradientPicker 的 allowSingle 可选，默认关闭。启用后可删除至一个颜色，角度、恢复等分和占比隐藏，保留透明度。添加第二个颜色时自动恢复这些控件。confirm 返回原始颜色列表，一个节点表示单色。调用方按需合并节点和整体透明度，组件不写业务存储。可在报表页面样式中打开背景颜色，增删第二个颜色验证。
+
+启用单色时，有效透明度统一在外层调节。悬停入口查看数值，只有完全透明时标注透明。ColorPicker 的 hideTransparency 可隐藏透明度滑块，适用于只接受不透明颜色的主题设置。
+
+向 ColorPicker 或 GradientPicker 传入响应式 systemColor（六位十六进制颜色）可启用“系统主题色”。回调返回 SYSTEM 标识，调用方保存标识并在渲染时按当前系统色解析。渐变节点也支持该标识。未传入 systemColor 时维持固定色选择。

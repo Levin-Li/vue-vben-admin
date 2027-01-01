@@ -10,11 +10,14 @@ defineOptions({ inheritAttrs: false });
 const props = withDefaults(
   defineProps<{
     modelValue?: string;
+    /** 传入实际主题色时才允许选择跟随系统。 */
+    systemColor?: string;
     label?: string;
     disabled?: boolean;
     transparency?: number;
     zIndex?: number;
     showPreview?: boolean;
+    hideTransparency?: boolean;
   }>(),
   {
     modelValue: '#ffffff',
@@ -33,7 +36,9 @@ const emit = defineEmits<{
 // 色块也呈现透明度，未显示预览时不写入另一种默认色。
 const swatchImage = computed(() => {
   if (!props.showPreview) return undefined;
-  const parsed = new TinyColor(props.modelValue);
+  const parsed = new TinyColor(
+    props.modelValue === 'SYSTEM' ? props.systemColor : props.modelValue,
+  );
   if (!parsed.isValid) return undefined;
   const color = parsed
     .setAlpha(1 - Math.min(100, Math.max(0, props.transparency)) / 100)
@@ -97,8 +102,8 @@ defineExpose({ open });
       top: 'calc(var(--admin-interface-viewport-height,100vh) * 0.06)',
     }"
   >
-    <ColorPanel v-model="draft" />
-    <label class="single-transparency"
+    <ColorPanel v-model="draft" :system-color="systemColor" />
+    <label v-if="!hideTransparency" class="single-transparency"
       ><span>透明度</span
       ><Slider
         v-model:value="draftTransparency"

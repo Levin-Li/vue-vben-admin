@@ -1,5 +1,12 @@
-import { expect, it } from 'vitest';
-import { evaluateFormats, newRule } from '../../report-center/report-formats';
+import { computed, effectScope } from 'vue';
+import { expect, it, vi } from 'vitest';
+import { useChartTheme } from '../visuals/theme';
+import {
+  evaluateFormats,
+  newRule,
+  resolveFormatRules,
+  ruleError,
+} from '../../report-center/report-formats';
 it('按原值比较大数，字段缺失使整个规则失效，首条命中优先', () => {
   const r = newRule('x', 'NUMBER');
   r.match = 'ANY';
@@ -72,4 +79,72 @@ it('同列多个条件任一命中、渐变区间与图标', () => {
     background: '#808080',
     icon: '▲',
   });
+});
+
+it('条件格式按当前系统色计算整行、渐变和数据条，静态快照不随主题改变', async () => {
+  const root = document.documentElement.style;
+  const before = root.getPropertyValue('--primary');
+  const scope = effectScope();
+  const rule = newRule('x', 'NUMBER');
+  Object.assign(rule, {
+    effect: 'GRADIENT',
+    row: true,
+    color: 'SYSTEM',
+    background: 'SYSTEM',
+    from: 'SYSTEM',
+    to: '#ffffff',
+  });
+  try {
+    root.setProperty('--primary', '#000000');
+    const live = scope.run(() => {
+      useChartTheme(() => undefined);
+      return computed(() => evaluateFormats([rule], ['x', 'y'], [50, '甲']));
+    })!;
+    expect(ruleError(rule)).toBe('');
+    expect(live.value[0]).toMatchObject({
+      color: '#000000',
+      background: '#808080',
+    });
+    expect(live.value[1]).toMatchObject({
+      color: '#000000',
+      background: '#000000',
+    });
+    const snapshot = resolveFormatRules([rule], '#123456');
+    root.setProperty('--primary', '#ff0000');
+    await vi.waitFor(() =>
+      expect(live.value[0]).toMatchObject({
+        color: '#ff0000',
+        background: '#ff8080',
+      }),
+    );
+    expect(live.value[1]?.background).toBe('#ff0000');
+    const bar = {
+      ...rule,
+      effect: 'BAR' as const,
+      from: '#778899',
+      to: 'SYSTEM',
+    };
+    expect(evaluateFormats([bar], ['x'], [25])[0]).toMatchObject({
+      fill: '#ff0000',
+      background: '#778899',
+      bar: 25,
+    });
+    expect(snapshot?.[0]).toMatchObject({
+      background: '#123456',
+      color: '#123456',
+      from: '#123456',
+      to: '#ffffff',
+    });
+    expect(rule).toMatchObject({
+      color: 'SYSTEM',
+      background: 'SYSTEM',
+      from: 'SYSTEM',
+      to: '#ffffff',
+    });
+    expect(ruleError({ ...rule, color: 'var(--primary)' })).toContain('颜色');
+  } finally {
+    scope.stop();
+    if (before) root.setProperty('--primary', before);
+    else root.removeProperty('--primary');
+  }
 });

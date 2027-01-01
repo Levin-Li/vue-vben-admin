@@ -15,6 +15,8 @@ it('报表模板禁用原生提示，图标按钮必须有 Tooltip 和可访问�
         const button=['button','Button','a-button'].includes(node.tag);
         const location=file+':'+node.loc.start.line;
         if(prop('title') && (button || (node.tagType===0 && node.tag!=='iframe'))) problems.push(location+' 原生 title');
+        if (node.tag === 'input' && node.props.some((p:any) => p.name === 'type' && p.value?.content === 'color'))
+          problems.push(location+' 应使用公共取色组件');
         const icon=button && node.children.every((c:any)=>c.type===3 ||
           c.type===1 && ['svg','IconifyIcon','Icon','img'].includes(c.tag) ||
           c.type===2 && !/[a-zA-Z0-9\u4e00-\u9fff]/.test(c.content) ||

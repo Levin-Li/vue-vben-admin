@@ -2,7 +2,7 @@ import type { ReportSourceCatalog } from '../../../api/report-definition-managem
 
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { reactive } from 'vue';
-import { GradientPicker } from '@vben/common-ui/color-picker';
+import { ColorPicker, GradientPicker } from '@vben/common-ui/color-picker';
 import { message, Modal } from 'ant-design-vue';
 
 import { describe, expect, it, vi } from 'vitest';
@@ -804,7 +804,8 @@ describe('报表可视化设计器', () => {
       expect(wrapper.get('.slot-appearance').attributes('aria-label')).toBe('第3项样式');
       expect(wrapper.find('.slot-appearance [aria-label="最少位数"]').exists()).toBe(false);
       await wrapper.get('.slot-appearance [aria-label="最大值"]').setValue('200');
-      await wrapper.get('.slot-appearance [aria-label="图表主色"]').setValue('#123456');
+      wrapper.get('.slot-appearance').findAllComponents(ColorPicker).find(item => item.props('label') === '图表主色')!.vm.$emit('confirm', '#123456', 0);
+      await flushPromises();
       await wrapper.get('.slot-appearance [aria-label="动画时长"]').setValue('2300');
       expect(chart.visual?.itemStyles).toEqual([{}, {}, {max:200,color:'#123456',duration:2300}]);
       await wrapper.get('[aria-label="第1项展示方式"]').setValue('FLIP');
@@ -1008,11 +1009,15 @@ describe('报表可视化设计器', () => {
       expect(wrapper.find('.report-background-settings select').exists()).toBe(false);
       expect(wrapper.find('input[aria-label="背景图片"]').exists()).toBe(false);
       expect(rows.map(row=>row.findAllComponents(GradientPicker).length)).toEqual([1,1,1]);
+      const theme = wrapper.get('.report-background-settings').getComponent(ColorPicker);
+      expect(theme.props('hideTransparency')).toBe(true);
+      theme.vm.$emit('confirm', '#12345600', 100);
+      expect(design.styleDefaults?.chartColor).toBe('#112233');
       const solid = rows[1]!.getComponent(GradientPicker);
       const gradient = rows[2]!.getComponent(GradientPicker);
       expect(solid.props('allowSingle')).toBe(true);
-      expect(solid.props('modelValue')?.colors[0]?.transparency).toBe(100);
-      expect(gradient.props('modelValue')?.colors[0]?.transparency).toBe(100);
+      expect(solid.props('modelValue')?.transparency).toBe(100);
+      expect(gradient.props('modelValue')?.transparency).toBe(100);
       expect(wrapper.get('.report-background-settings').text()).toMatch(/报表背景色.*布局背景色.*图表背景色.*图表主题色/);
       solid.vm.$emit('confirm',{value:{name:'单色',angle:0,transparency:50,colors:[{color:'#ff9900',weight:1,transparency:20}]},presets:[]});
       gradient.vm.$emit('confirm',{value:{name:'三色',angle:123,transparency:15,colors:[

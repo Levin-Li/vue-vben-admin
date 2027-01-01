@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ColorPicker } from '@vben/common-ui/color-picker';
+import { useChartTheme } from '../report-view/visuals/theme';
 import ReportPixels from './report-pixels.vue';
 import ReportDesignLength from './report-design-length.vue';
 import ReportFontScale from './report-font-scale.vue';
@@ -9,6 +11,8 @@ import { useSelectViewport } from '@levin/admin-framework/framework-commons/shar
 
 const selectViewport = useSelectViewport();
 
+// 系统主色仅用于取色器预览，确认后保留动态标识。
+const systemColor = useChartTheme(() => undefined);
 const props = defineProps<{ value: ReportDecoration; disabled?: boolean }>();
 const emit = defineEmits<{ imagePending: [boolean] }>();
 
@@ -45,7 +49,9 @@ function chooseImage(event: Event, item: ReportDecoration['items'][number]) {
       <Input v-if="item.type === 'TEXT'" v-model:value="item.value" :maxlength="512" :disabled="disabled" aria-label="装饰文字" placeholder="请输入文字" />
       <input v-else-if="item.type === 'IMAGE'" type="file" accept="image/png,image/jpeg" :disabled="disabled" aria-label="装饰图片" @change="(event) => chooseImage(event, item)" />
       <Select v-bind="selectViewport.select" v-else v-model:value="item.value" :disabled="disabled" aria-label="装饰图标" :options="[{label:'星形',value:'star'}, {label:'图表',value:'chart'}, {label:'提示',value:'info'}, {label:'旗帜',value:'flag'}, {label:'闪光',value:'sparkles'}, {label:'圆形',value:'circle'}]" />
-      <label v-if="item.type !== 'IMAGE'">颜色 <input v-model="item.color" type="color" :disabled="disabled" aria-label="装饰颜色" /></label>
+      <ColorPicker v-if="item.type !== 'IMAGE'" label="装饰颜色" :model-value="item.color || '#000000'"
+        :system-color="systemColor" hide-transparency :z-index="12000"
+        :disabled="disabled" @confirm="color => { if (!disabled) item.color = color; }">颜色</ColorPicker>
       <label v-if="item.type === 'IMAGE'">图片大小 (rem) <InputNumber :value="(item.size || 128) / 16" @change="n => item.size = typeof n === 'number' ? Math.round(n * 16) : 128" placeholder="8" :min="0.5" :max="16" :step="0.25"  :disabled="disabled" aria-label="图片大小" /><ReportPixels :rem="(item.size || 128) / 16" /></label>
       <ReportFontScale v-else v-model="item.fontScale" :label="item.type === 'TEXT' ? '文字字号倍率' : '图标大小倍率'" :fallback="item.type === 'TEXT' ? 1 : 1.5" :disabled="disabled" />
       <Button danger :disabled="disabled" :aria-label="`删除装饰 ${index + 1}`" @click="value.items.splice(index, 1)">删除</Button>

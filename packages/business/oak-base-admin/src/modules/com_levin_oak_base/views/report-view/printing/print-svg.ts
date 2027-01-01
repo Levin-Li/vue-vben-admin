@@ -25,7 +25,43 @@ function node(tag: string, attributes: Record<string, string | number>) {
     el.setAttribute(k, String(v));
   return el;
 }
+// 仅允许预置轮廓，报表中的图标名称不会作为 SVG 内容或外部地址使用。
+const symbols = new Map([
+  [
+    'star',
+    'M12 2L15 8.5 22 9.5 17 14.5 18.2 22 12 18.3 5.8 22 7 14.5 2 9.5 9 8.5Z',
+  ],
+  ['chart', 'M3 20V16M9 20V13M15 20V15M21 20V9M3 11L9 6 15 9 21 3'],
+  ['info', 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M12 8V7.8M11 12H12V17H13'],
+  ['flag', 'M4 22V3C10 0 14 6 20 3V14C14 17 10 11 4 14'],
+  [
+    'sparkles',
+    'M10 3Q11 11 19 12Q11 13 10 21Q9 13 1 12Q9 11 10 3ZM19 2V7M16.5 4.5H21.5M20 17V21M18 19H22',
+  ],
+  ['circle', 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0'],
+]);
 export function graphSvg(data: Chart, w: number, h: number, gray: boolean) {
+  if ('symbol' in data) {
+    const svg = node('svg', {
+      width: w,
+      height: h,
+      viewBox: '0 0 24 24',
+      preserveAspectRatio: 'xMinYMid meet',
+    });
+    const d = symbols.get(data.symbol);
+    if (d)
+      svg.append(
+        node('path', {
+          d,
+          fill: 'none',
+          stroke: tint(data.color, gray),
+          'stroke-width': 1.8,
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+        }),
+      );
+    return svg as SVGSVGElement;
+  }
   if ('indicators' in data) return singleSvg(data, w, h, gray);
   if ('visual' in data && kinds[data.visual.kind!][1] === '指标')
     return metricSvg(data, w, h, gray);

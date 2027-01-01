@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ColorPicker } from '@vben/common-ui/color-picker';
+import { useChartTheme } from '../report-view/visuals/theme';
 import type {
   ReportPageDesign,
   ReportComponent,
@@ -9,6 +11,8 @@ import { computed, ref } from 'vue';
 import { Button } from 'ant-design-vue';
 import { newRule, operators, options, ruleError } from './report-formats';
 import { ensureFieldIds, projectionOptions } from './report-projection';
+// 系统主色仅用于取色器预览，确认后保留动态标识。
+const systemColor = useChartTheme(() => undefined);
 const props = defineProps<{
   design: ReportPageDesign;
   component: ReportComponent;
@@ -206,19 +210,33 @@ const colors = { color: '文字', background: '背景' };
         >
           ＋ 条件
         </button>
-        <label v-for="(name, key) in colors" :key="key"
-          ><input
-            type="checkbox"
-            :checked="!!r[key]"
-            @change="
-              r[key] = r[key] ? '' : key === 'color' ? '#b42318' : '#fee4e2'
-            " />{{ name
-          }}<input
+        <!-- 文字、底色开关独立于取色按钮，关闭后清除当前项。 -->
+        <template v-for="(name, key) in colors" :key="key">
+          <label
+            ><input
+              type="checkbox"
+              :checked="!!r[key]"
+              @change="
+                r[key] = r[key] ? '' : key === 'color' ? '#b42318' : '#fee4e2'
+              "
+            />{{ name }}</label
+          >
+          <ColorPicker
             v-if="r[key]"
-            v-model="r[key]"
-            type="color"
-            :aria-label="name + '颜色'"
-        /></label>
+            :label="name + '颜色'"
+            :model-value="r[key]"
+            :system-color="systemColor"
+            hide-transparency
+            :z-index="12000"
+            :disabled="disabled"
+            @confirm="
+              (value) => {
+                if (!disabled) r[key] = value;
+              }
+            "
+            >颜色</ColorPicker
+          >
+        </template>
         <label><input type="checkbox" v-model="r.bold" />加粗</label
         ><label><input type="checkbox" v-model="r.row" />整行</label>
         <select v-model="r.icon" aria-label="图标">
@@ -238,13 +256,36 @@ const colors = { color: '文字', background: '背景' };
         </select>
       </div>
       <div v-if="r.effect !== 'NONE'">
-        <label
-          >下界<input v-model="r.min" /><input
-            type="color"
-            v-model="r.from" /></label
-        ><label
-          >上界<input v-model="r.max" /><input type="color" v-model="r.to"
-        /></label>
+        <label>下界<input v-model="r.min" /></label>
+        <ColorPicker
+          label="下界颜色"
+          :model-value="r.from"
+          :system-color="systemColor"
+          hide-transparency
+          :z-index="12000"
+          :disabled="disabled"
+          @confirm="
+            (value) => {
+              if (!disabled) r.from = value;
+            }
+          "
+          >颜色</ColorPicker
+        >
+        <label>上界<input v-model="r.max" /></label>
+        <ColorPicker
+          label="上界颜色"
+          :model-value="r.to"
+          :system-color="systemColor"
+          hide-transparency
+          :z-index="12000"
+          :disabled="disabled"
+          @confirm="
+            (value) => {
+              if (!disabled) r.to = value;
+            }
+          "
+          >颜色</ColorPicker
+        >
       </div>
       <div v-if="component.pivot">
         <label v-for="(name, key) in names" :key="key"
@@ -304,8 +345,5 @@ input:not([type='checkbox']) {
   border: 1px solid hsl(var(--border));
   border-radius: 0.25rem;
   padding: 0.25rem;
-}
-input[type='color'] {
-  width: 2.125rem;
 }
 </style>

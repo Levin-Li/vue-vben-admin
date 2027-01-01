@@ -1,5 +1,5 @@
 import type { ComputedRef, InjectionKey } from 'vue';
-import type { VisualStyle } from './options';
+import { resolveVisualColors, type VisualStyle } from './options';
 import { computed, inject, provide } from 'vue';
 import { resolveChartTheme, useChartTheme } from './theme';
 
@@ -15,7 +15,7 @@ export function provideChartTheme(read: () => string | undefined) {
 export function useVisualTheme(read: () => VisualStyle | undefined) {
   const color = inject(chartThemeKey, undefined);
   return computed(() => ({
-    ...read(),
+    ...resolveVisualColors(read() ?? {}),
     themeColor: color?.value ?? resolveChartTheme(),
   }));
 }

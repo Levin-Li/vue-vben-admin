@@ -139,6 +139,7 @@ export function singleColumns(count: number, width: number) {
   return Math.min(count, Math.max(1, Math.floor(width / 134)));
 }
 export type Chart =
+  | { symbol: string; color: string }
   | SingleChart
   | VisualChart
   | {
@@ -147,6 +148,7 @@ export type Chart =
       value: { categories: string[]; series: (number | null)[][] };
     };
 export type Part = {
+  titleColor?: string;
   breaks?: number[];
   overlay?: boolean;
   title: string;
@@ -177,6 +179,7 @@ export type Draw = Box & {
 };
 export type Sheet = { color?: string; w: number; h: number; draw: Draw[] };
 export type Job = {
+  systemColor?: string;
   themeColor?: string;
   color?: string;
   parts: SourceData[];

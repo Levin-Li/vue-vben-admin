@@ -1,3 +1,4 @@
+import { currentSystemColor } from '../report-view/visuals/theme';
 import { decimal } from '../report-view/report-number-format';
 export type Kind = 'TEXT' | 'NUMBER' | 'BOOLEAN' | 'ENUM' | 'DATE' | 'DATETIME';
 export type Scope = 'DETAIL' | 'SUBTOTAL' | 'TOTAL';
@@ -168,10 +169,32 @@ function test(
       return false;
   }
 }
+// 每次命中时才读取系统主色，保证普通单元格、整行、渐变和数据条使用同一颜色语义。
+const fixedColor = /^#[0-9a-f]{6}$/i;
+function formatColor(value: string, systemColor?: string) {
+  const resolved =
+    value === 'SYSTEM' ? (systemColor ?? currentSystemColor()) : value;
+  return fixedColor.test(resolved) ? resolved : '';
+}
+
+// 后台打印任务不访问 DOM，复制颜色时使用任务创建时的主题色快照。
+export function resolveFormatRules(
+  rules: FormatRule[] | undefined,
+  systemColor: string,
+): FormatRule[] | undefined {
+  return rules?.map((rule) => ({
+    ...rule,
+    color: formatColor(rule.color, systemColor),
+    background: formatColor(rule.background, systemColor),
+    from: formatColor(rule.from, systemColor),
+    to: formatColor(rule.to, systemColor),
+  }));
+}
+
 function paint(r: FormatRule, value: unknown): Paint {
   const result: Paint = {
-    color: r.color,
-    background: r.background,
+    color: formatColor(r.color),
+    background: formatColor(r.background),
     bold: r.bold,
     icon: r.icon,
   };
@@ -184,8 +207,11 @@ function paint(r: FormatRule, value: unknown): Paint {
     0,
     Math.min(100, Number(((v - min) * 100n) / (max - min))),
   );
+  const from = formatColor(r.from);
+  const to = formatColor(r.to);
+  if (!from || !to) return result;
   if (r.effect === 'BAR')
-    return { ...result, bar: pct, fill: r.to, background: r.from };
+    return { ...result, bar: pct, fill: to, background: from };
   const channel = (hex: string, i: number) =>
     Number.parseInt(hex.slice(i, i + 2), 16);
   const background =
@@ -193,7 +219,7 @@ function paint(r: FormatRule, value: unknown): Paint {
     [1, 3, 5]
       .map((i) =>
         Math.round(
-          (channel(r.from, i) * (100 - pct) + channel(r.to, i) * pct) / 100,
+          (channel(from, i) * (100 - pct) + channel(to, i) * pct) / 100,
         )
           .toString(16)
           .padStart(2, '0'),
@@ -231,7 +257,7 @@ export function evaluateFormats(
             : {
                 color: style.color,
                 bold: style.bold,
-                background: r.background,
+                background: formatColor(r.background),
               };
     else result[index] ??= style;
   }
@@ -249,6 +275,18 @@ export function css(p?: Paint) {
   };
 }
 export function ruleError(rule: FormatRule) {
+  if (
+    [rule.color, rule.background, rule.from, rule.to].some(
+      (value) =>
+        value != null &&
+        value !== '' &&
+        value !== 'SYSTEM' &&
+        !fixedColor.test(value),
+    )
+  )
+    return '请选择有效的条件格式颜色';
+  if (rule.effect !== 'NONE' && (!rule.from || !rule.to))
+    return '请设置下界和上界颜色';
   if (!rule.scopes.length || !rule.tests.length)
     return '请至少选择一个应用范围并添加条件';
   if (rule.effect !== 'NONE' && !(compare(rule.min, rule.max, 'NUMBER') < 0))

@@ -2,6 +2,7 @@
 import type { GradientPreset } from '@vben/common-ui/color-picker';
 import type { ReportGradient, ReportPageDesign } from '../../api/report-definition-management-service';
 import { computed, ref } from 'vue';
+import { useChartTheme } from '../report-view/visuals/theme';
 import { Checkbox, Tag } from 'ant-design-vue';
 import { GradientPicker } from '@vben/common-ui/color-picker';
 
@@ -13,9 +14,11 @@ const props = defineProps<{
   disabled?: boolean;
   inheritable?: boolean;
   defaultTransparent?: boolean;
+  inheritedValue?: Background;
   legacyTone?: boolean;
 }>();
 const emit = defineEmits<{ change: [value: Background | undefined] }>();
+const systemColor = useChartTheme(() => undefined);
 const transparent = '#00000000';
 const mode = computed(() => {
   const value = props.value;
@@ -28,26 +31,33 @@ const mode = computed(() => {
 
 // 单色选择器分开传递纯色和透明度；保存时合并为报表使用的十六进制颜色。
 function splitColor(value: string) {
+  if (value === 'SYSTEM' || value.startsWith('SYSTEM:')) return { color: 'SYSTEM', transparency: Number(value.split(':')[1] ?? 0) };
   const alpha = value.length === 9 ? Number.parseInt(value.slice(7), 16) : 255;
-  return { color: value.slice(0, 7), transparency: Math.round((255 - alpha) * 100 / 255) };
+  return { color: value.slice(0, 7), transparency: alpha === 0 ? 100 : Math.min(99, Math.round((255 - alpha) * 100 / 255)) };
 }
 function confirmColor(color: string, transparency: number) {
+  if (!props.disabled && color === 'SYSTEM' && Number.isFinite(transparency)) {
+    const percent = transparency >= 100 ? 100 : Math.min(99, Math.max(0, Math.round(transparency)));
+    emit('change', { color: percent ? 'SYSTEM:' + percent : 'SYSTEM' });
+    return;
+  }
   if (props.disabled || !/^#[\da-f]{6}$/i.test(color) || !Number.isFinite(transparency)) return;
-  const alpha = Math.round(255 * (100 - Math.min(100, Math.max(0, transparency))) / 100);
+  const alpha = transparency >= 100 ? 0 : Math.max(1, Math.round(255 * (100 - Math.max(0, transparency)) / 100));
   emit('change', { color: alpha === 0 ? transparent : color + (alpha === 255 ? '' : alpha.toString(16).padStart(2,'0')) });
 }
 
 // 旧渐变保留方向和端点，打开选择器时才适配为多色模型；取消不会写回。
 const presets = ref<GradientPreset[]>([]);
 const gradient = computed<GradientPreset>(() => {
-  const current = props.value?.gradient;
-  const base = current ? [current.from, current.to] : [props.value?.color ?? (props.defaultTransparent ? transparent : '#ffffff')];
+  const resolved = props.value ?? props.inheritedValue;
+  const current = resolved?.gradient;
+  const base = current ? [current.from, current.to] : [resolved?.color ?? (props.defaultTransparent || props.inheritable ? transparent : '#ffffff')];
   const colors = current?.colors ?? base.map(color => ({ ...splitColor(color), weight: 1 }));
   return {
     name: props.label,
     angle: current?.angle ?? (current?.direction === 'HORIZONTAL' ? 90 : current?.direction === 'VERTICAL' ? 180 : 135),
-    transparency: current?.transparency ?? 0,
-    colors: colors.map(item => ({ ...item })),
+    transparency: current?.transparency ?? colors[0]?.transparency ?? 0,
+    colors: colors.map(item => current ? { ...item } : { color: item.color, weight: 1 }),
   };
 });
 function confirmGradient(result: { value?: GradientPreset; presets: GradientPreset[] }) {
@@ -87,11 +97,11 @@ function toggle(checked: boolean) {
     <span class="background-label">{{ label }}
       <Tag v-if="mode === 'DEFAULT'" color="green">{{ inheritable ? '跟随默认' : '默认' }}</Tag>
       <Tag v-else-if="mode === 'LEGACY'">原有背景</Tag>
-      <Tag v-else-if="mode === 'SOLID' && gradient.colors[0]?.transparency === 100">透明</Tag>
+      <Tag v-else-if="gradient.transparency === 100 || gradient.colors.every(stop => stop.transparency === 100)">透明</Tag>
     </span>
     <div class="mode-options" role="group" :aria-label="label + '模式'">
       <GradientPicker :label="'设置' + label" class="mode-choice" :data-selected="custom"
-        :allow-single="true" :disabled="disabled" :z-index="12000" :model-value="gradient"
+        :allow-single="true" :system-color="systemColor" :disabled="disabled" :z-index="12000" :model-value="gradient"
         :presets="presets" @confirm="confirmGradient">
         <template #prefix>
           <Checkbox :checked="custom" :disabled="disabled" :aria-label="label + '自定义颜色'"
@@ -111,10 +121,10 @@ function toggle(checked: boolean) {
   min-width: 0;
   gap: .375rem;
 }
-.background-row { justify-content: space-between; min-height: 2.75rem; }
+.background-row { justify-content: flex-start; min-height: 2rem; }
 .background-label { font-size: .8125rem; white-space: nowrap; }
 .background-label :deep(.ant-tag) { margin: 0; padding-inline: .2rem; font-size: .675rem; line-height: 1.1rem; }
-.mode-options { display: grid; width: 6rem; }
+.mode-options { display: grid; width: 4.75rem; }
 .background-row :deep(.mode-choice) {
   display: inline-flex;
   align-items: center;

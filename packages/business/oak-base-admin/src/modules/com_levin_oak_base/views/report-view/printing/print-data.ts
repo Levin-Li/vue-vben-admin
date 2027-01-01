@@ -5,12 +5,14 @@ import {
   sheetGroups,
   sheetPaint,
 } from '../../report-center/report-sheet';
-import { roles, singleItems } from '../visuals/options';
+import { resolveChartTheme } from '../visuals/theme';
+import { resolveVisualColors, roles, singleItems } from '../visuals/options';
 import { printableGraph } from './print-types';
 import type { Chart, Job, Part, SourceData, Cell } from './print-types';
 import type { ReportLayoutNode } from '../../../api/report-definition-management-service';
 import {
   evaluateFormats,
+  resolveFormatRules,
   type Paint,
 } from '../../report-center/report-formats';
 import { formatReportNumber } from '../report-number-format';
@@ -183,9 +185,20 @@ function graph(
 }
 export function prepare(job: Job): Part[] {
   const slot = positions(job);
+  const systemColor = job.systemColor ?? resolveChartTheme();
   const parts: Part[] = [];
-  for (const [n, item] of job.parts.entries()) {
-    const { file, component: c, options } = item;
+  for (const [n, source] of job.parts.entries()) {
+    // 在计算条件渐变、组合图色板之前使用同一份系统色，原始查询结果和样式保持不变。
+    const original = source.component;
+    const c = {
+      ...original,
+      visual: original.visual
+        ? resolveVisualColors(original.visual, systemColor)
+        : undefined,
+      formatRules: resolveFormatRules(original.formatRules, systemColor),
+    };
+    const item = { ...source, component: c };
+    const { file, options } = item;
     const base = {
       title: c.title,
       ...slot(item, n),
@@ -193,9 +206,15 @@ export function prepare(job: Job): Part[] {
     };
     if (c.type === 'DECORATION') {
       for (const value of c.decoration?.items ?? []) {
+        const color = value.color === 'SYSTEM' ? systemColor : value.color;
         parts.push({
           ...base,
           title: value.type === 'TEXT' ? value.value : '',
+          titleColor: color,
+          chart:
+            value.type === 'ICON'
+              ? { symbol: value.value, color: color || '#233b69' }
+              : undefined,
           image: value.type === 'IMAGE' ? value.value : undefined,
           columns: [],
           headers: [],

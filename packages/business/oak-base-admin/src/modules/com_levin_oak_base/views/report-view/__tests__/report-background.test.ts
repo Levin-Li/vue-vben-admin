@@ -120,3 +120,16 @@ describe('报表背景和偏好渐变一致', () => {
       ).toBeUndefined();
   });
 });
+
+it('系统主题色在背景和渐变节点按当前系统色渲染，原始标识不变', async () => {
+  const { currentSystemColor } = await import('../visuals/theme');
+  const solid = { color: 'SYSTEM:100' };
+  expect(reportBackground(solid).backgroundColor).toBe(currentSystemColor() + '00');
+  expect(reportBackground({ color: 'SYSTEM:101' }).backgroundColor).toBeUndefined();
+  const gradient = {
+    direction: 'HORIZONTAL', from: 'SYSTEM', to: '#ffffff', angle: 90, transparency: 10,
+    colors: [{color:'SYSTEM',weight:1},{color:'#ffffff',weight:2}],
+  };
+  expect(reportBackground({ gradient }).backgroundImage).toContain('linear-gradient(90deg');
+  expect(gradient.colors[0]?.color).toBe('SYSTEM');
+});

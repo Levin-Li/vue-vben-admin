@@ -1,5 +1,6 @@
 import type { ReportGradient } from '../../api/report-definition-management-service';
 
+import { currentSystemColor } from './visuals/theme';
 import { colorGradientImage } from '@vben/common-ui/color-picker';
 
 /** 仅把受限位图数据转换为 CSS；任何 URL、SVG 或非 Base64 文本均不进入样式。 */
@@ -15,7 +16,7 @@ export function backgroundImage(value: unknown): string | undefined {
 
 /** 校验颜色和渐变；客户端数据也不能直接拼接为任意样式。 */
 export function isReportColor(value: unknown): value is string {
-  return typeof value === 'string' && /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(value);
+  return typeof value === 'string' && (value === 'SYSTEM' || /^SYSTEM:(?:[0-9]|[1-9][0-9]|100)$/.test(value) || /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(value));
 }
 
 // 偏好设置的色带使用独立透明度，旧版起止颜色仍允许带 Alpha 通道。
@@ -36,7 +37,7 @@ function isGradientStop(value: unknown) {
       ['color', 'weight', 'transparency'].includes(key),
     ) &&
     typeof stop.color === 'string' &&
-    /^#[\da-f]{6}$/i.test(stop.color) &&
+    (stop.color === 'SYSTEM' || /^#[\da-f]{6}$/i.test(stop.color)) &&
     inRange(stop.weight, 1000) &&
     stop.weight !== 0 &&
     (stop.transparency === undefined || inRange(stop.transparency, 100))
@@ -74,19 +75,27 @@ export function isReportGradient(value: unknown): value is CheckedGradient {
 }
 
 // 直接使用公共取色器的加权算法，避免报表与偏好预览的色带位置或透明度不一致。
+function resolveColor(value: string) {
+  if (!value.startsWith('SYSTEM')) return value;
+  if (value === 'SYSTEM') return currentSystemColor();
+  const opacity = 1 - Number(value.split(':')[1]) / 100;
+  return currentSystemColor() + Math.round(255 * opacity).toString(16).padStart(2, '0');
+}
 function gradientImage(gradient: CheckedGradient) {
-  if (gradient.colors) return colorGradientImage(gradient);
+  if (gradient.colors) return colorGradientImage({
+    ...gradient, colors: gradient.colors.map(stop => stop.color === 'SYSTEM' ? { ...stop, color: currentSystemColor() } : stop),
+  });
 
   // 旧版双色渐变在两端精确落色，不能按权重向中间移动。
   const angle = { HORIZONTAL: 90, VERTICAL: 180, DIAGONAL: 135 }[gradient.direction];
-  return `linear-gradient(${angle}deg, ${gradient.from}, ${gradient.to})`;
+  return `linear-gradient(${angle}deg, ${resolveColor(gradient.from)}, ${resolveColor(gradient.to)})`;
 }
 
 // 兼容旧图片与渐变叠放。显式选用纯色（含全透明）时可覆盖预设背景。
 export function reportBackground(value: unknown, overridePreset = false) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const input = value as { color?: unknown; image?: unknown; gradient?: unknown; imageFit?: unknown; mode?: unknown };
-  const color = isReportColor(input.color) ? input.color : undefined;
+  const color = isReportColor(input.color) ? resolveColor(input.color) : undefined;
   const image = input.mode === 'GRADIENT' ? undefined : backgroundImage(input.image);
   const gradient = input.mode === 'IMAGE' ? undefined : isReportGradient(input.gradient) ? input.gradient : undefined;
   const linear = gradient ? gradientImage(gradient) : undefined;

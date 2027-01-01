@@ -1,4 +1,4 @@
-import { chartPalette } from './theme';
+import { chartPalette, currentSystemColor } from './theme';
 import type { ReportNumberFormat } from '../report-number-format';
 
 /** 只持久化声明式图表样式，不携带查询语句、脚本、URL 或业务数据。 */
@@ -260,4 +260,16 @@ export function singleItems(
       },
     ];
   });
+}
+
+/** 只在送入绘图器前解析动态色，保留原配置和位置。 */
+export function resolveVisualColors(visual: VisualStyle, systemColor = currentSystemColor()): VisualStyle {
+  const resolve = <T extends SingleItemStyle>(value: T): T => ({
+    ...value,
+    ...(value.color === 'SYSTEM' ? { color: systemColor } : {}),
+    ...(value.endColor === 'SYSTEM' ? { endColor: systemColor } : {}),
+  });
+  const next = resolve(visual);
+  if (visual.itemStyles) next.itemStyles = visual.itemStyles.map(resolve);
+  return next;
 }

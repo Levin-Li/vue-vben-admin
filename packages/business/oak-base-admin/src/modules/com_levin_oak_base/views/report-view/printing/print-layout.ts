@@ -214,7 +214,7 @@ export function paginate(parts: Part[], t: PrintTemplate, v: Values): Sheet[] {
             lines: titleLines,
             size: 12,
             bold: true,
-            paint: { color: '#233b69' },
+            paint: { color: part.titleColor || '#233b69' },
           });
         cy += titleH;
       }
@@ -254,7 +254,11 @@ export function paginate(parts: Part[], t: PrintTemplate, v: Values): Sheet[] {
       } else if (part.chart || part.image) {
         const chartH = Math.min(
           content - titleH - 6,
-          part.chart ? Math.max(150, Math.min(room * 0.58, 310)) : 100,
+          part.chart && 'symbol' in part.chart
+            ? 24
+            : part.chart
+              ? Math.max(150, Math.min(room * 0.58, 310))
+              : 100,
         );
         if (cy + chartH + titleH > bottom) next();
         heading();

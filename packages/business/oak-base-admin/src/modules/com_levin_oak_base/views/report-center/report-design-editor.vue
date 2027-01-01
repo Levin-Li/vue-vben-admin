@@ -25,6 +25,8 @@ import { periods } from './report-formula';
 import ReportExpressionEditor from './report-expression-editor.vue';
 import { manyValues, noValue, valueOptions } from './report-operators';
 import { initialDatasetFilters, datasetConditionFields, availableRelations, changeLayout, datasetFields, duplicateDataset } from './report-design';
+import { useChartTheme } from '../report-view/visuals/theme';
+import { ColorPicker } from '@vben/common-ui/color-picker';
 import ReportBackgroundControl from './ReportBackgroundControl.vue';
 import { reportBackground } from '../report-view/report-background';
 import { layoutRowsForDesign, removeLayoutItem, setLayoutDirection, setLayoutPadding, setLayoutRadius } from './report-layout';
@@ -96,9 +98,11 @@ function finishDataset(save:boolean){if(save){for(const validation of queryValid
 const emit = defineEmits<{ 'save-preview-dataset': [string, 5 | 10]; 'image-pending': [boolean]; 'external-loading': [boolean]; 'preview-saved-dataset': [string]; 'share-dataset': [string]; 'copy-shared-dataset': []; 'close-shared-dataset': [] }>();
 // 页面草稿只在本地编辑；保存与发布由上层统一调用后端服务。
 const design = defineModel<ReportPageDesign>({ required: true });
+const systemColor = useChartTheme(() => undefined);
 const chartTheme = provideChartTheme(() => design.value.styleDefaults?.chartColor);
 provideSurfaceDefaults(() => design.value.styleDefaults);
 function changeChartTheme(color?: string) {
+  if (color !== undefined && color !== 'SYSTEM' && !/^#[0-9a-f]{6}$/i.test(color)) return;
   if (props.disabled) return;
   if (color) (design.value.styleDefaults ??= {}).chartColor = color;
   else if (design.value.styleDefaults) {
@@ -837,7 +841,7 @@ function copyDataset(index: number) {
         <ReportBackgroundControl label="图表背景色" default-transparent :value="design.styleDefaults?.chartBackground"
           :disabled="disabled" @change="value => setDefaultBackground('chartBackground', value)" />
         <div class="inline-flex flex-wrap items-center gap-2">
-          <label class="report-color-field">图表主题色 <input type="color" class="report-color-input" aria-label="图表主题色" :disabled="disabled" :value="chartTheme" @input="changeChartTheme(($event.target as HTMLInputElement).value)" /></label>
+          <ColorPicker label="图表主题色" :model-value="design.styleDefaults?.chartColor ?? chartTheme" :system-color="systemColor" :disabled="disabled" hide-transparency :z-index="12000" @confirm="changeChartTheme">图表主题色</ColorPicker>
           <button type="button" v-if="design.styleDefaults?.chartColor" class="text-primary text-xs" :disabled="disabled" @click="changeChartTheme()">跟随系统</button>
           <span v-else class="text-muted-foreground text-xs">跟随系统</span>
         </div>
@@ -1363,6 +1367,10 @@ function copyDataset(index: number) {
             :aria-pressed="styleTab===label" @click="styleTab=label">{{label}}</button>
         </nav>
         <section class="space-y-3" v-show="styleTab==='基本样式'||component.type==='DECORATION'">
+        <!-- 清除覆盖后恢复图表默认背景，原面板配色仅用于未编辑的历史图表。 -->
+        <ReportBackgroundControl label="图表背景" inheritable :inherited-value="design.styleDefaults?.chartBackground" :value="component.background"
+          :legacy-tone="!!component.tone && component.tone !== 'INHERIT' && (component.tone !== 'NEUTRAL' || !design.styleDefaults?.chartBackground)" :disabled="disabled"
+          @change="value => setComponentBackground(component, value)" />
         <div class="flex flex-wrap items-center gap-2">
           <Tag>报表 {{ index + 1 }}</Tag
           ><Input
@@ -1407,10 +1415,6 @@ function copyDataset(index: number) {
           <label v-else-if="design.layout === 'CANVAS'">宽度 <InputNumber v-model:value="component.position.width" :min="1" :disabled="disabled" aria-label="图表画布宽度" /></label>
           <ReportChartSpacingControl inline :value="component.spacing" :defaults="design.styleDefaults?.chart" :disabled="disabled" @change="(side, value) => setChartSpacing(component, side, value)" />
         </section>
-        <!-- 清除覆盖后恢复图表默认背景，原面板配色仅用于未编辑的历史图表。 -->
-        <ReportBackgroundControl label="图表背景" inheritable :value="component.background"
-          :legacy-tone="!!component.tone && component.tone !== 'INHERIT'" :disabled="disabled"
-          @change="value => setComponentBackground(component, value)" />
         <ReportDecorationEditor v-if="component.type === 'DECORATION' && component.decoration" :value="component.decoration" :disabled="disabled" @image-pending="(value) => emit('image-pending', value)" />
         <label v-if="design.layout==='GRID' && ['PIE','BAR','LINE'].includes(component.type) && (!component.heightMode||component.heightMode==='AUTO')" class="flex flex-wrap items-center gap-2">
           绘图区宽高比
@@ -1590,12 +1594,6 @@ function copyDataset(index: number) {
 .report-background-settings :deep(.background-row) { justify-content: flex-start; min-height: 2rem; }
 .report-background-settings :deep(.mode-options) { width: 4.75rem; }
 .report-background-settings :deep(.mode-choice .trigger-swatch) { width: 1rem; }
-.report-color-field { display: inline-flex; align-items: center; gap: 0.375rem; }
-.report-color-input { width: 2.75rem; height: 1.875rem; padding: 0.1875rem; border: 1px solid #d6deeb; border-radius: 0.4375rem; background: #fff; cursor: pointer; }
-.report-color-input::-webkit-color-swatch-wrapper { padding: 0; }
-.report-color-input::-webkit-color-swatch { border: 0; border-radius: 0.25rem; }
-.report-color-input::-moz-color-swatch { border: 0; border-radius: 0.25rem; }
-.report-color-input:disabled { cursor: not-allowed; opacity: .6; }
 .chart-spacing-settings { display: grid; width: min(32rem, 78vw); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
 .chart-spacing-settings label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
 .dataset-card-actions { display: flex; flex-shrink: 0; opacity: 0; transition: opacity .15s; }

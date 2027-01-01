@@ -18,7 +18,6 @@ import {
 import { createIconifyIcon } from '@vben/runtime/icons';
 import {
   colorGradientImage,
-  normalizedGradientColors,
   safeGradientPreview,
 } from '@vben-core/foundation/shared/color-gradient';
 import ColorPicker from './color-picker.vue';
@@ -34,6 +33,7 @@ const props = withDefaults(
     /** 允许只保留一个颜色节点；默认仍要求至少两色。 */
     allowSingle?: boolean;
     modelValue?: GradientPreset;
+    systemColor?: string;
     previewValue?: GradientPreset;
     previewImage?: string;
     previewBaseColor?: string;
@@ -61,13 +61,60 @@ const create = (): GradientPreset => ({
   transparency: 0,
 });
 // 未选中的入口也可以显示主题或上次配置的预览，不自动登记到列表。
-// 单色仅在绘制预览时复制端点，输出始终保留一项。
+// 仅对预览副本解析主题色。单色绘制时复制端点，确认后仍保留原节点和动态标识。
 function paint(value: GradientPreset) {
-  if (props.allowSingle && value.colors?.length === 1) {
-    const only = value.colors[0]!;
+  const system = props.systemColor;
+  const colors = system
+    ? value.colors.map((stop) =>
+        stop.color === 'SYSTEM' ? { ...stop, color: system } : stop,
+      )
+    : value.colors;
+  if (props.allowSingle && colors?.length === 1) {
+    const only = colors[0]!;
     return colorGradientImage({ ...value, angle: 0, colors: [only, only] });
   }
-  return colorGradientImage(value);
+  return colorGradientImage({ ...value, colors });
+}
+// 单色只有一个透明度来源。只处理弹窗草稿，不能修改外部预设。
+function effectiveTransparency(value: GradientPreset) {
+  if (
+    value.transparency === 100 ||
+    (value.colors.length > 0 &&
+      value.colors.every((stop) => stop.transparency === 100))
+  )
+    return 100;
+  const inner =
+    value.colors.length === 1 ? (value.colors[0]?.transparency ?? 0) : 0;
+  const combined = 100 - ((100 - value.transparency) * (100 - inner)) / 100;
+  // 不能将 99.9% 之类仍有可见色的值四舍五入成完全透明。
+  return Math.min(99.99, Math.round(combined * 100) / 100);
+}
+function normalizeSingle(value: GradientPreset) {
+  if (!props.allowSingle || value.colors.length !== 1) return;
+  value.transparency = effectiveTransparency(value);
+  delete value.colors[0]!.transparency;
+}
+function removeColor(value: GradientPreset, index: number) {
+  if (value.colors.length <= (props.allowSingle ? 1 : 2)) return;
+  value.colors.splice(index, 1);
+  normalizeSingle(value);
+}
+function alphaLabel(value?: GradientPreset) {
+  if (!value) return undefined;
+  const percent = effectiveTransparency(value);
+  return percent === 100
+    ? '透明（100%）'
+    : percent === 0
+      ? '不透明（0%）'
+      : '透明度 ' + percent + '%';
+}
+function cardLabel(value: GradientPreset) {
+  const percent = effectiveTransparency(value);
+  return percent === 100
+    ? '透明'
+    : percent === 0
+      ? '不透明'
+      : '透明度 ' + percent + '%';
 }
 const previewImage = computed(() => {
   const value = props.modelValue ?? props.previewValue;
@@ -76,7 +123,11 @@ const previewImage = computed(() => {
     ? safeGradientPreview(props.previewImage)
     : undefined;
   if (material) {
-    const parsed = new TinyColor(props.previewBaseColor || '#ffffff');
+    const baseColor =
+      props.previewBaseColor === 'SYSTEM'
+        ? props.systemColor
+        : props.previewBaseColor;
+    const parsed = new TinyColor(baseColor || '#ffffff');
     const base = parsed.isValid ? parsed.toRgbString() : '#ffffff';
     return `${material}, linear-gradient(${base}, ${base})`;
   }
@@ -96,13 +147,8 @@ const current = computed(() => drafts.value[selected.value]);
 const solid = computed(
   () => props.allowSingle && current.value?.colors.length === 1,
 );
-const valid = computed(
-  () =>
-    !!current.value &&
-    (solid.value ||
-      normalizedGradientColors(current.value.colors).length > 0) &&
-    !!paint(current.value),
-);
+// 公共渐变函数会校验解析后的节点并在无效时返回空字符串。
+const valid = computed(() => !!current.value && !!paint(current.value));
 const columns = [
   { title: '颜色', key: 'color' },
   { title: '占比', key: 'weight', width: 82 },
@@ -125,6 +171,7 @@ function open() {
     }
   }
   if (!drafts.value.length) drafts.value.push(create());
+  drafts.value.forEach(normalizeSingle);
   isOpen.value = true;
 }
 function confirm() {
@@ -201,23 +248,28 @@ defineExpose({ open });
     :class="{ 'has-prefix': !!$slots.prefix }"
   >
     <slot name="prefix" />
-    <Button
-      size="small"
-      :type="$slots.prefix ? 'text' : 'default'"
-      :disabled="disabled"
-      :aria-label="label"
-      class="gradient-trigger"
-      @click="open"
+    <Tooltip
+      :title="alphaLabel(modelValue ?? previewValue)"
+      :z-index="zIndex + 2"
     >
-      <slot>渐变</slot
-      ><span
-        class="trigger-swatch"
-        :style="{
-          backgroundImage: previewImage,
-          backgroundSize: previewBackgroundSize,
-        }"
-      ></span>
-    </Button>
+      <Button
+        size="small"
+        :type="$slots.prefix ? 'text' : 'default'"
+        :disabled="disabled"
+        :aria-label="label"
+        class="gradient-trigger"
+        @click="open"
+      >
+        <slot>渐变</slot
+        ><span
+          class="trigger-swatch"
+          :style="{
+            backgroundImage: previewImage,
+            backgroundSize: previewBackgroundSize,
+          }"
+        ></span>
+      </Button>
+    </Tooltip>
   </span>
   <Modal
     v-model:open="isOpen"
@@ -249,9 +301,7 @@ defineExpose({ open });
             :style="{ backgroundImage: paint(item) }"
             @click="selected = index"
           >
-            <span class="gradient-card-alpha">{{
-              item.transparency === 0 ? '不透明' : `${item.transparency}%透明`
-            }}</span>
+            <span class="gradient-card-alpha">{{ cardLabel(item) }}</span>
             <span class="gradient-card-label">{{
               item.name || '未命名渐变'
             }}</span>
@@ -312,10 +362,23 @@ defineExpose({ open });
             <div v-if="column.key === 'color'" class="color-cell">
               <GripIcon class="color-grip" /><ColorPicker
                 v-model="record.color"
-                v-model:transparency="record.transparency"
+                :system-color="systemColor"
+                :transparency="
+                  solid ? current.transparency : record.transparency
+                "
+                :hide-transparency="solid"
+                @update:transparency="
+                  (value) => {
+                    if (!solid) record.transparency = value;
+                  }
+                "
                 :label="`第${index + 1}个颜色`"
                 :z-index="zIndex + 1"
-                ><span class="color-hex">{{ record.color }}</span></ColorPicker
+                ><span class="color-hex">{{
+                  systemColor && record.color === 'SYSTEM'
+                    ? '系统主题色'
+                    : record.color
+                }}</span></ColorPicker
               >
             </div>
             <InputNumber
@@ -344,7 +407,7 @@ defineExpose({ open });
                   size="small"
                   :disabled="current.colors.length <= (allowSingle ? 1 : 2)"
                   :aria-label="`删除第${index + 1}个颜色`"
-                  @click="current.colors.splice(index, 1)"
+                  @click="removeColor(current, index)"
                   ><TrashIcon /></Button
               ></Tooltip>
             </div>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ColorPicker } from '@vben/common-ui/color-picker';
+import { useChartTheme } from '../report-view/visuals/theme';
 import type {
   ReportComponent,
   ReportDataset,
@@ -19,6 +21,8 @@ import {
 } from './report-projection';
 
 // 所有控件直接编辑当前样式草稿，统一由外层完成或取消。
+// 系统主色仅用于取色器预览，确认后保留动态标识。
+const systemColor = useChartTheme(() => undefined);
 const props = defineProps<{
   component: ReportComponent;
   catalog: ReportSourceCatalog;
@@ -211,6 +215,13 @@ function setDisplay(index: number, value: string) {
     next.itemStyles[index] = compatibleStyle(next.itemStyles[index]!, displays[index]!);
   }
   chart.value.visual = next;
+}
+
+// 组合图运行样式可能已解析为实际颜色；编辑时优先回显原始选择。
+function selectedColor(key: 'color' | 'endColor') {
+  const raw = chart.value.visual;
+  const override = props.itemIndex === undefined ? undefined : raw?.itemStyles?.[props.itemIndex]?.[key];
+  return override ?? raw?.[key] ?? style.value[key];
 }
 
 function update(key: keyof VisualStyle, value?: string | number | boolean) {
@@ -556,16 +567,10 @@ function textChange(key: keyof VisualStyle, input: HTMLInputElement) {
             placeholder="自动"
             @change="numberChange(c, $event.target as HTMLInputElement)"
         /></label>
-        <label v-if="mode !== 'WATERFALL'"
-          >主色<input
-            type="color"
-            aria-label="图表主色"
-            :value="
-              style.color ||
-              themedVisual.themeColor
-            "
-            @input="update('color', ($event.target as HTMLInputElement).value)"
-        /></label>
+        <ColorPicker v-if="mode !== 'WATERFALL'" label="图表主色"
+          :model-value="selectedColor('color') || themedVisual.themeColor"
+          :system-color="systemColor" hide-transparency :z-index="12000"
+          :disabled="disabled" @confirm="value => update('color', value)">主色</ColorPicker>
         <label v-if="(bars && mode !== 'RANK') || line || scatter"
           ><input
             type="checkbox"
@@ -576,24 +581,11 @@ function textChange(key: keyof VisualStyle, input: HTMLInputElement) {
             "
           />渐变色</label
         >
-        <label
-          v-if="
-            (style.gradient && (bars || line || scatter)) ||
-            itemIndex !== undefined ||
-            style.kind ||
-            mode === 'METRIC'
-          "
-          >辅助色<input
-            type="color"
-            aria-label="图表辅助色"
-            :value="
-              style.endColor ||
-              (map ? '#14b8a6' : style.kind && !metric ? '#33c6ac' : '#21bca6')
-            "
-            @input="
-              update('endColor', ($event.target as HTMLInputElement).value)
-            "
-        /></label>
+        <ColorPicker
+          v-if="(style.gradient && (bars || line || scatter)) || itemIndex !== undefined || style.kind || mode === 'METRIC'"
+          label="图表辅助色" :system-color="systemColor" hide-transparency :z-index="12000"
+          :model-value="selectedColor('endColor') || (map ? '#14b8a6' : style.kind && !metric ? '#33c6ac' : '#21bca6')"
+          :disabled="disabled" @confirm="value => update('endColor', value)">辅助色</ColorPicker>
       </div>
       <!-- 动画使用毫秒，关闭后保留已设参数。 -->
       <div class="line motion">
@@ -803,10 +795,6 @@ input[type='checkbox'] {
   accent-color: hsl(var(--primary));
   width: 1rem;
   height: 1rem;
-}
-input[type='color'] {
-  width: 2.5rem;
-  padding: 0.12rem;
 }
 .motion {
   border-top: 1px solid hsl(var(--border));

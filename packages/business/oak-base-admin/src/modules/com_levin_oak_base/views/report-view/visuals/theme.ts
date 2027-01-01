@@ -117,3 +117,8 @@ export function chartPalette(
     return { color, endColor };
   });
 }
+
+// 背景和显式系统色不受某一张报表的固定主题色覆盖。
+export function currentSystemColor() {
+  return consumers ? primary.value : systemColor();
+}

@@ -377,6 +377,8 @@ export function validateReportDesign(
   ]);
   if (!design.title.trim() || design.title.length > 128)
     errors.push('请填写不超过 128 个字符的页面名称');
+  if (design.styleDefaults?.chartColor !== undefined && design.styleDefaults.chartColor !== 'SYSTEM' && !/^#[0-9a-f]{6}$/i.test(design.styleDefaults.chartColor))
+    errors.push('图表主题色必须为不透明颜色');
   for (const background of [design.styleDefaults?.layoutBackground, design.styleDefaults?.chartBackground]) {
     if ((background?.color && !isReportColor(background.color)) || (background?.gradient && !isReportGradient(background.gradient)))
       errors.push('默认背景格式不受支持');

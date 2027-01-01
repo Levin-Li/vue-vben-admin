@@ -15,7 +15,7 @@ defineOptions({
   name: 'PreferenceBuiltinTheme',
 });
 
-const props = defineProps<{ isDark: boolean }>();
+const props = defineProps<{ isDark: boolean; systemColor?: string }>();
 
 const colorInput = ref();
 const modelValue = defineModel<BuiltinThemeType>({ default: 'default' });
@@ -30,7 +30,12 @@ const updateThemeColorPrimary = useThrottleFn(
   true,
 );
 
+// 跟随系统只记录选择状态，主题切换不会把实际色值写入上层草稿。
+const isSystem = computed(
+  () => !!props.systemColor && themeColorPrimary.value === 'SYSTEM',
+);
 const inputValue = computed(() => {
+  if (isSystem.value) return props.systemColor;
   return new TinyColor(themeColorPrimary.value || '').toHexString();
 });
 
@@ -107,12 +112,20 @@ function typeView(name: BuiltinThemeType) {
 }
 
 function handleSelect(theme: BuiltinThemePreset) {
+  // 切回上一次预设时，内置主题名可能没有变化，需要直接恢复固定色。
+  if (isSystem.value && modelValue.value === theme.type) {
+    themeColorPrimary.value =
+      (props.isDark && theme.darkPrimaryColor) ||
+      theme.primaryColor ||
+      theme.color;
+  }
   modelValue.value = theme.type;
 }
 
 function handleInputChange(e: Event) {
   const target = e.target as HTMLInputElement;
-  updateThemeColorPrimary(convertToHsl(target.value));
+  if (props.systemColor) themeColorPrimary.value = target.value;
+  else updateThemeColorPrimary(convertToHsl(target.value));
 }
 
 function selectColor() {
@@ -122,6 +135,7 @@ function selectColor() {
 watch(
   () => [modelValue.value, props.isDark] as [BuiltinThemeType, boolean],
   ([themeType, isDark], [_, isDarkPrev]) => {
+    if (isSystem.value && isDark !== isDarkPrev) return;
     const theme = builtinThemePresets.value.find(
       (item) => item.type === themeType,
     );
@@ -140,11 +154,33 @@ watch(
 
 <template>
   <div class="flex w-full flex-wrap justify-between">
+    <!-- 仅在调用方提供实时主色时显示，和同色的固定预设独立选择。 -->
+    <button
+      v-if="systemColor"
+      type="button"
+      aria-label="系统主题色"
+      :aria-pressed="isSystem"
+      class="flex cursor-pointer flex-col"
+      @click="themeColorPrimary = 'SYSTEM'"
+    >
+      <span
+        class="outline-box flex-center"
+        :class="{ 'outline-box-active': isSystem }"
+      >
+        <span
+          :style="{ backgroundColor: systemColor }"
+          class="mx-9 my-2 size-5 rounded-md"
+        ></span>
+      </span>
+      <span class="text-muted-foreground my-2 w-full text-center text-xs"
+        >系统主题色</span
+      >
+    </button>
     <template v-for="theme in builtinThemePresets" :key="theme.type">
       <div class="flex cursor-pointer flex-col" @click="handleSelect(theme)">
         <div
           :class="{
-            'outline-box-active': theme.type === modelValue,
+            'outline-box-active': !isSystem && theme.type === modelValue,
           }"
           class="outline-box flex-center group cursor-pointer"
         >

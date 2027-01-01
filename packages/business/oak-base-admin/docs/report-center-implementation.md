@@ -218,3 +218,5 @@ ReportVisualStyle 校验 SINGLE 的 displays 白名单、项目数量和可见�
 ## 色彩配置
 
 styleDefaults 的 chartColor、layoutBackground、chartBackground 为可选字段。运行期按上下文解析默认值，不依次改写每个图表。显式透明以八位颜色存储，多色渐变携带颜色节点、角度和透明度，保留旧渐变端点及方向。singleItems 依据序号合并 itemStyles 与整组配置，彩色打印沿用同一色板。缺少授权列时拒绝错位绘制。
+
+颜色设置的 SYSTEM 标识与固定六位色值分开保存。单色背景可用 SYSTEM:0 至 SYSTEM:100 记录透明度；渐变节点使用自己的透明度字段。渲染与打印按当前系统主题解析，禁止将未校验的配置拼接到 CSS。升级时应先确保报表服务端支持这些标识。

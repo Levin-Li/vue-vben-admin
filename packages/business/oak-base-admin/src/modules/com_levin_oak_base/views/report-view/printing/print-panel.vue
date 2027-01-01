@@ -24,6 +24,7 @@ import {
   type Sheet,
   type SourceData,
 } from './print-types';
+import { paperColor } from './print-color';
 import { resolveChartTheme } from '../visuals/theme';
 import { printRead } from './print-read';
 import { browserPrint, renderPage } from './print-svg';
@@ -341,14 +342,16 @@ async function generate() {
         angle: base.angle,
         opacity: base.opacity,
       });
+    const systemColor = resolveChartTheme();
     const job: Job = {
       // Worker 无法读取页面主题。排版前固定颜色，让预览和 PDF 共用同一份结果。
+      systemColor,
       themeColor: resolveChartTheme(props.page.styleDefaults?.chartColor),
       template: t,
       parts,
       color:
         retain.value && t.background
-          ? props.page.background.color || props.page.background.gradient?.from
+          ? paperColor(props.page.background, systemColor)
           : undefined,
       layout: props.page.layoutRows,
       values: {
