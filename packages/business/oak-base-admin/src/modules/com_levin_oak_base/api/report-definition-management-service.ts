@@ -277,6 +277,7 @@ export type ReportLayoutNode =
   | (ReportWidth & ReportHeight & ReportArrangement & { id: string; type: 'HORIZONTAL' | 'VERTICAL'; children: ReportLayoutNode[]; weight?: number; radius?: number; padding?: { top: number; right: number; bottom: number; left: number }; background?: ReportPageDesign['background']; width?: number; height?: number; title?: string; horizontalAlign?: 'START' | 'CENTER' | 'END'; verticalAlign?: 'START' | 'CENTER' | 'END'; gap?: number });
 
 export interface ReportDashboard {
+  tabsEnabled?: boolean;
   theme: 'DEFAULT' | 'NIGHT' | 'OCEAN';
   refreshSeconds: number;
   rotateSeconds: number;

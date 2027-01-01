@@ -1,3 +1,4 @@
+import { reactive } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -6,6 +7,8 @@ import {
   tabSurface,
 } from '../report-dashboard';
 import { createReportRuntime, type ReportRuntimePage } from '../report-runtime';
+import DashboardEditor from '../../report-center/report-dashboard-editor.vue';
+import { newReportDesign } from '../../report-center/report-design';
 import Toolbar from '../report-dashboard-toolbar.vue';
 
 vi.mock('vue-router', () => ({ useRouter: () => ({}) }));
@@ -40,6 +43,41 @@ describe('大屏展示边界', () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
+  it('页签默认关闭，可先配置，切换不清空名称和间隔', async () => {
+    const design = reactive(newReportDesign('看板'));
+    const wrapper = mount(DashboardEditor, { props: { design, disabled: false } });
+    try {
+      const toggle = wrapper.get('input[type="checkbox"]');
+      expect((toggle.element as HTMLInputElement).checked).toBe(false);
+      expect(design.dashboard).toBeUndefined();
+      const add = () => wrapper.findAll('button').find(item => item.text() === '添加页签')!.trigger('click');
+      await add();
+      await add();
+      await wrapper.get('[aria-label="页签名称 1"]').setValue('总览');
+      await wrapper.findAll('input[type="number"]')[1]!.setValue('10');
+      expect(design.dashboard?.tabsEnabled).toBe(false);
+      await toggle.setValue(true);
+      expect(design.dashboard?.tabsEnabled).toBe(true);
+      await toggle.setValue(false);
+      expect(design.dashboard?.tabs[0]?.title).toBe('总览');
+      expect(design.dashboard?.rotateSeconds).toBe(10);
+      expect(design.dashboard?.tabsEnabled).toBe(false);
+    } finally { wrapper.unmount(); }
+  });
+  it('配置区只保留主题、间隔和页签，编辑时不清空原有链接', async () => {
+    const design = newReportDesign('销售');
+    design.dashboard = { ...board, tabs: [], links: ['/clob/V1/Customer'] };
+    const wrapper = mount(DashboardEditor, { props: { design, disabled: false } });
+    try {
+      expect(wrapper.text()).not.toContain('关联报表和业务页面');
+      expect(wrapper.find('select[multiple]').exists()).toBe(false);
+      expect(wrapper.findAll('input[type="number"]')).toHaveLength(2);
+      await wrapper.get('select').setValue('OCEAN');
+      expect(design.dashboard.theme).toBe('OCEAN');
+      expect(design.dashboard.links).toEqual(['/clob/V1/Customer']);
+    } finally { wrapper.unmount(); }
+  });
+
   it('只展示本页和共享组件，定时刷新也不请求不可见或无权组件', async () => {
     expect(tabSurface(page, 1).components.map((c) => c.id)).toEqual([
       'b',
