@@ -1,5 +1,7 @@
 # 后台前端模块发布说明
 
+[2027-01-02 管理端公共控件与报表数据集发布](releases/20270102-report-range-draft.md)
+
 [2027-01-02 报表图表主题与设置发布](releases/20270102-report-themes.md)
 
 [2027-01-01 报表、动态模型与公共界面发布](releases/20270101-report-center.md)

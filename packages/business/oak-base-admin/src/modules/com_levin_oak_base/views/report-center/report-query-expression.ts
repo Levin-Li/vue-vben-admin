@@ -1,3 +1,5 @@
+import { dateKey } from './report-date-comparison';
+import { compare } from './report-formats';
 import type { ReportDataset, ReportFormula, ReportParameter, ReportSourceCatalog } from '../../api/report-definition-management-service';
 import { conditionGroup, conditionLeaf, readConditionTree, writeConditionTree, type ConditionNode, type ConditionRow } from './report-condition-tree';
 
@@ -7,7 +9,7 @@ export interface ExpressionCondition extends ConditionRow { condition: ReportFor
 export const expressionOperators: Record<string, string> = {
   EQ:'等于',NE:'不等于',GT:'大于',GE:'大于等于',LT:'小于',LE:'小于等于',
   CONTAINS:'包含',PREFIX:'以此开头',SUFFIX:'以此结尾',ONE_OF:'在集合内',NOT_IN:'不在集合内',IN:'在集合内',
-  BETWEEN:'在范围内',NOT_BETWEEN:'不在范围内',IS_NULL:'为空',NOT_NULL:'不为空',
+  BETWEEN:'介于…之间',NOT_BETWEEN:'不介于…之间',IS_NULL:'为空',NOT_NULL:'不为空',
 };
 export const expressionFunctions: Record<string,string> = {
   SUM:'求和',AVG:'平均值',COUNT:'计数',UNIQUE:'去重计数',MIN:'最小值',MAX:'最大值',
@@ -38,8 +40,40 @@ export function expressionTitle(node:ReportFormula,fields:ExpressionField[],vari
   if(node.op==='LIST')return args.map(arg=>expressionTitle(arg,fields,variables)).join('、');
   if(node.op==='AND'||node.op==='OR')return args.map(arg=>expressionTitle(arg,fields,variables)).join(node.op==='AND'?' 并且 ':' 或 ');
   if(node.op==='NOT')return `取反（${args[0]?expressionTitle(args[0],fields,variables):'条件'}）`;
+  if((node.op==='BETWEEN'||node.op==='NOT_BETWEEN')&&args.length===3){
+    const [field,start,end]=args.map(arg=>expressionTitle(arg,fields,variables));
+    return field+(node.op==='BETWEEN'?' 介于 ':' 不介于 ')+(start||'起始值')+' 和 '+(end||'结束值')+' 之间';
+  }
   if(expressionOperators[node.op])return [args[0]?expressionTitle(args[0],fields,variables):'字段',expressionOperators[node.op],...args.slice(1).map(arg=>expressionTitle(arg,fields,variables))].join(' ');
   return `${expressionFunctions[node.op]??node.op}（${args.map(arg=>expressionTitle(arg,fields,variables)).join('，')}）`;
+}
+
+/** 查询预览和本地 PostgreSQL 模拟共用同一套按日边界。只接收已渲染的受控表达式。 */
+export function calendarPredicate(
+  node:ReportFormula, render:(value:ReportFormula)=>string, fieldType:(value:ReportFormula)=>string|undefined,
+){
+  const [left,start,end]=node.args??[];
+  if(!left||!start||!['EQ','NE','LT','LE','GT','GE','BETWEEN','NOT_BETWEEN'].includes(node.op))return;
+  function type(arg:ReportFormula):string|undefined{
+    if(arg.op==='CURRENT_DATE')return 'DATE';
+    if(arg.op==='CURRENT_TIMESTAMP')return 'DATETIME';
+    if(arg.op==='PARAM')return arg.value?.split(':')[0]?.replace(/_RANGE$/,'')??fieldType(arg);
+    if(arg.op==='FIELD'||arg.op==='BASE')return fieldType(arg);
+    if(['COALESCE','NULLIF','CASE'].includes(arg.op)){
+      const result=arg.args?.find((item,index)=>item.op!=='NULL'&&(arg.op!=='CASE'||index%2===1||index===arg.args!.length-1));
+      if(result)return type(result);
+    }
+    return arg.op;
+  }
+  if(type(left)!=='DATETIME')return;
+  const range=node.op.endsWith('BETWEEN');
+  if(range?(!end||type(end)!=='DATE'):type(start)!=='DATE')return;
+  const x=render(left), y=render(start);
+  const upper="(cast("+(range?render(end!):y)+" as date) + interval '1 day')";
+  if(node.op==='LT'||node.op==='GE')return '('+x+(node.op==='LT'?' < ':' >= ')+y+')';
+  if(node.op==='GT'||node.op==='LE')return '('+x+(node.op==='GT'?' >= ':' < ')+upper+')';
+  const negated=node.op==='NE'||node.op==='NOT_BETWEEN';
+  return (negated?'NOT ':'')+'('+x+' >= '+y+' AND '+x+' < '+upper+')';
 }
 
 /** 悬停语句只作可读预览，字段来自目录，变量保持引用不固化查看者身份。 */
@@ -61,6 +95,8 @@ export function expressionPreview(node:ReportFormula,fields:ExpressionField[],de
   if(node.op==='NOT')return `NOT (${args[0]?render(args[0]):'?'})`;
   if(node.op==='LIST')return args.map(render).join(', ');
   if(node.op==='IS_NULL'||node.op==='NOT_NULL')return `${args[0]?render(args[0]):'?'} IS ${node.op==='NOT_NULL'?'NOT ':''}NULL`;
+  const days=calendarPredicate(node,render,arg=>fields.find(f=>f.key===arg.name)?.type);
+  if(days)return days;
   if(node.op==='BETWEEN'||node.op==='NOT_BETWEEN')return `${render(args[0]!)} ${node.op==='NOT_BETWEEN'?'NOT ':''}BETWEEN ${render(args[1]!)} AND ${render(args[2]!)}`;
   const comparison:Record<string,string>={EQ:'=',NE:'<>',GT:'>',GE:'>=',LT:'<',LE:'<=',IN:'IN',ONE_OF:'IN',NOT_IN:'NOT IN'};
   if(comparison[node.op])return `${args[0]?render(args[0]):'?'} ${comparison[node.op]} ${['IN','ONE_OF','NOT_IN'].includes(node.op)?`(${args[1]?render(args[1]):'?'})`:args[1]?render(args[1]):'?'}`;
@@ -69,6 +105,20 @@ export function expressionPreview(node:ReportFormula,fields:ExpressionField[],de
   const binary:Record<string,string>={ADD:'+',SUB:'-',MUL:'*',DIV:'/'};
   if(binary[node.op])return `(${render(args[0]!)} ${binary[node.op]} ${render(args[1]!)})`;
   return `${node.op}(${args.map(render).join(', ')})`;
+}
+
+// 固定值在提交前给出反馈。日期时间使用本地日历顺序，不经浏览器时区转换。
+function validateBounds(start:ReportFormula,end:ReportFormula){
+  if([start,end].some(v=>v.op==='NULL'||(v.op==='TEXT'&&!v.value)))throw Error('请填写范围开始和结束');
+  const a=start.value??'',b=end.value??'';
+  let reversed=false;
+  if(start.op==='NUMBER'&&end.op==='NUMBER'){
+    reversed=compare(a,b,'NUMBER')>0;
+  }else if(start.op==='TEXT'&&end.op==='TEXT')reversed=a>b;
+  else if([start,end].every(v=>['DATE','DATETIME'].includes(v.op))){
+    reversed=dateKey(a)>dateKey(b,true);
+  }
+  if(reversed)throw Error('范围开始不能大于结束');
 }
 
 /** 前端检查与后端值树保持同一类型/聚合语义，不执行用户文本。 */
@@ -91,7 +141,7 @@ export function queryExpressionInfo(root:ReportFormula,fields:ExpressionField[],
     if(node.op==='NULL')return simple('NULL');
     if(node.op==='NUMBER') {if(!/^[+-]?\d+(\.\d+)?$/.test(node.value??''))throw new Error('请输入有效数字');return simple('DECIMAL');}
     if(node.op==='TEXT')return simple('STRING');
-    if(node.op==='DATE'||node.op==='DATETIME'){if(!node.value)throw new Error('请选择日期或时间');return simple(node.op);}
+    if(node.op==='DATE'||node.op==='DATETIME'){if(!node.value||((node.op==='DATE')!==(node.value.length===10)))throw new Error('请选择日期或时间');dateKey(node.value);return simple(node.op);}
     if(node.op==='BOOLEAN'){if(!['true','false'].includes(node.value??''))throw new Error('请选择是或否');return simple('BOOLEAN');}
     if(node.op==='ENV'||node.op==='PARAM') {
       const variable=variables.find(variable=>variable.id===node.name&&!!variable.page===(node.op==='PARAM'));
@@ -117,7 +167,12 @@ export function queryExpressionInfo(root:ReportFormula,fields:ExpressionField[],
     if(expressionOperators[node.op]) {
       const size=['IS_NULL','NOT_NULL'].includes(node.op)?1:['BETWEEN','NOT_BETWEEN'].includes(node.op)?3:2;
       if(children.length!==size)throw new Error('比较条件缺少取值');
-      if(size>1)for(const child of children.slice(1))compatible(first!.type,child.type.replace(/^LIST:/,''));
+      const ordered=['EQ','NE','GT','GE','LT','LE','BETWEEN','NOT_BETWEEN'].includes(node.op);
+      for(const child of children.slice(1)){
+        if(ordered && first!.type==='DATETIME' && child.type==='DATE')continue;
+        compatible(first!.type,child.type.replace(/^LIST:/,''));
+      }
+      if(size===3)validateBounds(args[1]!,args[2]!);
       return combined('BOOLEAN');
     }
     if(allAggregateFunctions.includes(node.op)) {

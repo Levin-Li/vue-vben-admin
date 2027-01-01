@@ -22,6 +22,8 @@ export interface ReportRuntimePage {
   components: Array<
     Pick<ReportComponent, 'visual' | 'queryOnly' | 'printOptions' | 'formatRules' | 'interactions' | 'background' | 'heightMode' | 'heightRem' | 'heightPercent' | 'minHeightRem' | 'maxHeightRem' | 'aspectRatio' | 'treeFields' | 'sheet' | 'referenceLine' | 'plotMode' | 'pieStyle' | 'id' | 'position' | 'title' | 'titleFontScale' | 'tone' | 'showTable' | 'type' | 'spacing' | 'decoration'> & {
       columns: string[];
+      /** 仅设计器从已保存草稿标注，不写入报表定义。 */
+      unboundPreview?: boolean;
       outputRestricted?: boolean;
       serialQuery?: boolean;
       outputFieldIds?: null | string[];

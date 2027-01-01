@@ -60,3 +60,50 @@ it('分支返回值和函数参数保留数字字符串和小数精度', async (
     }
   } finally { wrapper.unmount(); }
 });
+
+it('日期时间可比较日期，区间一次选取范围变量并支持独立修改',async()=>{
+  const expression=ref<ReportFormula>({op:'AND',args:[]});
+  const wrapper=mount(QueryBoolean,{attachTo:document.body,props:{modelValue:expression.value,
+    fields:[{key:'created',type:'DATETIME',title:'创建时间'}],
+    variables:[{page:true,id:'range',type:'DATE_RANGE',title:'日期范围'}]},
+    global:{stubs:{AModal:Modal,AButton:Button,ATooltip:Tooltip}}});
+  try {
+    await wrapper.get('.node-action').trigger('click');await flushPromises();
+    await new DOMWrapper(document.body).findAll('[role="menuitem"]').find(b=>b.text()==='添加单个条件')!.trigger('click');
+    const click=async(text:string)=>wrapper.findAll('[data-modal] button').find(b=>b.text()===text)!.trigger('click');
+    await click('介于…之间');
+    expect(wrapper.findAll('input[type="datetime-local"]')).toHaveLength(2);
+    const right=wrapper.findAll('.comparison-panel')[2]!;
+    await right.findAll('button').find(b=>b.text()==='变量')!.trigger('click');
+    await right.get('[aria-label="页面变量"] button').trigger('click');
+    expect(right.findAll('[aria-label="范围变量端点"] [aria-pressed="true"]').map(b=>b.text())).toEqual(['范围开始','范围结束']);
+    await click('确认编辑');
+    const saved=JSON.stringify(wrapper.emitted('update:modelValue')?.at(-1));
+    expect(saved).toContain('DATE_RANGE:START');
+    expect(saved).toContain('DATE_RANGE:END');
+  } finally {wrapper.unmount()}
+});
+
+it('仅时间比较接受日期，拒绝逆序和缺失的区间，保留精确时刻',async()=>{
+  const {queryExpressionInfo,expressionPreview}=await import('../report-query-expression');
+  const fields=[{key:'created',type:'DATETIME',title:'创建时间'}];
+  const field={op:'FIELD',name:'created'};
+  const day={op:'DATE',value:'2028-02-29'};
+  const time={op:'DATETIME',value:'2028-02-29T23:59:59.999999'};
+  for(const op of ['EQ','NE','GE','GT','LT','LE']){
+    expect(queryExpressionInfo({op,args:[field,day]},fields).type).toBe('BOOLEAN');
+    expect(expressionPreview({op,args:[field,time]},fields)).not.toContain('interval');
+  }
+  for(const op of ['BETWEEN','NOT_BETWEEN']){
+    expect(queryExpressionInfo({op,args:[field,time,day]},fields).type).toBe('BOOLEAN');
+    expect(expressionPreview({op,args:[field,time,day]},fields)).toContain("interval '1 day'");
+    expect(()=>queryExpressionInfo({op,args:[field,{op:'DATE',value:'2028-03-01'},day]},fields)).toThrow('范围开始');
+    expect(()=>queryExpressionInfo({op,args:[field,day]},fields)).toThrow('缺少取值');
+    for(const [kind,low,high] of [['TEXT','A','Z'],['NUMBER','1.01','1.02']] as const){
+      const start={op:kind,value:low},end={op:kind,value:high};
+      expect(queryExpressionInfo({op,args:[start,start,end]},fields).type).toBe('BOOLEAN');
+      expect(()=>queryExpressionInfo({op,args:[start,end,start]},fields)).toThrow('范围开始');
+    }
+  }
+  expect(()=>queryExpressionInfo({op:'COALESCE',args:[field,day]},fields)).toThrow('表达式值类型不一致');
+});

@@ -215,7 +215,18 @@ function changeMetrics(value: string | string[]) {
       <button v-if="diagnostics && result?.stats" type="button" class="text-primary" @click="emit('turn',component.id,result.stats.pageIndex,result.stats.pageSize,true)">诊断</button>
     </CardHeader>
     <CardContent class="report-content" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
-    <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
+    <section v-if="component.unboundPreview && component.type==='DECORATION'" class="dataset-placeholder">
+      <strong>{{ component.title }}</strong>
+      <div>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65">
+          <ellipse cx="12" cy="5" rx="8" ry="3" />
+          <path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0" />
+        </svg>
+        <b>未关联数据集</b>
+        <span>返回设计，在这张图表上选择「关联数据集」</span>
+      </div>
+    </section>
+    <ReportDecoration v-else-if="component.type === 'DECORATION'" :decoration="component.decoration" />
     <div v-else-if="restricted" role="status" class="report-access-mask" aria-label="无权查看">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3" /></svg>
       <strong>无权查看</strong>
@@ -317,4 +328,28 @@ function changeMetrics(value: string | string[]) {
 .report-access-mask svg { width: 2.5rem; height: 2.5rem; fill: none; stroke: currentColor; stroke-width: 1.7; }
 .report-access-mask strong { font-size: 1.125rem; font-weight: 600; }
 
+</style>
+
+<style scoped>
+.dataset-placeholder {
+  display: grid;
+  width: 100%;
+  min-height: min(12rem, 100%);
+  gap: .75rem;
+  color: hsl(var(--foreground));
+}
+.dataset-placeholder strong {font-size: 1rem; overflow-wrap:anywhere}
+.dataset-placeholder div {
+  display: grid;
+  justify-items: center;
+  align-content:center;
+  gap: .45rem;
+  text-align:center;
+  padding: 1.25rem .75rem;
+  border: 1px dashed hsl(var(--primary) / .3);
+  border-radius: .625rem;
+  background: hsl(var(--primary) / .035);
+}
+.dataset-placeholder svg {width: 1.8rem; height: 1.8rem; color: hsl(var(--primary))}
+.dataset-placeholder span {font-size: .8125rem; color: hsl(var(--muted-foreground))}
 </style>

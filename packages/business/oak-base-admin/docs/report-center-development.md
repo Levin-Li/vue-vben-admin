@@ -192,7 +192,7 @@ quick-edit 在副本上验证批次。新增条件以 AND 连接原条件整体�
 
 ## 条件生效规则与交互投影
 
-结构化 SQL 布尔节点可附加 enabledWhen。条件组使用 AND、OR 和单子项 NOT。比较节点首项只能是 PARAM 或 ENV，name 必须为声明的参数键或受信环境变量标识。其余参数是 TEXT 常量，由变量类型解释。NOT_NULL、IS_NULL 不带常量；EQ、NE、GT、GE、LT、LE、CONTAINS、PREFIX、SUFFIX 使用一个常量；BETWEEN、NOT_BETWEEN 使用两个；ONE_OF、NOT_IN 支持多值。日期范围变量整体支持有值和无值。字段、脚本、任意函数及递归 enabledWhen 禁用。旧定义缺省始终生效。
+结构化 SQL 布尔节点可附加 enabledWhen。条件组使用 AND、OR 和单子项 NOT。比较节点首项只能是 PARAM 或 ENV，name 必须为声明的参数键或受信环境变量标识。其余参数是 TEXT 常量，由变量类型解释。NOT_NULL、IS_NULL 不带常量；EQ、NE、GT、GE、LT、LE、CONTAINS、PREFIX、SUFFIX 使用一个常量；BETWEEN、NOT_BETWEEN 使用两个；ONE_OF、NOT_IN 支持多值。日期范围整体支持有值和无值，选择开始或结束端点后按对应日期精度比较。字段、脚本、任意函数及递归 enabledWhen 禁用。旧定义缺省始终生效。
 
 ```json
 {"op":"GE","args":[{"op":"FIELD","name":"orders:amount"},{"op":"PARAM","name":"minimum","value":"NUMBER"}],"enabledWhen":{"op":"NOT_NULL","args":[{"op":"PARAM","name":"minimum","value":"NUMBER"}]}}
@@ -245,3 +245,9 @@ SOFTWARE.
 新增图表时省略 `visual.chartTheme` 和组件 `background`，使它们分别继承 `styleDefaults.chartTheme` 和 `styleDefaults.chartBackground`。单独覆盖时只写对应字段，恢复继承时删除该字段。明确指定透明属于覆盖。未指定图表背景时使用有效主题的背景。不要将解析后的默认值写回组件。保留已有单图颜色及条件高亮。
 
 使用报表设计权限在页面样式调整方案。高级自定义仅导入不超过 64 KB 的主题 JSON，按白名单提取受支持属性，不执行示例脚本。前后端配套升级后，给两张图设置共同主题，仅覆盖其一的背景，保存并重新打开预览，检查另一张随公共背景改变。无效的主题参数应被拒绝，原配置保持不变。
+
+## 日期边界和草稿校验
+
+比较操作沿用 BETWEEN、NOT_BETWEEN 等既有操作码。参数端点使用 DATE_RANGE:START、DATE_RANGE:END 或日期时间对应标记，实际类型由服务端声明决定。纯日期上界以次日零点排除式比较，精确时刻保留原有精度。禁止通过比较兼容改变函数、分支或授权条件的值类型。
+
+未关联图表用空字符串表示 dataset，bindings 为空对象。不能伪造不存在的数据集或携带已失效的字段引用。仅草稿允许延后关联。已保存草稿的预览使用无查询文字组件，提审仍检查原始定义。联调时混排已绑定和未绑定图表，验证未绑定图表不发查询，关联后可返回正常结果。

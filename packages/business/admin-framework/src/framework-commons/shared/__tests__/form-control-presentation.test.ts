@@ -110,3 +110,17 @@ it.each([
     document.body.innerHTML = '';
   }
 });
+
+it('没有可关联输入框时保留组件测得的下限，空态和短选项都不能改写成 2rem',async()=>{
+  document.body.innerHTML='<div class="ant-select-dropdown" style="min-width: 524px"><div class="ant-select-item-empty">暂无数据</div></div>';
+  const popup=document.querySelector<HTMLElement>('.ant-select-dropdown')!;
+  Object.defineProperty(popup,'offsetWidth',{value:524});
+  const stop=observeFormControlPresentation();
+  try{
+    await new Promise(requestAnimationFrame);
+    expect(popup.style.minWidth).toBe('524px');
+    popup.innerHTML='<span class="ant-select-item-option-content">短</span>';
+    await new Promise(requestAnimationFrame);
+    expect(popup.style.minWidth).toBe('524px');
+  } finally { stop(); document.body.innerHTML=''; }
+});

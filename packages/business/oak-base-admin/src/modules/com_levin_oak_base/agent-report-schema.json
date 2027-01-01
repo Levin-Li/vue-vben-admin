@@ -728,13 +728,19 @@
   {
     "object": "ReportPieStyle",
     "key": "type",
-    "type": "'PIE' | 'DONUT'",
+    "type": "'PIE' | 'DONUT' | 'ROSE'",
     "optional": false
   },
   {
     "object": "ReportPieStyle",
     "key": "holePercent",
     "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportComponent",
+    "key": "visual",
+    "type": "VisualStyle",
     "optional": true
   },
   {
@@ -818,7 +824,7 @@
   {
     "object": "ReportComponent",
     "key": "tone",
-    "type": "'AMBER' | 'LAVENDER' | 'NEUTRAL' | 'ROSE'",
+    "type": "'INHERIT' | 'AMBER' | 'LAVENDER' | 'NEUTRAL' | 'ROSE'",
     "optional": true
   },
   {
@@ -991,6 +997,12 @@
   },
   {
     "object": "ReportDashboard",
+    "key": "tabsEnabled",
+    "type": "boolean",
+    "optional": true
+  },
+  {
+    "object": "ReportDashboard",
     "key": "theme",
     "type": "'DEFAULT' | 'NIGHT' | 'OCEAN'",
     "optional": false
@@ -1064,7 +1076,7 @@
   {
     "object": "ReportPageDesign",
     "key": "styleDefaults",
-    "type": "{ layout?: ReportSpacing; chart?: ReportSpacing; hideRestrictedCharts?: boolean }",
+    "type": "{ chartTheme?: ChartTheme; chartColor?: string; layoutBackground?: ReportComponent['background']; chartBackground?: ReportComponent['background']; layout?: ReportSpacing; chart?: ReportSpacing; hideRestrictedCharts?: boolean }",
     "optional": true
   },
   {
@@ -1093,6 +1105,24 @@
   },
   {
     "object": "ReportGradient",
+    "key": "colors",
+    "type": "Array<{ color: string; weight: number; transparency?: number }>",
+    "optional": true
+  },
+  {
+    "object": "ReportGradient",
+    "key": "angle",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportGradient",
+    "key": "transparency",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ReportGradient",
     "key": "direction",
     "type": "'DIAGONAL' | 'HORIZONTAL' | 'VERTICAL'",
     "optional": false
@@ -1108,6 +1138,282 @@
     "key": "to",
     "type": "string",
     "optional": false
+  },
+  {
+    "object": "VisualStyle",
+    "key": "lineVariant",
+    "type": "'line-simple'|'line-smooth'|'area-basic'|'line-stack'|'area-stack'|'area-stack-gradient'",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "chartTheme",
+    "type": "ChartTheme",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "kind",
+    "type": "VisualKind",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "displays",
+    "type": "SingleDisplay[]",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "itemStyles",
+    "type": "SingleItemStyle[]",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "byRow",
+    "type": "boolean",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "enabled",
+    "type": "boolean",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "duration",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "delay",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "easing",
+    "type": "'linear' | 'cubicOut' | 'cubicInOut' | 'bounceOut'",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "effect",
+    "type": "'AUTO' | 'FADE' | 'GROW'",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "onRefresh",
+    "type": "boolean",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "onSwitch",
+    "type": "boolean",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "loop",
+    "type": "boolean",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "color",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "endColor",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "prefix",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "suffix",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "unit",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "icon",
+    "type": "'money' | 'orders' | 'users' | 'trend' | 'target'",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "min",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "max",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "trend",
+    "type": "boolean",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "yoy",
+    "type": "boolean",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "mom",
+    "type": "boolean",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "flipDirection",
+    "type": "'UP' | 'DOWN'",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "digits",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "center",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "direction",
+    "type": "'IN' | 'OUT'",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "trail",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "lineWidth",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "pointSize",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "rippleSpeed",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "barWidth",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "barGap",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "radius",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "gradient",
+    "type": "boolean",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "limit",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "VisualStyle",
+    "key": "year",
+    "type": "number",
+    "optional": true
+  },
+  {
+    "object": "ChartTheme",
+    "key": "preset",
+    "type": "Preset",
+    "optional": false
+  },
+  {
+    "object": "ChartTheme",
+    "key": "name",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ChartTheme",
+    "key": "colors",
+    "type": "string[]",
+    "optional": true
+  },
+  {
+    "object": "ChartTheme",
+    "key": "text",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ChartTheme",
+    "key": "background",
+    "type": "string",
+    "optional": true
+  },
+  {
+    "object": "ChartTheme",
+    "key": "legend",
+    "type": "'top' | 'bottom' | 'none'",
+    "optional": true
+  },
+  {
+    "object": "ChartTheme",
+    "key": "settings",
+    "type": "Partial<Record<SeriesKind, { size?: number; labels?: boolean }>>",
+    "optional": true
   },
   {
     "object": "Test",

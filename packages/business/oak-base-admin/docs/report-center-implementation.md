@@ -226,3 +226,7 @@ styleDefaults.chartTheme 记录报表级方案，visual.chartTheme 记录单图�
 ## 图形显示适配
 
 ReportDatasetRuntime 通过 ReportDisplaySemantics.outputUnit 传递 GROWTH 对应的百分号，前端仅格式化显示。report-chart-geometry 负责横条标签和自动分轴判定，report-extended-chart 处理边界气泡、图例、坐标和经纬度范围。visuals 内按相同数值格式构建图例、节点与指标，打印共享显示代码。无需迁移旧设计或业务数据，更新时请配套部署服务端和前端。
+
+## 比较与预览
+
+ReportFormula 对日期时间字段的纯日期比较按日历边界绑定参数，实际数据库与本地模拟使用一致的日界规则。ReportActivation 在编译业务查询前核对端点及常量。ReportDraftCharts 只构造预览副本，不替换原草稿的样式或类型。ReportDefinitionManager 在提交时按原定义检查空关联。审核及已发布版本不使用普通草稿的宽松入口。

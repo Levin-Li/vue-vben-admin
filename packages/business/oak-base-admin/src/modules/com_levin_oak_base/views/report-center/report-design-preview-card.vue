@@ -156,7 +156,7 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
 
 <template>
   <!-- 复用运行页面板和图表；示例值只用于说明样式。 -->
-  <SavedCanvasCard v-if="live && canvasResults && canvasResults.mode !== 'sample' && component.type !== 'DECORATION'"
+  <SavedCanvasCard v-if="live && component.dataset && canvasResults && canvasResults.mode !== 'sample' && component.type !== 'DECORATION'"
     :id="component.id" :title="component.title || '未命名报表'" :bounded="bounded" />
   <Card v-else class="design-preview-card" :class="[`design-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-fit-card': !!(size.height || size.maxHeight || size.minHeight), 'report-card-auto': full && !size.height && !size.maxHeight, 'design-compact': !full }]" :style="{ height: component.heightMode==='PERCENT' && size.height ? `var(--report-assigned-height, ${size.height})` : size.height, minHeight:size.minHeight, maxHeight:size.maxHeight, ...reportBackground(chartBackground, true), color: themeText, ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), '--report-title-size': reportFontSize(component.titleFontScale) }">
     <MetricCorner v-if=" !missingChartOutput && !component.visual?.trend && (component.type==='METRIC' || component.plotMode==='GAUGE' || component.visual?.kind==='CARD' || component.visual?.kind==='DIAL')"
@@ -164,6 +164,7 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
     <CardHeader v-if="component.type !== 'DECORATION'" class="design-preview-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined"><CardTitle class="design-preview-title" :style="{color:themeText}">{{ component.title || '未命名报表' }}</CardTitle><div v-if="localParameters?.length" class="design-local-filters"><label v-for="item in localParameters" :key="item.key">{{ item.title || item.key }} <input disabled placeholder="保存后可使用" /></label></div></CardHeader>
     <CardContent class="report-content" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
+    <div v-else-if="live && !component.dataset" class="design-preview-empty">未关联数据集</div>
     <div v-else-if="missingChartOutput" class="design-preview-empty">无权查看此图表所需的字段</div>
     <ReportVisual :columns="columns" v-else-if="component.visual?.kind" :visual="themedVisual" :formats="formats" :rows="rows" sample />
     <ReportChart v-else-if="themeSample && chartType && !chartReady && component.plotMode!=='PERCENT'"

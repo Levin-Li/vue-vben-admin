@@ -41,6 +41,9 @@ const categories = computed(() =>
     }))
     .filter((group) => group.items.length),
 );
+const endpoint = ref<''|'START'|'END'>('');
+const dates = ref(['','']);
+const withTime = ref([false,false]);
 const selected = ref(0),
   op = ref('NOT_NULL'),
   input = ref('');
@@ -80,6 +83,10 @@ function edit(row: ConditionRow, undo?: () => void) {
   selected.value = props.variables.findIndex(
     (v) => v.id === args[0]?.name && !!v.page === (args[0]?.op === 'PARAM'),
   );
+  const hint=args[0]?.value;
+  endpoint.value=hint?.endsWith(':START')?'START':hint?.endsWith(':END')?'END':'';
+  dates.value=[args[1]?.value??'',args[2]?.value??''];
+  withTime.value=dates.value.map(date=>date.includes('T'));
   op.value = current.condition.op;
   input.value = args
     .slice(1)
@@ -89,14 +96,37 @@ function edit(row: ConditionRow, undo?: () => void) {
   rollback = undo;
 }
 const variable = computed(() => props.variables[selected.value]);
+const comparisonType = computed(()=>{
+  const type=variable.value?.type??'';
+  return endpoint.value?type.replace(/_RANGE$/,''):type;
+});
+const dateInput = computed(()=>['DATE','DATETIME'].includes(comparisonType.value)
+  && !['NOT_NULL','IS_NULL','ONE_OF','NOT_IN'].includes(op.value));
+function selectEndpoint(value:''|'START'|'END'){
+  endpoint.value=value;
+  if(!operatorsFor(comparisonType.value).includes(op.value))op.value='NOT_NULL';
+}
+function resetVariable(){
+  op.value='NOT_NULL';
+  input.value='';
+  dates.value=['',''];
+  withTime.value=[false,false];
+  endpoint.value='';
+}
+function changePrecision(index:number){
+  const current=dates.value[index];
+  if(current)dates.value[index]=current.slice(0,10)+(withTime.value[index]?'T00:00':'');
+}
 function saveItem() {
   const v = variable.value;
-  if (!editing.value || !v || !operatorsFor(v.type).includes(op.value))
+  if (!editing.value || !v || !operatorsFor(comparisonType.value).includes(op.value))
     return message.warning('请选择有效变量与判断方式');
   const list = ['ONE_OF', 'NOT_IN', 'BETWEEN', 'NOT_BETWEEN'].includes(
     op.value,
   );
-  const values = ['IS_NULL', 'NOT_NULL'].includes(op.value)
+  const values = dateInput.value
+    ? dates.value.slice(0,op.value.endsWith('BETWEEN')?2:1)
+    : ['IS_NULL', 'NOT_NULL'].includes(op.value)
     ? []
     : list
       ? input.value.split(/[,，]/).map((x) => x.trim())
@@ -118,7 +148,7 @@ function saveItem() {
       {
         op: v.page ? 'PARAM' : 'ENV',
         name: v.id,
-        ...(v.page ? { value: v.type } : {}),
+        ...(v.page ? { value: v.type + (endpoint.value?':'+endpoint.value:'') } : {}),
       },
       ...values.map((value) => ({ op: 'TEXT', value })),
     ],
@@ -243,7 +273,7 @@ function apply() {
           >{{ v.title
           }}<input
             v-model="sample[(v.page ? 'PARAM:' : 'ENV:') + v.id]"
-            placeholder="默认使用虚构样本"
+            :placeholder="v.type.endsWith('_RANGE') ? '开始/结束，例如 2027-01-01/2027-01-31' : '默认使用虚构样本'"
         /></label>
       </details>
     </template>
@@ -266,10 +296,7 @@ function apply() {
         >变量<select
           v-model="selected"
           aria-label="生效变量"
-          @change="
-            op = 'NOT_NULL';
-            input = '';
-          "
+          @change="resetVariable"
         >
           <optgroup
             v-for="group in categories"
@@ -282,10 +309,19 @@ function apply() {
           </optgroup>
         </select></label
       >
+      <div v-if="variable?.type.endsWith('_RANGE')" class="field">
+        <span>比较对象</span>
+        <div class="endpoint-options" role="group" aria-label="生效规则比较对象">
+          <button v-for="(text, key) in { '':'整个范围', START:'范围开始', END:'范围结束' }"
+            :key="key" type="button" :aria-pressed="endpoint===key"
+            @click="selectEndpoint(key)">{{text}}</button>
+        </div>
+        <small v-if="!endpoint">选择范围开始或结束，即可比较具体日期或时间。</small>
+      </div>
       <label class="field"
         >判断方式<select v-model="op" aria-label="生效判断方式">
           <option
-            v-for="key in operatorsFor(variable?.type ?? '')"
+            v-for="key in operatorsFor(comparisonType)"
             :key="key"
             :value="key"
           >
@@ -293,7 +329,19 @@ function apply() {
           </option>
         </select></label
       >
-      <label v-if="!['NOT_NULL', 'IS_NULL'].includes(op)" class="field"
+      <template v-if="dateInput">
+        <div v-for="i in (op.endsWith('BETWEEN')?2:1)" :key="i" class="field">
+          <div class="precision">
+            <span>{{op.endsWith('BETWEEN')?(i===1?'范围开始':'范围结束'):'比较值'}}</span>
+            <label v-if="comparisonType==='DATETIME'">
+              <input type="checkbox" v-model="withTime[i-1]" @change="changePrecision(i-1)" /> 指定时间
+            </label>
+          </div>
+          <input v-model="dates[i-1]" :type="withTime[i-1]?'datetime-local':'date'" step="any"
+            :aria-label="op.endsWith('BETWEEN')?(i===1?'生效范围开始':'生效范围结束'):'生效比较值'" />
+        </div>
+      </template>
+      <label v-else-if="!['NOT_NULL', 'IS_NULL'].includes(op)" class="field"
         >比较值<input
           v-model="input"
           aria-label="生效比较值"
@@ -357,7 +405,28 @@ function apply() {
   gap: 0.5rem;
   margin-block: 0.75rem;
 }
-.field input,
+.endpoint-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem;
+}
+.endpoint-options button {
+  flex: 1 0 auto;
+  border: 1px solid hsl(var(--border));
+  border-radius: .375rem;
+  background: hsl(var(--background));
+  color: inherit;
+  padding: .5rem .75rem;
+  cursor: pointer;
+}
+.endpoint-options button[aria-pressed="true"] {
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
+  border-color: hsl(var(--primary));
+}
+.precision {display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.field small {color:hsl(var(--muted-foreground))}
+.field input:not([type="checkbox"]),
 .field select {
   border: 1px solid hsl(var(--border));
   background: hsl(var(--background));

@@ -8,6 +8,8 @@ const folder =
 const files = {
   'api/report-definition-management-service.ts':
     'ReportParameter ReportCaseResult ReportFormula ReportAnalysis ReportDatasetField ReportDatasetFilter ReportHaving ReportJoinRule ReportDataset ReportSpacing ReportDecoration PivotAxes PivotOptions ReportInteraction ReportHeight ReportWidth ReportArrangement ReportPieStyle ReportComponent ReportLayoutNode ReportDashboard ReportPageDesign ReportGradient',
+  'views/report-view/visuals/options.ts': 'VisualStyle',
+  'views/report-view/visuals/official-themes.ts': 'ChartTheme',
   'views/report-center/report-formats.ts': 'Test FormatRule',
   'views/report-center/report-sheet.ts': 'SheetCell',
   'views/report-center/report-business.ts': 'BusinessStep',
@@ -17,7 +19,7 @@ const files = {
   'views/report-view/printing/print-types.ts': 'PrintTemplate Col PrintOptions',
 };
 const protectedFields = new Set([
-  'queryOnly',
+  'queryOnly', 'surfaceColor', 'themeColor',
   'scopeConditions', 'permissionModel', 'modelSources', 'queryRelations', 'attributeGroups',
   'dataSourceId',
   'sharedDatasetId',

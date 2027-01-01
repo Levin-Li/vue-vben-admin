@@ -357,3 +357,14 @@ describe('报表标准管理页能力控制', () => {
     wrapper.unmount();
   });
 });
+
+it('开放写入时仍使用标准工具栏，不再插入指标模板创建入口',async()=>{
+  state.capabilities.mockResolvedValue({writeEnabled:true});
+  const wrapper = mount(Management,{global:{stubs}});
+  try{
+    await flushPromises();
+    const page=wrapper.getComponent(crud);
+    expect(page.props('config').writeEnabled).toBe(true);
+    expect(page.vm.$slots['toolbar-before-create']).toBeUndefined();
+  } finally {wrapper.unmount()}
+});

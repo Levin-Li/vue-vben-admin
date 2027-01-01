@@ -541,6 +541,11 @@ async function requestReview(fromPreview = false) {
   if (fromPreview && !canSubmitPreview.value) return;
   const draft = current.value;
   if (!draft || !canSubmit.value || saving.value || switching.value || versions.value?.isOpen()) return;
+  const pending=design.value.components.filter(c=>c.type!=='DECORATION' && c.dataset==='');
+  if(pending.length){
+    message.warning('请先关联数据集再提审：'+pending.slice(0,10).map(c=>c.title).join('、'));
+    return;
+  }
   if (!draft.menuId) { message.warning('请先在报表管理中生成菜单，再提交审核。'); return; }
   const serial = generation;
   const snapshot = JSON.stringify(design.value);
@@ -579,7 +584,7 @@ async function save(changeDescription?: string) {
   const submitSaved = !!changeDescription && !dirty.value;
   const issues = submitSaved ? [] : validateReportDesign(design.value, catalog.value, (dataset) => designEditor.value?.catalogFor?.(dataset)
     || (isExternalReportDataSource(dataset.dataSourceId) || hasInvalidLocalExternalRelations(dataset)
-      ? { sources: [], relations: [] } : catalog.value));
+      ? { sources: [], relations: [] } : catalog.value), changeDescription ? 'review' : 'draft');
   if (issues.length) { message.warning(issues[0]); return; }
   const serial = generation;
   const snapshot = JSON.stringify(design.value);
@@ -752,7 +757,14 @@ async function preview(datasetId?: string, tableOnly = false, committed?:typeof 
         return;
       }
       previewPage.value = preview;
-    } else previewPage.value = page;
+    } else {
+      // 草稿占位使用服务端无查询组件，只给本次回读确认的未绑定图表添加说明。
+      const unbound=new Set(draft.draft?.components.filter(c=>c.type!=='DECORATION' && c.dataset==='').map(c=>c.id));
+      previewPage.value = !datasetId && unbound.size ? {
+        ...page,
+        components: page.components.map(c=>c.type==='DECORATION' && unbound.has(c.id) ? {...c,unboundPreview:true} : c),
+      } : page;
+    }
     previewVersion.value = version;
     wholePreview.value = !datasetId && !tableOnly;
     previewOpen.value = true;

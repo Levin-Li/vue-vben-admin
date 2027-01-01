@@ -66,6 +66,15 @@ export function observeFormControlPresentation() {
     HTMLElement,
     { left: string; top: string; width: string }
   >();
+  // 保留库在挂载时测得的最小宽度。空态和过渡帧不一定有 listbox 或已展开的输入框。
+  const popupSizes = new WeakMap<HTMLElement, {
+    trigger?: HTMLElement;
+    min: string;
+    width: string;
+    appliedMin?: string;
+    appliedWidth?: string;
+  }>();
+  const observedTriggers = new Set<HTMLElement>();
   let widths = new WeakMap<HTMLElement, number>();
   let lastRootSize = '';
   const reset = () => {
@@ -153,8 +162,18 @@ export function observeFormControlPresentation() {
       lastRootSize = rootSize;
     }
     const root = Number.parseFloat(rootSize) || 16;
-    for (const popup of document.querySelectorAll<HTMLElement>(popups)) {
-      if (!popup.offsetWidth) continue;
+    const currentTriggers = new Set<HTMLElement>();
+    const expandedInputs = Array.from(document.querySelectorAll<HTMLInputElement>(
+      '.ant-select input[aria-expanded="true"], .ant-cascader input[aria-expanded="true"]',
+    ));
+    const length = (value: string) => {
+      const match = /^([0-9]+(?:[.][0-9]+)?)(px|rem)$/.exec(value);
+      return match ? Number(match[1]) * (match[2] === 'rem' ? root : 1) : 0;
+    };
+    const visiblePopups = Array.from(document.querySelectorAll<HTMLElement>(popups))
+      .filter(node => node.offsetWidth && !node.classList.contains('ant-select-dropdown-hidden'));
+    for (const popup of visiblePopups) {
+
       let width = 2 * root;
       // 级联多列按各列内容总和测算，普通及树选择按最长可见名称。
       const menus = [
@@ -184,21 +203,38 @@ export function observeFormControlPresentation() {
       );
       const zoom =
         Number.parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
-      const expandedInputs = [
-        ...document.querySelectorAll<HTMLInputElement>('input[aria-expanded="true"]'),
-      ];
-      // 通过受控节点归属匹配，避免同时打开的其他选择器影响面板宽度。
+      const size = popupSizes.get(popup) ?? {
+        min: '', width: '', trigger: undefined, appliedMin: undefined, appliedWidth: undefined,
+      };
+      if (popup.style.minWidth !== size.appliedMin) size.min = popup.style.minWidth;
+      if (popup.style.width !== size.appliedWidth) size.width = popup.style.width;
+      // 在当前浮层内比对 id，避免复用的列表 id 或正在退出的旧浮层抢走关联。
+      const ids = new Set(Array.from(popup.querySelectorAll('[id]'), node => node.id));
       const input = expandedInputs.find(node =>
-        (node.getAttribute('aria-controls') || '').split(/\s+/).some(id => {
-          const controlled = id && document.getElementById(id);
-          return controlled && popup.contains(controlled);
-        }),
-      ) ?? (expandedInputs.length === 1 ? expandedInputs[0] : undefined);
-      const trigger = input?.closest<HTMLElement>('.ant-select, .ant-cascader');
-      // 触发框是最小宽度基准；显示像素按根 zoom 还原，最终以视口为边界。
-      const triggerWidth = trigger ? trigger.getBoundingClientRect().width / zoom : 0;
-      const maximumWidth = Math.max(0, Math.min(Math.max(50 * root, triggerWidth), window.innerWidth / zoom - root));
-      const minimumWidth = Math.min(Math.max(2 * root, triggerWidth), maximumWidth);
+        ['aria-controls', 'aria-owns'].some(attr =>
+          node.getAttribute(attr)?.split(/\s+/).some(id => ids.has(id)),
+        ),
+      );
+      const select = '.ant-select, .ant-cascader';
+      const trigger = input?.closest<HTMLElement>(select) ??
+        (size.trigger?.isConnected && size.trigger.getBoundingClientRect().width ? size.trigger : undefined) ??
+        (visiblePopups.length === 1 && expandedInputs.length === 1
+          ? expandedInputs[0]?.closest<HTMLElement>(select) : undefined);
+      if (trigger) {
+        size.trigger = trigger;
+        currentTriggers.add(trigger);
+      }
+      const triggerWidth = (trigger?.getBoundingClientRect().width ?? 0) / zoom;
+      // 未找到触发框时不能用 2rem 覆盖组件已知宽度。显式 rem 下限随缩放重算。
+      // Ant 首次写入的像素宽度通常就是触发器当时的宽度。记录为跟随值，窗口缩窄时不沿用旧值。
+      const isMeasured = (value: string) =>
+        triggerWidth > 0 && value.endsWith('px') && Math.abs(length(value) - triggerWidth) <= 1;
+      if (isMeasured(size.min)) size.min = '';
+      if (isMeasured(size.width)) size.width = '';
+      const floor = Math.max(triggerWidth, length(size.min), length(size.width));
+      if (!floor && !size.appliedWidth) continue;
+      const maximumWidth = Math.max(0, Math.min(Math.max(50 * root, floor), window.innerWidth / zoom - root));
+      const minimumWidth = Math.min(Math.max(2 * root, floor || length(size.appliedMin ?? '')), maximumWidth);
       width = Math.min(Math.max(width, minimumWidth), maximumWidth);
       const setStyle = (
         key: 'width' | 'minWidth' | 'maxWidth' | 'position' | 'left' | 'top',
@@ -209,6 +245,9 @@ export function observeFormControlPresentation() {
       setStyle('width', `${width}px`);
       setStyle('minWidth', `${minimumWidth}px`);
       setStyle('maxWidth', `${maximumWidth}px`);
+      size.appliedMin = popup.style.minWidth;
+      size.appliedWidth = popup.style.width;
+      popupSizes.set(popup, size);
       // rc-align 在根 CSS zoom 下使用的定位坐标可能被再次放大；以触发框的实际边界定位。
       if (trigger) {
         const bounds = trigger.getBoundingClientRect();
@@ -232,6 +271,18 @@ export function observeFormControlPresentation() {
         setStyle('position', 'fixed');
         setStyle('left', position.left);
         setStyle('top', position.top);
+      }
+    }
+    for (const trigger of observedTriggers) {
+      if (!currentTriggers.has(trigger)) {
+        resize.unobserve(trigger);
+        observedTriggers.delete(trigger);
+      }
+    }
+    for (const trigger of currentTriggers) {
+      if (!observedTriggers.has(trigger)) {
+        resize.observe(trigger);
+        observedTriggers.add(trigger);
       }
     }
     // 在表单边界内应用内容最小宽度，保持用户显式配置且不对搜索框内部重复测量。
@@ -306,6 +357,7 @@ export function observeFormControlPresentation() {
                   (element.style.left !== expected.left ||
                     element.style.top !== expected.top ||
                     element.style.width !== expected.width ||
+                    element.style.minWidth !== popupSizes.get(element)?.appliedMin ||
                     element.style.position !== 'fixed'))
               );
             })()),
@@ -321,6 +373,8 @@ export function observeFormControlPresentation() {
     attributeFilter: [
       'placeholder',
       'aria-expanded',
+      'aria-controls',
+      'aria-owns',
       'aria-activedescendant',
       'style',
     ],

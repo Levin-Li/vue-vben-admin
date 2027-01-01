@@ -3,7 +3,6 @@ import { formatVersionLabel } from '../design-versions';
 import type { CrudListViewState } from '@levin/admin-framework/framework-commons/shared/types';
 import { enterReportDesigner, takeReportListView } from './report-list-return';
 import ReportVersionDialogs from './report-version-dialogs.vue';
-import TemplateCreate from './template-create.vue';
 import { checkSavedReport } from './report-check';
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
@@ -520,11 +519,7 @@ onActivated(() => {
   <Alert v-if="!writeEnabled" type="info" show-icon
     :message="capabilityError ? '无法确认报表写入能力，当前只允许查看。' : capabilityKnown ? '当前报表写入暂不可用，可查看基本信息。' : '正在确认报表写入能力，确认前只允许查看。'" />
   <Alert v-if="checkMessage" closable :message="checkMessage" @close="checkMessage=''" />
-  <DynamicCrudPage :key="reloadKey" ref="crudPage" :config="config" :initial-list-view="initialListView">
-    <template #toolbar-before-create="{ isListOperationVisible }">
-      <TemplateCreate v-if="!reportTenantView && writeEnabled && isListOperationVisible('builtin:create')" :key="context" :service="service" @created="crudPage?.reload()"/>
-    </template>
-  </DynamicCrudPage>
+  <DynamicCrudPage :key="reloadKey" ref="crudPage" :config="config" :initial-list-view="initialListView" />
   <ReportVersionDialogs ref="versions" :service="service" :preview-service="previewService" :preview-enabled="reviewPreviewEnabled" />
   <Modal :open="!!reviewTarget" title="审核报表" width="90%" :footer="null" @cancel="!busy && closeReview()">
     <p>当前线上 {{ reviewOnline || '未上线' }} · {{ reviewBase ? '基于 ' + reviewBase : '首次设计' }}</p>

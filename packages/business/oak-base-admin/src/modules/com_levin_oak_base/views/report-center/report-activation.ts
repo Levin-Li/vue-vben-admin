@@ -1,3 +1,4 @@
+import { dateKey } from './report-date-comparison';
 import type { ReportFormula as Formula } from '../../api/report-definition-management-service';
 import type { ExpressionVariable } from './report-query-expression';
 import { compare } from './report-formats';
@@ -11,8 +12,8 @@ export const ruleLabels: Record<string, string> = {
   GE: '大于等于',
   LT: '小于',
   LE: '小于等于',
-  BETWEEN: '在范围内',
-  NOT_BETWEEN: '不在范围内',
+  BETWEEN: '介于…之间',
+  NOT_BETWEEN: '不介于…之间',
   CONTAINS: '包含',
   PREFIX: '开头为',
   SUFFIX: '结尾为',
@@ -57,13 +58,14 @@ export function ruleSummary(
       : '用户环境') +
     ' · ' +
     (item?.title ?? '变量不可用') +
+    (variable?.value?.endsWith(':START') ? ' · 范围开始' : variable?.value?.endsWith(':END') ? ' · 范围结束' : '') +
     ' ' +
     ruleLabels[node.op] +
     ' ' +
     args
       .slice(1)
       .map((a) => a.value)
-      .join('、')
+      .join(node.op.endsWith('BETWEEN') ? ' 至 ' : '、')
   );
 }
 export function ruleSize(node?: Formula): number {
@@ -94,10 +96,16 @@ export function evaluateRule(
     args.slice(1).some((a) => a.op !== 'TEXT' || typeof a.value !== 'string')
   )
     throw Error('生效规则只允许参数、用户环境和常量');
-  if (!v || !operatorsFor(v.type).includes(op))
+  if (!v) throw Error('生效条件变量已失效');
+  const range = v.type.endsWith('_RANGE');
+  const endpoint = variable.value?.split(':')[1];
+  if (variable.value?.includes(':') && (!range || !v.page ||
+      (variable.value !== v.type+':START' && variable.value !== v.type+':END')))
+    throw Error('请选择有效的范围端点');
+  const type = v.type.replace('_RANGE', '');
+  if (!operatorsFor(endpoint ? type : v.type).includes(op))
     throw Error('生效条件变量或操作已失效');
-  const type = v.type.replace('_RANGE', ''),
-    key = variable!.op + ':' + v.id;
+  const key = variable.op + ':' + v.id;
   const fallback =
     (
       {
@@ -109,19 +117,36 @@ export function evaluateRule(
         BOOLEAN: 'true',
       } as Record<string, string>
     )[type] ?? (type.startsWith('LIST:') ? '示例1,示例2' : '示例1');
-  const value = samples[key] ?? fallback;
+  const raw = samples[key] ?? (range ? fallback + '/' + fallback : fallback);
+  const pair = raw.split('/');
+  if (range && raw.trim()) {
+    if (pair.length !== 2 || pair.some(bound => (type === 'DATE') !== (bound.length === 10)))
+      throw Error('请按开始/结束填写模拟范围');
+    if (dateKey(pair[0]!) > dateKey(pair[1]!)) throw Error('范围开始不能大于结束');
+  }
+  const value = endpoint && raw.trim() ? pair[endpoint === 'START' ? 0 : 1]! : raw;
   if (op === 'IS_NULL') return !value.trim();
   if (op === 'NOT_NULL') return !!value.trim();
   if (!value.trim()) return false;
   const constants = args.slice(1).map((a) => a.value ?? '');
   const literal = constants[0] ?? '';
+  const date = type === 'DATE' || type === 'DATETIME';
+  if (date) {
+    if (type === 'DATE' && constants.some(c => c.length !== 10)) throw Error('请填写日期');
+    constants.forEach(c => dateKey(c));
+  }
+  if (op.endsWith('BETWEEN')) {
+    if (constants.length !== 2) throw Error('请填写范围开始和结束');
+    if (date ? dateKey(literal) > dateKey(constants[1]!, true) : compare(literal, constants[1]!, 'NUMBER') > 0)
+      throw Error('范围开始不能大于结束');
+  }
   const cmp = (b: string) => {
-    if (['INTEGER', 'DECIMAL', 'NUMBER', 'DATE', 'DATETIME'].includes(type)) {
-      const result = compare(
-        value,
-        b,
-        type === 'DATE' || type === 'DATETIME' ? type : 'NUMBER',
-      );
+    if (date) {
+      const actual = dateKey(value);
+      return actual < dateKey(b) ? -1 : actual > dateKey(b, true) ? 1 : 0;
+    }
+    if (['INTEGER', 'DECIMAL', 'NUMBER'].includes(type)) {
+      const result = compare(value, b, 'NUMBER');
       if (Number.isNaN(result)) throw Error('请检查生效条件的数值或日期');
       return result;
     }

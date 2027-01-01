@@ -527,3 +527,17 @@ it('新建访问日志默认限制最近七天，独立数据集不共享窗口'
   expect(addDataset(design, 'accessLogs').filters[0]?.days).toBe(7);
   expect(addDataset(design, 'users').filters).toEqual([]);
 });
+
+it('草稿可以保留未关联图表和待用日期范围，但提审不能忽略缺失的数据集',()=>{
+  const design=newReportDesign('客户增长');
+  const chart=addComponent(design,'');
+  chart.type='PIE';chart.title='用户分类';chart.selectedFields=[];
+  design.parameters.push({key:'period',title:'时间',type:'DATE_RANGE',required:false,requiredForAll:true});
+  const catalog={sources:[],relations:[]};
+  expect(validateReportDesign(design,catalog,undefined,'draft')).toEqual([]);
+  expect(validateReportDesign(design,catalog).join(' ')).toContain('用户分类');
+  chart.dataset='missing';
+  expect(validateReportDesign(design,catalog,undefined,'draft').length).toBeGreaterThan(0);
+  chart.dataset='';chart.title='';
+  expect(validateReportDesign(design,catalog,undefined,'draft').length).toBeGreaterThan(0);
+});

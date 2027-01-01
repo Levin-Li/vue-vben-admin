@@ -49,3 +49,8 @@
   min-width: 0;
   overflow: hidden;
 }
+
+/* 内联子窗与父窗关闭按钮共享父层。关闭按钮沿用本层绘制顺序，不能以全局弹窗层级盖过子窗。 */
+.ant-modal-content:has(.ant-modal-wrap) > button.ant-modal-close {
+  z-index: auto;
+}

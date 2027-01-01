@@ -18,13 +18,34 @@ let rollback:(()=>void)|undefined;
 const choices=computed(()=>editing.value?.args?.[0]?.op==='FIELD'?props.fields.find(field=>field.key===editing.value?.args?.[0]?.name)?.choices:undefined);
 const operators=Object.fromEntries(Object.entries(expressionOperators).filter(([op])=>op!=='IN'));
 const leftType=computed(()=>{try{return editing.value?.args?.[0]?queryExpressionInfo(editing.value.args[0],props.fields,props.variables).type:undefined;}catch{return undefined;}});
-// 选择字段后为尚未填写的固定值匹配输入类型，保留用户已经填写的内容。
+function emptyOperand(type=leftType.value):ReportFormula {
+  const op = type==='DECIMAL'?'NUMBER':type==='DATE'?'DATE':type==='DATETIME'?'DATETIME':type==='BOOLEAN'?'BOOLEAN':'TEXT';
+  return {op,value:op==='BOOLEAN'?'true':''};
+}
+// 切换字段或切换区间时只初始化未填写的端点，不改写已有日期精度。
 watch(leftType, type=>{
   if (!editing.value?.args || !type) return;
-  const op = type==='DECIMAL'?'NUMBER':type==='DATE'?'DATE':type==='DATETIME'?'DATETIME':type==='BOOLEAN'?'BOOLEAN':'TEXT';
-  editing.value.args = editing.value.args.map((arg,index)=>index>0&&arg.op==='TEXT'&&!arg.value
-    ? {op,value:op==='NUMBER'?'0':op==='BOOLEAN'?'true':''} : arg);
+  editing.value.args = editing.value.args.map((arg,index)=>index>0&&['TEXT','NUMBER','DATE','DATETIME'].includes(arg.op)&&!arg.value
+    ? emptyOperand(type) : arg);
 });
+function setComparisonValue(index:number, value:ReportFormula){
+  const args=editing.value?.args;
+  if(!args)return;
+  const old=args[index];
+  if(args.length===3 && value.op==='PARAM' && value.value?.endsWith('_RANGE:START')){
+    const other=args[index===1?2:1]!;
+    const paired=old?.op==='PARAM' && old.name===other.name && other.op==='PARAM'
+      && other.value?.endsWith(index===1?':END':':START');
+    const blank=['TEXT','NUMBER','DATE','DATETIME'].includes(other.op)&&!other.value;
+    if(blank||paired||other.op==='NULL'){
+      args[1]={...value};
+      args[2]={...value,value:value.value.replace(/:START$/,':END')};
+      return;
+    }
+    if(index===2)value={...value,value:value.value.replace(/:START$/,':END')};
+  }
+  args[index]=value;
+}
 const readable=computed(()=>editing.value?expressionTitle(editing.value,props.fields,props.variables):'');
 let updating=false;
 let emittedExpression:string|undefined;
@@ -43,7 +64,18 @@ function comparison(row:ConditionRow){
 }
 function create():ExpressionCondition {const row:ExpressionCondition={groupPath:undefined,condition:{op:'EQ',args:[{op:'FIELD',name:props.fields[0]?.key??''},{op:'TEXT',value:''}]}};return row;}
 function edit(row:ConditionRow,undo?:(()=>void)){rollback=undo;target=row as ExpressionCondition;targetIndex=rows.value.findIndex(item=>toRaw(item)===toRaw(target));editing.value=JSON.parse(JSON.stringify(target.condition));}
-function setOperator(op:string){const previous=editing.value?.args??[];const length=['IS_NULL','NOT_NULL'].includes(op)?1:['BETWEEN','NOT_BETWEEN'].includes(op)?3:2;editing.value={op,args:Array.from({length},(_,index)=>previous[index]??{op:'TEXT',value:''})};if(['IN','ONE_OF','NOT_IN'].includes(op)&&editing.value.args?.[1]?.op!=='LIST')editing.value.args![1]={op:'LIST',args:[{op:'TEXT',value:''}]};}
+function setOperator(op:string){
+  const previous=editing.value?.args??[];
+  const length=['IS_NULL','NOT_NULL'].includes(op)?1:['BETWEEN','NOT_BETWEEN'].includes(op)?3:2;
+  const list=['IN','ONE_OF','NOT_IN'].includes(op);
+  const args=Array.from({length},(_,i)=>previous[i]??emptyOperand());
+  if(list && args[1]?.op!=='LIST')args[1]={op:'LIST',args:[emptyOperand()]};
+  if(!list && args[1]?.op==='LIST')args[1]=emptyOperand();
+  editing.value={op,args};
+  if(length===3 && previous.length!==3 && args[1]?.op==='PARAM' && args[1].value?.includes('_RANGE:')){
+    setComparisonValue(1,{...args[1],value:args[1].value.replace(/:END$/,':START')});
+  }
+}
 function cancel(){editing.value=undefined;rollback?.();rollback=undefined;target=undefined;}
 function save(){try{if(editing.value){const info=queryExpressionInfo(editing.value,props.fields,props.variables);if(info.type!=='BOOLEAN')throw new Error('请检查比较条件');if(choices.value?.length&&editing.value.args?.[1]?.op==='TEXT'&&!choices.value.some(choice=>choice.value===editing.value!.args![1]!.value))throw new Error('请选择有效枚举值');}}catch(error){message.warning((error as Error).message);return;}if(targetIndex>=0&&rows.value[targetIndex]&&editing.value){rows.value[targetIndex]!.condition=editing.value;}else if(target&&editing.value)target.condition=editing.value;editing.value=undefined;rollback=undefined;changed();}
 </script>
@@ -53,11 +85,11 @@ function save(){try{if(editing.value){const info=queryExpressionInfo(editing.val
     <div v-if="editing" class="query-comparison">
       <section class="comparison-panel"><h3>比较对象</h3><ReportQueryValue v-model="editing.args![0]!" expanded :fields="fields" :variables="variables" :depth="depth" /></section>
       <section class="comparison-panel comparison-operators"><h3>比较方式</h3><div role="group" aria-label="比较方式"><button v-for="(title,op) in operators" :key="op" type="button" :aria-pressed="editing.op===op" @click="setOperator(op)">{{title}}</button></div></section>
-      <section class="comparison-panel"><h3>比较值</h3><template v-if="editing.args!.length>1"><label v-for="(_,index) in editing.args!.slice(1)" :key="index"><strong v-if="editing.args!.length===3">{{index===0?'范围开始':'范围结束'}}</strong><ReportQueryValue v-model="editing.args![index+1]!" expanded :fields="fields" :variables="variables" :depth="depth" :choices="choices" :expected-type="leftType" /></label></template><p v-else class="text-muted-foreground text-sm">此比较不需要填写值</p></section>
+      <section class="comparison-panel"><h3>比较值</h3><small class="date-hint" v-if="leftType==='DATETIME' && editing.args!.length>1">只选日期按整天比较，填写时间则精确到所选时刻。</small><template v-if="editing.args!.length>1"><div class="comparison-operand" v-for="(_,index) in editing.args!.slice(1)" :key="index"><strong v-if="editing.args!.length===3">{{index===0?'范围开始':'范围结束'}}</strong><ReportQueryValue  :model-value="editing.args![index+1]!" @update:model-value="value=>setComparisonValue(index+1,value)" expanded :fields="fields" :variables="variables" :depth="depth" :choices="choices" :expected-type="leftType" /></div></template><p v-else class="text-muted-foreground text-sm">此比较不需要填写值</p></section>
       <div class="comparison-preview"><strong>条件预览</strong><span>{{readable}}</span></div>
     </div>
   </Modal>
 </template>
 <style scoped>
-.query-comparison{display:grid;grid-template-columns:minmax(0,1fr) minmax(12rem,.6fr) minmax(0,1fr);gap:.75rem}.comparison-panel{min-width:0;border:1px solid hsl(var(--border));border-radius:.625rem;padding:1rem}.comparison-panel h3{font-size:1rem;font-weight:600;margin-bottom:1rem}.comparison-panel label{display:grid;gap:.5rem;margin-bottom:.75rem}.comparison-operators>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;max-height:min(30rem,50vh);overflow:auto;padding:.125rem}.comparison-operators button{border:1px solid hsl(var(--border));border-radius:.4rem;padding:.55rem .4rem;background:hsl(var(--background));font-size:.8rem;white-space:normal}.comparison-operators button[aria-pressed="true"]{background:hsl(var(--primary));color:hsl(var(--primary-foreground));border-color:hsl(var(--primary))}.comparison-preview{grid-column:1/-1;display:flex;gap:1rem;align-items:center;border-radius:.5rem;background:hsl(var(--primary)/.07);padding:.8rem 1rem;overflow-wrap:anywhere;flex-wrap:wrap}.comparison-preview strong{font-size:.8rem;color:hsl(var(--primary))}.comparison-preview span{font-weight:600}@media(max-width:65rem){.query-comparison{grid-template-columns:minmax(0,1fr)}.comparison-operators>div{grid-template-columns:repeat(auto-fit,minmax(6rem,1fr))}.comparison-preview{grid-column:1}}
+.query-comparison{display:grid;grid-template-columns:minmax(0,1fr) minmax(12rem,.6fr) minmax(0,1fr);gap:.75rem}.comparison-panel{min-width:0;border:1px solid hsl(var(--border));border-radius:.625rem;padding:1rem}.comparison-panel h3{font-size:1rem;font-weight:600;margin-bottom:1rem}.date-hint{display:block;margin-block:-.25rem .75rem;color:hsl(var(--muted-foreground));font-size:.8125rem}.comparison-operand{display:grid;gap:.5rem;margin-bottom:.75rem}.comparison-operators>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;max-height:min(30rem,50vh);overflow:auto;padding:.125rem}.comparison-operators button{border:1px solid hsl(var(--border));border-radius:.4rem;padding:.55rem .4rem;background:hsl(var(--background));font-size:.8rem;white-space:normal}.comparison-operators button[aria-pressed="true"]{background:hsl(var(--primary));color:hsl(var(--primary-foreground));border-color:hsl(var(--primary))}.comparison-preview{grid-column:1/-1;display:flex;gap:1rem;align-items:center;border-radius:.5rem;background:hsl(var(--primary)/.07);padding:.8rem 1rem;overflow-wrap:anywhere;flex-wrap:wrap}.comparison-preview strong{font-size:.8rem;color:hsl(var(--primary))}.comparison-preview span{font-weight:600}@media(max-width:65rem){.query-comparison{grid-template-columns:minmax(0,1fr)}.comparison-operators>div{grid-template-columns:repeat(auto-fit,minmax(6rem,1fr))}.comparison-preview{grid-column:1}}
 </style>

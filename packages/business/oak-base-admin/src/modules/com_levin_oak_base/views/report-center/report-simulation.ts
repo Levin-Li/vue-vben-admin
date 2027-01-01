@@ -1,3 +1,4 @@
+import {calendarPredicate} from './report-query-expression';
 import {simulatedExpression} from './report-activation';
 import type {ReportDataset,ReportFormula,ReportSourceCatalog} from '../../api/report-definition-management-service';
 import type {ExpressionVariable} from './report-query-expression';
@@ -55,7 +56,19 @@ export function simulationPlan(inputDataset:ReportDataset,catalog:ReportSourceCa
     }
     const type=new Map([['DATE','date'],['DATETIME','timestamp'],['TEXT','text'],['NUMBER','numeric'],['BOOLEAN','boolean']]).get(op);
     if(type)return param(n.value)+'::'+type;
-    const a=(n.args??[]).map(x=>render(x,owner,base,having));
+    const child=(x:ReportFormula)=>render(x,owner,base,having);
+    const days=calendarPredicate(n,child,arg=>{
+      if(arg.op==='PARAM')return variables.find(v=>v.page&&v.id===arg.name)?.type.replace(/_RANGE$/,'');
+      const output=having?d.fields.find(f=>f.fieldId===arg.name):undefined;
+      if(output?.formulaType)return output.formulaType;
+      const key=arg.op==='BASE'?base:arg.name??'';
+      const i=key.lastIndexOf(':');
+      const source=output?.source??(i<0?owner:key.slice(0,i));
+      const id=source.startsWith('via:')?roles.get(source.slice(4)):source;
+      return (catalog.conditionSources??catalog.sources).find(s=>s.id===id)?.fields.find(f=>f.id===(output?.name??key.slice(i+1)))?.type;
+    });
+    if(days)return days;
+    const a=(n.args??[]).map(child);
     const [x,y,z]=a;
     if(op==='AND'||op==='OR')return '('+a.join(' '+op+' ')+')';
     if(op==='NOT')return 'NOT ('+x+')';

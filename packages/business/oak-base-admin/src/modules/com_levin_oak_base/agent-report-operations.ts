@@ -17,7 +17,7 @@ export const reportProperties = {
   field:
     'source name aggregation via reduce analysis formula formulaType coalesce branches otherwise display grain grainParameter sort sortPriority nulls title unit',
   component:
-    'title type dataset position heightMode heightRem heightPercent minHeightRem maxHeightRem selectedFields chartSelection bindings pivot treeFields sheet combine plotMode referenceLine pieStyle interactions formatRules background tone titleFontScale aspectRatio spacing showTable decoration printOptions',
+    'title type dataset position heightMode heightRem heightPercent minHeightRem maxHeightRem selectedFields chartSelection bindings pivot treeFields sheet combine plotMode referenceLine pieStyle visual interactions formatRules background tone titleFontScale aspectRatio spacing showTable decoration printOptions',
   parameter:
     'title type required requiredForAll defaultContext defaultValue choices owner',
   page: 'metricLinks dashboard layout filterLayout styleDefaults layoutRows background printTemplate',
@@ -57,6 +57,7 @@ function mergeStyle(previous: unknown, value: unknown): unknown {
 }
 const mergeable = new Set([
   'position',
+  'visual',
   'spacing',
   'styleDefaults',
   'background',

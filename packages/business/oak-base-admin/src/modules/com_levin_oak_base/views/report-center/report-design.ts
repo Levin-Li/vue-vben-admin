@@ -364,7 +364,10 @@ export function validateReportDesign(
   design: ReportPageDesign,
   catalog: ReportSourceCatalog,
   catalogForDataset: (dataset: ReportDataset) => ReportSourceCatalog = () => catalog,
+  mode: 'draft' | 'review' = 'review',
 ): string[] {
+  const pending = (c:ReportComponent) => mode === 'draft' && c.type !== 'DECORATION' && c.dataset === '';
+  const pendingCharts = design.components.some(pending);
   const errors: string[] = combinationErrors(design);
   const derivedIssue=metricError(design);
   if(derivedIssue)errors.push(derivedIssue);
@@ -740,7 +743,7 @@ export function validateReportDesign(
     }
     if (!component.title.trim() || component.title.length > 128)
       errors.push('请填写有效的报表组件名称');
-    if (component.type !== 'DECORATION' && (component.selectedFields || component.visual?.kind === 'SINGLE')) {
+    if (!pending(component) && component.type !== 'DECORATION' && (component.selectedFields || component.visual?.kind === 'SINGLE')) {
       const dataset = design.datasets.find((item) => item.id === component.dataset);
       const error = dataset ? projectionError(component, dataset, catalogForDataset(dataset)) : '请选择数据集';
       if (error) errors.push(`图表 ${component.title}：${error}`);
@@ -797,6 +800,13 @@ export function validateReportDesign(
     const dataset = design.datasets.find(
       (item) => item.id === component.dataset,
     );
+    if (pending(component)) {
+      if (Object.keys(component.bindings).length || component.selectedFields?.length || component.queryOnly ||
+          component.combine || component.chartSelection || component.printOptions || component.treeFields ||
+          component.sheet || component.pivot || component.interactions?.length || component.formatRules?.length)
+        errors.push(`图表「${component.title}」仍有字段设置，请重新关联数据集`);
+      continue;
+    }
     if (!dataset) {
       errors.push(`组件 ${component.title} 的数据集不可用`);
       continue;
@@ -819,7 +829,7 @@ export function validateReportDesign(
       errors.push(`枚举共享条件 ${parameter.title || parameter.key} 尚未绑定筛选字段`);
     else if (parameter.type === 'TIME_GRAIN' && !usedTimeGrains.has(parameter.key))
       errors.push(`时间粒度条件 ${parameter.title || parameter.key} 尚未绑定时间字段`);
-    else if (['DATE_RANGE', 'DATETIME_RANGE'].includes(parameter.type) && !usedRanges.has(parameter.key))
+    else if (!pendingCharts && ['DATE_RANGE', 'DATETIME_RANGE'].includes(parameter.type) && !usedRanges.has(parameter.key))
       errors.push(`时间范围条件 ${parameter.title || parameter.key} 尚未绑定筛选项`);
   if(design.dashboard){
     const problem=dashboardError(design.dashboard,new Set(visible.map(item=>item.id)));

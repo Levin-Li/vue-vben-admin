@@ -27,3 +27,15 @@ it('只模拟引用列并用参数执行关联、筛选和汇总后过滤',async
     await expect(db.query('SELECT FROM WHERE')).rejects.toMatchObject({code:'42601'});
   }finally{await db.close()}
 },30000);
+
+it('日期时间按纯日期比较时包含结束日内的时刻',async()=>{
+  const db=new PGlite();
+  try{
+    const catalog={sources:[{id:'s',title:'销售',fields:[{id:'at',title:'创建时间',type:'DATETIME' as const}]}],relations:[]};
+    const day=String((await db.query<{d:string}>("select (current_date-1)::text d")).rows[0]!.d);
+    const date={op:'DATE',value:day};
+    const plan=simulationPlan({id:'d',root:'s',fields:[{name:'at',source:'s',aggregation:'NONE'}],filters:[],relations:[],
+      whereExpression:{op:'BETWEEN',args:[{op:'FIELD',name:'s:at'},date,date]}},catalog,[]);
+    expect((await db.query(plan.sql,plan.args)).rows).toHaveLength(1);
+  } finally {await db.close()}
+});

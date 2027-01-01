@@ -137,3 +137,21 @@ it('仅作用于生效条件的参数也进入绑定；模拟不残留失效分�
   expect(plan.sql).not.toContain('WHERE');
   expect(plan.args).toEqual([]);
 });
+
+it('时间范围按所选端点比较，整日与具体时刻的精度不同',()=>{
+  const variables=[{id:'t',title:'时间',type:'DATETIME_RANGE',page:true}];
+  const samples={'PARAM:t':'2028-02-29T12:30/2028-03-01T13:00:00.000001'};
+  const start={op:'PARAM',name:'t',value:'DATETIME_RANGE:START'};
+  const end={...start,value:'DATETIME_RANGE:END'};
+  const day={op:'TEXT',value:'2028-02-29'};
+  const time={op:'TEXT',value:'2028-03-01T13:00:00'};
+  expect(evaluateRule({op:'EQ',args:[start,day]},variables,samples)).toBe(true);
+  expect(evaluateRule({op:'GE',args:[start,day]},variables,samples)).toBe(true);
+  expect(evaluateRule({op:'LE',args:[end,day]},variables,samples)).toBe(false);
+  expect(evaluateRule({op:'GT',args:[end,time]},variables,samples)).toBe(true);
+  expect(evaluateRule({op:'BETWEEN',args:[end,day,time]},variables,samples)).toBe(false);
+  expect(evaluateRule({op:'NOT_BETWEEN',args:[end,day,time]},variables,samples)).toBe(true);
+  expect(evaluateRule({op:'GE',args:[start,day]},variables,{'PARAM:t':''})).toBe(false);
+  expect(()=>evaluateRule({op:'GE',args:[{...start,value:'DATETIME_RANGE'},day]},variables,samples)).toThrow();
+  expect(()=>evaluateRule({op:'BETWEEN',args:[end,time,day]},variables,samples)).toThrow();
+});
