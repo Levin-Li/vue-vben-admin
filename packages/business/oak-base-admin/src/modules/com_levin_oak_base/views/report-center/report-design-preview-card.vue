@@ -153,7 +153,7 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
 .design-tone-rose { background: linear-gradient(115deg, #fff1f1 0%, #fff 64%, #f9f5ff 100%); border-color: #f2dfe5; }
 .design-tone-amber { background: linear-gradient(115deg, #fff7e6 0%, #fff 65%, #f6fbfb 100%); border-color: #f4dfb7; }
 .design-preview-header { display: flex; flex-flow: row wrap; align-items: center; gap: 0.625rem; }
-.design-preview-title { border-left: 4px solid #7064f5; padding-left: 0.75rem; color: #6258eb; font-size: var(--report-title-size, 1rem); }
+.design-preview-title { color: #6258eb; font-size: var(--report-title-size, 1rem); }
 .design-local-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; font-size: 0.75rem; }
 .design-local-filters input { width: 8.125rem; border: 1px solid #d9d9d9; border-radius: 0.375rem; padding: 0.25rem; }
 .dark .design-tone-lavender, .dark .design-tone-rose, .dark .design-tone-amber { background: hsl(var(--card)); border-color: hsl(var(--border)); }

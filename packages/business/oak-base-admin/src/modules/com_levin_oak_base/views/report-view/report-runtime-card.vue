@@ -265,7 +265,7 @@ function changeMetrics(value: string | string[]) {
 .report-card { position: relative; min-width: 0; overflow: auto; }
 .report-card-auto { overflow: visible; }
 .report-card-header { display: flex; flex-flow: row wrap; align-items: center; gap: 0.625rem; }
-.report-card-title { border-left: 4px solid #7064f5; padding-left: 0.75rem; color: #6258eb; font-size: var(--report-title-size, 1rem); }
+.report-card-title { color: #6258eb; font-size: var(--report-title-size, 1rem); }
 .report-local-parameters { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
 .report-local-parameters label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; font-size: 0.75rem; }
 .report-local-parameters :deep(.ant-select), .report-local-parameters :deep(.ant-picker), .report-local-parameters :deep(input) { min-width: 7.5rem; }
