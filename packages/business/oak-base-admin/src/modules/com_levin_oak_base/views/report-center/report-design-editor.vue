@@ -1540,7 +1540,7 @@ function copyDataset(index: number) {
     <Teleport :to="previewTarget || 'body'" :disabled="!previewTarget">
     <section :key="previewTarget ? 'window' : 'inline'" v-show="previewTarget" class="report-design-preview bg-card" :class="{'report-screen-fit':simulatorOpen && fitSample}">
       <h3 class="mb-2 font-semibold">整张报表预览</h3>
-      <p class="text-muted-foreground mb-3 text-xs">{{ canvasResults?.label || '当前未保存的布局使用示例数据；保存后可通过“预览已保存草稿”查看实际数据。' }}</p>
+      <p class="text-muted-foreground mb-3 text-xs">{{ canvasResults?.label || '当前未保存的布局使用示例数据；真实预览只读取已保存的草稿。' }}</p>
       <div v-if="pageParameters.length" class="report-preview-parameters" :class="{ 'is-scroll': design.filterLayout?.flow === 'SCROLL' }" aria-label="页面筛选条件预览">
         <label v-for="parameter in pageParameters" :key="parameter.key" :class="{ 'is-horizontal': design.filterLayout?.direction === 'HORIZONTAL' && design.filterLayout?.label !== 'PLACEHOLDER' }">
           <span v-if="design.filterLayout?.label !== 'PLACEHOLDER' || parameter.type === 'TIME_GRAIN'">{{ parameter.title || '未命名条件' }}{{ parameter.required ? '（必填）' : '' }}</span>

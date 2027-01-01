@@ -94321,6 +94321,48 @@
     },
     "nodes" : { }
   }, {
+    "id" : "87e7eb1b-07bd-3cb7-b928-27a8f4910502",
+    "operation" : "com.levin.oak.base:系统数据-数据模型::审核",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/DataModel/approve" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "10f78b73-b0bc-3320-92c8-42fd2708b1b5",
+    "operation" : "com.levin.oak.base:系统数据-数据模型::审核",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/DataModel/approveAndOnline" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "bfd1f0ef-8240-3b6d-a936-5919c024e2d4",
+    "operation" : "com.levin.oak.base:系统数据-数据模型::维护字段",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/DataModel/beginDesign" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
     "id" : "84d1f8af-b7ac-3f47-8c66-7910cd367cb0",
     "operation" : "com.levin.oak.base:系统数据-数据模型::查询已同步模型目录",
     "methods" : [ "GET" ],
@@ -94475,6 +94517,34 @@
     },
     "nodes" : { }
   }, {
+    "id" : "437c3085-05e7-375e-9b17-7d299b452672",
+    "operation" : "com.levin.oak.base:系统数据-数据模型::下线",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/DataModel/offline" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "ca3466a4-ed0c-3385-9c94-8e0e3d5f77b9",
+    "operation" : "com.levin.oak.base:系统数据-数据模型::上线",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/DataModel/online" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
     "id" : "1586e6c1-1818-3aa8-90eb-b4ace8984215",
     "operation" : "com.levin.oak.base:系统数据-数据模型::预览结构",
     "methods" : [ "GET" ],
@@ -94493,6 +94563,20 @@
     "operation" : "com.levin.oak.base:系统数据-数据模型::同步结构",
     "methods" : [ "GET" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/DataModel/previewNamingMigration" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "db29d615-db98-3a8e-8ce0-928abf96ba06",
+    "operation" : "com.levin.oak.base:系统数据-数据模型::上线",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/DataModel/previewOnline" ],
     "restricted" : false,
     "groups" : [ ],
     "requestRoots" : [ ],
@@ -94540,10 +94624,38 @@
       }
     }
   }, {
+    "id" : "79672b5b-b8e5-3f75-8bf3-fbb72445fd88",
+    "operation" : "com.levin.oak.base:系统数据-数据模型::执行模型独立查询",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/DataModel/queryOperation" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
     "id" : "da5b7da3-c110-31ce-b25d-a0ad08bfc4b6",
     "operation" : "com.levin.oak.base:系统数据-数据模型::过滤查询动态记录",
     "methods" : [ "POST" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/DataModel/queryRecords" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "af78e609-e700-3259-8a71-f6a419136688",
+    "operation" : "com.levin.oak.base:系统数据-数据模型::维护",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/DataModel/querySources" ],
     "restricted" : false,
     "groups" : [ ],
     "requestRoots" : [ ],
@@ -94572,6 +94684,20 @@
     "operation" : "com.levin.oak.base:系统数据-数据模型::查询动态记录",
     "methods" : [ "GET" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/DataModel/records" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "9b52cd31-74dc-3fe3-8356-9e8d48538cf7",
+    "operation" : "com.levin.oak.base:系统数据-数据模型::审核",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/DataModel/reject" ],
     "restricted" : false,
     "groups" : [ ],
     "requestRoots" : [ ],
@@ -94652,10 +94778,10 @@
     },
     "nodes" : { }
   }, {
-    "id" : "6a46b6e5-75e9-3e8d-a019-25d710c9cc9b",
-    "operation" : "com.levin.oak.base:系统数据-数据模型::同步结构",
+    "id" : "5817900f-d9fb-3f13-b67f-b68de8827245",
+    "operation" : "com.levin.oak.base:系统数据-数据模型::提审",
     "methods" : [ "POST" ],
-    "pathPatterns" : [ "/com.levin.oak.base/V1/api/DataModel/sync" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/DataModel/submit" ],
     "restricted" : false,
     "groups" : [ ],
     "requestRoots" : [ ],
@@ -94670,6 +94796,34 @@
     "operation" : "com.levin.oak.base:系统数据-数据模型::编辑动态记录",
     "methods" : [ "PUT" ],
     "pathPatterns" : [ "/com.levin.oak.base/V1/api/DataModel/updateRecord" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "ee6736e2-14bd-3e6b-8a3b-005a9855a56c",
+    "operation" : "com.levin.oak.base:系统数据-数据模型::查询",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/DataModel/versionDetail" ],
+    "restricted" : false,
+    "groups" : [ ],
+    "requestRoots" : [ ],
+    "responseRoot" : null,
+    "viewRoots" : {
+      "request" : [ ],
+      "response" : [ ]
+    },
+    "nodes" : { }
+  }, {
+    "id" : "e6b3bbb0-6c80-3557-9cae-3694af329ba3",
+    "operation" : "com.levin.oak.base:系统数据-数据模型::查询",
+    "methods" : [ "POST" ],
+    "pathPatterns" : [ "/com.levin.oak.base/V1/api/DataModel/versions" ],
     "restricted" : false,
     "groups" : [ ],
     "requestRoots" : [ ],

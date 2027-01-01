@@ -1,4 +1,4 @@
-import { isExtendedPlot } from '../report-center/report-plot-modes';
+import type { EChartsOption } from 'echarts';import { isExtendedPlot } from '../report-center/report-plot-modes';
 import { extendedOption, referenceMark } from './report-extended-chart';
 import type { ReportPieStyle } from '../../api/report-definition-management-service';
 import { chartDensity, pieGeometry } from './report-chart-geometry';
@@ -46,7 +46,7 @@ export function chartOption(
   probe?: HTMLElement,
   tooltip?: (input: unknown) => string,
   saved?: { start: number; end: number },
-) {
+): EChartsOption {
   const interactive = !!tooltip;
   const categories = value.categories;
 

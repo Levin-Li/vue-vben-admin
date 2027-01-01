@@ -51,6 +51,7 @@ import type {
   CrudExportTemplateRecord,
   CrudFieldConfig,
   CrudListTableConfig,
+  CrudListViewState,
   CrudPageConfig,
   CrudPageDisplayActionCandidate,
   CrudPageDisplayConfig,
@@ -466,6 +467,8 @@ const selectViewport = useSelectViewport();
 
 const props = defineProps<{
   config: CrudPageConfig;
+  /** 只在首次挂载时恢复同一列表的状态，调用方负责限定导航和身份范围。 */
+  initialListView?: CrudListViewState;
   /**
    * Render inside a parent page that owns the available height.
    */
@@ -6692,7 +6695,32 @@ async function loadListWithRetry(contextRetryCount: number, requestedSort?: Tabl
 
 // 宿主在专用业务动作完成后刷新当前列表，仍沿用标准查询与权限校验。
 // 外部动作读取弹窗状态，避免替换正在编辑的创建目标。
+// 导航交接不保留记录或勾选结果。分页恢复后仍由原字段、权限和固定条件构造请求。
+function captureListView(): CrudListViewState | undefined {
+  if (cursorMode.value || listTables.value.length || !canQuery.value) return;
+  return {
+    listKey: pageSizeKey(),
+    query: cloneDeep(searchState),
+    expanded: searchExpanded.value,
+    pageIndex: pagination.current,
+    pageSize: pagination.pageSize,
+    sorter: { ...tableSorterState },
+  };
+}
+function applyInitialListView(view: CrudListViewState) {
+  if (cursorMode.value || listTables.value.length || !canQuery.value || view.listKey !== pageSizeKey()
+    || !Number.isSafeInteger(view.pageIndex) || view.pageIndex < 1
+    || !CRUD_PAGE_SIZES.includes(String(view.pageSize))) return;
+  copyReactiveRecord(searchState, cloneDeep(view.query));
+  searchExpanded.value = view.expanded;
+  copyReactiveRecord<any>(tableSorterState, normalizeTableSorter(view.sorter));
+  pagination.current = view.pageIndex;
+  pagination.pageSize = view.pageSize;
+  (openedSizes ??= tabPageSizes(tabbarStore, tabKey)).set(view.listKey, view.pageSize);
+}
+
 defineExpose({
+  captureListView,
   reload: loadList,
   searchFromFirstPage: loadSearchFromFirstPage,
   openCreate: handleCreate,
@@ -9723,6 +9751,7 @@ onMounted(async () => {
   await loadPageDisplaySettings();
   loadTableColumnPreference();
   applyPageDisplayQueryDefaults();
+  if (props.initialListView) applyInitialListView(props.initialListView);
   for (const field of searchFields.value)
     void hydrateInitialChoiceValue(field, searchState);
   tableDisplayOptionsReady.value = true;

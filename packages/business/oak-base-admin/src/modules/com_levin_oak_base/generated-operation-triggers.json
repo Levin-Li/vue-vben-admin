@@ -858,15 +858,7 @@
       "ref": "/ReportDefinition/reviewPage",
       "status": "已定位",
       "entries": [
-        "审核预览 · reviewPage"
-      ],
-      "total": 1
-    },
-    {
-      "ref": "/ReportDefinition/history",
-      "status": "已定位",
-      "entries": [
-        "历史版本 · history"
+        "审核"
       ],
       "total": 1
     },
@@ -895,6 +887,14 @@
       "total": 1
     },
     {
+      "ref": "/ReportDefinition/reviewQuery",
+      "status": "已定位",
+      "entries": [
+        "ReportRuntimeView · :query · queryReview"
+      ],
+      "total": 1
+    },
+    {
       "ref": "/ReportDefinition/capabilities",
       "status": "共用",
       "usage": "读取候选",
@@ -905,6 +905,12 @@
         "onActivated"
       ],
       "total": 2
+    },
+    {
+      "ref": "/ReportDefinition/rollbackPublished",
+      "status": "待核对",
+      "entries": [],
+      "total": 0
     }
   ],
   "modules/com_levin_oak_base/views/report-data-source/index.vue": [
@@ -1020,15 +1026,6 @@
       "total": 2
     },
     {
-      "ref": "/ReportDefinition/getDraft",
-      "status": "共用",
-      "entries": [
-        "Button · @click · save",
-        "ReportDesignEditor · @save-preview-dataset · savePreviewDataset"
-      ],
-      "total": 2
-    },
-    {
       "ref": "/ReportDefinition/releaseEditLease",
       "status": "待核对",
       "entries": [],
@@ -1059,39 +1056,6 @@
       "total": 2
     },
     {
-      "ref": "/ReportDefinition/page",
-      "status": "待核对",
-      "entries": [
-        "ReportDesignEditor · @preview-saved-dataset · preview",
-        "content · Button · 预览已保存草稿 · @click · choosePreview",
-        "content · Button · 分辨率模拟 · @click · choosePreview",
-        "ReportDesignEditor · @save-preview-dataset · savePreviewDataset"
-      ],
-      "total": 4
-    },
-    {
-      "ref": "/ReportDefinition/getDraft",
-      "status": "待核对",
-      "entries": [
-        "ReportDesignEditor · @preview-saved-dataset · preview",
-        "content · Button · 预览已保存草稿 · @click · choosePreview",
-        "content · Button · 分辨率模拟 · @click · choosePreview",
-        "ReportDesignEditor · @save-preview-dataset · savePreviewDataset"
-      ],
-      "total": 4
-    },
-    {
-      "ref": "/ReportDefinition/datasetPage",
-      "status": "待核对",
-      "entries": [
-        "ReportDesignEditor · @preview-saved-dataset · preview",
-        "content · Button · 预览已保存草稿 · @click · choosePreview",
-        "content · Button · 分辨率模拟 · @click · choosePreview",
-        "ReportDesignEditor · @save-preview-dataset · savePreviewDataset"
-      ],
-      "total": 4
-    },
-    {
       "ref": "/ReportDefinition/designCapabilities",
       "status": "待核对",
       "usage": "读取候选",
@@ -1109,6 +1073,70 @@
       "usage": "读取候选",
       "operation": "com.levin.oak.base:平台数据-报表定义::更新",
       "refresh": 0,
+      "entries": [
+        "watch · reportId · context",
+        "onActivated"
+      ],
+      "total": 2
+    },
+    {
+      "ref": "/ReportDefinition/getDraft",
+      "status": "待核对",
+      "entries": [
+        "watch · reportId · context",
+        "onActivated"
+      ],
+      "total": 2
+    },
+    {
+      "ref": "/ReportDefinition/getDraft",
+      "status": "待核对",
+      "entries": [
+        "Button · 保存 · @click · save",
+        "Button · @click · saveAndPreview",
+        "ReportDesignEditor · @save-preview-dataset · savePreviewDataset"
+      ],
+      "total": 3
+    },
+    {
+      "ref": "/ReportDefinition/page",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:平台数据-报表定义::预览",
+      "refresh": 0,
+      "entries": [
+        "ReportDesignEditor · @preview-saved-dataset · preview",
+        "Button · @click · saveAndPreview",
+        "ReportDesignEditor · @save-preview-dataset · savePreviewDataset"
+      ],
+      "total": 3
+    },
+    {
+      "ref": "/ReportDefinition/getDraft",
+      "status": "待核对",
+      "entries": [
+        "ReportDesignEditor · @preview-saved-dataset · preview",
+        "Button · @click · saveAndPreview",
+        "ReportDesignEditor · @save-preview-dataset · savePreviewDataset"
+      ],
+      "total": 3
+    },
+    {
+      "ref": "/ReportDefinition/datasetPage",
+      "status": "待核对",
+      "usage": "读取候选",
+      "operation": "com.levin.oak.base:平台数据-报表定义::预览",
+      "refresh": 0,
+      "entries": [
+        "ReportDesignEditor · @preview-saved-dataset · preview",
+        "Button · @click · saveAndPreview",
+        "ReportDesignEditor · @save-preview-dataset · savePreviewDataset"
+      ],
+      "total": 3
+    },
+    {
+      "ref": "/ReportDefinition/startDraft",
+      "status": "待核对",
       "entries": [
         "watch · reportId · context",
         "onActivated"

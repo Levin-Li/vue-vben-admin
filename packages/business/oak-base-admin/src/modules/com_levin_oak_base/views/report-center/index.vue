@@ -1,20 +1,22 @@
 <script setup lang="ts">
-import { Tooltip } from 'ant-design-vue';
+import { formatVersionLabel } from '../design-versions';
+import type { CrudListViewState } from '@levin/admin-framework/framework-commons/shared/types';
+import { enterReportDesigner, takeReportListView } from './report-list-return';
+import ReportVersionDialogs from './report-version-dialogs.vue';
 import TemplateCreate from './template-create.vue';
 import { checkSavedReport } from './report-check';
-import { designModalWidth, useTableDesignPixels } from '@levin/admin-framework/framework-commons/shared/design-scale';
-import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAccessStore, useUserStore } from '@vben/runtime/stores';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 import { globalOrgContextRevision } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
-import { Alert, Button, Input, Modal, Radio, Table, Timeline, message } from 'ant-design-vue';
+import { Alert, Button, Input, Modal, Radio, Timeline, message } from 'ant-design-vue';
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
 
 import { ReportDefinitionManagementService } from '../../api/report-definition-management-service';
 import { registerReportTenantViewBlocker, reportTenantView, reportTenantViewRevision, resetReportTenantView } from '../../api/report-request-service';
 
-import type { ReportPublicationVersion, ReportVersion, SelectedTenantOperations } from '../../api/report-definition-management-service';
+import type { ReportVersion, SelectedTenantOperations } from '../../api/report-definition-management-service';
 import type { ReportRuntimePage, ReportRuntimeQuery } from '../report-view/report-runtime';
 import { ReportPreviewService } from '../../api/report-preview-service';
 import { ReportCopyService } from '../../api/report-copy-service';
@@ -45,7 +47,8 @@ const userEpoch = ref(0);
 const tenantNames = new Map<string, string>();
 watch(() => access.accessToken, () => { tenantNames.clear(); resetReportTenantView(); sessionEpoch.value += 1; }, { flush: 'sync' });
 watch(() => user.userInfo, () => { tenantNames.clear(); resetReportTenantView(); userEpoch.value += 1; }, { deep: true, flush: 'sync' });
-const context = computed(() => JSON.stringify({ userEpoch: userEpoch.value, permissions: access.accessCodes,
+const permissions = () => access.accessCodes;
+const context = computed(() => JSON.stringify({ userEpoch: userEpoch.value, permissions: permissions(),
   orgRevision: globalOrgContextRevision.value, sessionEpoch: sessionEpoch.value, reportTenantViewRevision: reportTenantViewRevision.value }));
 const writeEnabled = ref(false);
 const capabilityKnown = ref(false);
@@ -69,23 +72,28 @@ const reviewPage = ref<ReportRuntimePage>();
 const reviewRemark = ref('');
 const checkMessage=ref('');
 
-const historyTarget = ref<ReportVersion>();
-const historyVersions = ref<ReportPublicationVersion[]>([]);
-const tablePx = useTableDesignPixels();
-const historyColumns = computed(() => [
-  { title: '发布序号', dataIndex: 'revision', key: 'revision', width: tablePx(90) },
-  { title: '草稿版本', dataIndex: 'draftVersion', key: 'draftVersion', width: tablePx(90) },
-  { title: '记录类型', key: 'kind', width: tablePx(110) },
-  { title: '记录时间', key: 'recordedAt', width: tablePx(180) },
-  { title: '操作人', key: 'operator', width: tablePx(150), ellipsis: true },
-  { title: '操作', key: 'action', width: tablePx(120) },
-]);
+const versions = ref<InstanceType<typeof ReportVersionDialogs>>();
+const reviewDescription = ref('');
+const reviewBase = ref<string>();
+const reviewOnline = ref<string>();
+const copyHasDraft = ref(true);
+const canReviewPreview = computed(() => reviewPreviewEnabled.value &&
+  hasPermission(buildApiMethodPermissions(previewService, 'reviewPage')));
+type Decision = 'approveReview' | 'approveAndOnline' | 'rejectReview';
+function canDecide(action: Decision, tenant: unknown) {
+  return writeEnabled.value && targetAllows(tenant, 'review') &&
+    hasPermission(buildApiMethodPermissions(service, action)) &&
+    (action !== 'approveAndOnline' || (targetAllows(tenant, 'lifecycle') &&
+      hasPermission(buildApiMethodPermissions(service, 'approveReview')) &&
+      hasPermission(buildApiMethodPermissions(service, 'online'))));
+}
 const reloadKey = ref(0);
-const crudPage = ref<{ reload: () => Promise<void>; isFormOpen?: () => boolean }>();
+const initialListView = shallowRef(takeReportListView(router));
+const crudPage = ref<{ reload: () => Promise<void>; isFormOpen?: () => boolean; captureListView?: () => CrudListViewState | undefined }>();
 const logsOpen = ref(false);
 const logs = ref<NonNullable<import('../../api/report-definition-management-service').ReportManagementInfo['flowLogs']>>([]);
 const busy = ref(false);
-const unregisterViewBlocker = registerReportTenantViewBlocker(() => !!crudPage.value?.isFormOpen?.() || !!copyTarget.value || !!reviewTarget.value || !!historyTarget.value || busy.value);
+const unregisterViewBlocker = registerReportTenantViewBlocker(() => !!crudPage.value?.isFormOpen?.() || !!copyTarget.value || !!reviewTarget.value || !!versions.value?.isOpen() || busy.value);
 let generation = 0;
 let dialogGeneration = 0;
 let busyGeneration = 0;
@@ -106,10 +114,24 @@ async function submitReportReview(record: Record<string, any>) {
     message.warning('请先为报表生成菜单，再提交审核。如无权限，请联系管理员。');
     return;
   }
-  await runSimpleWrite(
-    () => service.submitReview(versionOf(record)),
-    '已提交审核',
-  );
+  if (busy.value || !writeEnabled.value || versions.value?.isOpen()) return;
+  closeDialogs();
+  const serial = generation;
+  const request = dialogGeneration;
+  const target = versionOf(record);
+  await versions.value?.changeNote(record.changeDescription || '', '提交审核', async note => {
+    if (serial !== generation || request !== dialogGeneration || inactive || !targetAllows(target.tenantId, 'review')
+      || !hasPermission(buildApiMethodPermissions(service, 'submitReview')) || !note.trim()) return;
+    try {
+      await runSimpleWrite(() => service.submitReview(target, note.trim()), '已提交审核');
+    } catch (error) {
+      if (isReportWriteRejected(error)) throw error;
+      if (serial === generation && request === dialogGeneration && !inactive) {
+        message.error('提审结果未确认，请刷新列表核对状态后再操作');
+        closeDialogs();
+      }
+    }
+  });
 }
 
 async function runSimpleWrite(operation: () => Promise<void>, success: string) {
@@ -155,7 +177,11 @@ async function refreshCapabilities() {
 
 async function openDesigner(reportId: string, tenantId?: string) {
   if (!reportId || inactive) return;
-  await router.push({ path: '/clob/V1/ReportDesigner', query: { reportId, ...(tenantId ? { tenantId } : {}) } });
+  await enterReportDesigner(router,
+    { path: '/clob/V1/ReportDesigner', query: { reportId, ...(tenantId ? { tenantId } : {}) } },
+    crudPage.value?.captureListView?.(),
+    () => [access.accessToken, user.userInfo, permissions(), globalOrgContextRevision.value, reportTenantViewRevision.value],
+  );
 }
 
 async function duplicateReport() {
@@ -191,7 +217,8 @@ const config = computed(() => {
     tenantNames,
     siteTenantView: reportTenantView.value,
     canEdit: hasPermission(buildApiMethodPermissions(service, 'acquireEditLease'))
-      && hasPermission(buildApiMethodPermissions(service, 'catalog')),
+      && hasPermission(buildApiMethodPermissions(service, 'getDraft'))
+      && hasPermission(buildApiMethodPermissions(service, 'designCatalog')),
     openDesign: openDesigner,
   });
   const rowActions = [...(base.rowActions || []), {
@@ -218,7 +245,7 @@ const config = computed(() => {
     },
   }, {
     displayKey: 'report:duplicate', label: '复制', permission: buildApiMethodPermissions(copies, 'duplicate'),
-    visible: (record: Record<string, any>) => writeEnabled.value && record.draftReviewStatus !== 'Deleted'
+    visible: (record: Record<string, any>) => writeEnabled.value && record.draftReviewStatus !== 'Deleted' && (record.hasDraft !== false || !!record.publishedVersion)
       && hasPermission(buildApiMethodPermissions(service, 'getDraft')),
     reloadAfterAction: false, successMessage: false as const,
     handler: async (record: Record<string, any>) => {
@@ -227,23 +254,29 @@ const config = computed(() => {
       copyTarget.value = versionOf(record);
       copyName.value = String(record.name ?? '').slice(0, 123) + ' - 副本';
       hasPublished.value = Boolean(record.publishedVersion);
+      copyHasDraft.value = record.hasDraft !== false;
+      copyPublished.value = !copyHasDraft.value && hasPublished.value;
     },
   }, {
     displayKey: 'report:submit-review', label: '提交审核', permission: buildApiMethodPermissions(service, 'submitReview'),
-    visible: (record: Record<string, any>) => writeEnabled.value && targetAllows(record.__selectedTenant, 'review') && ['Draft', 'AuditRejected'].includes(record.draftReviewStatus),
-    flowFormFields: [], reloadAfterAction: true, successMessage: false as const,
+    visible: (record: Record<string, any>) => writeEnabled.value && targetAllows(record.__selectedTenant, 'review') && record.hasDraft !== false && ['Draft', 'AuditRejected'].includes(record.draftReviewStatus),
+    flowFormFields: ['changeDescription'], reloadAfterAction: true, successMessage: false as const,
     handler: submitReportReview,
   }, {
     displayKey: 'report:delete', label: '删除', danger: true, permission: buildApiMethodPermissions(service, 'deleteDraft'),
-    visible: (record: Record<string, any>) => writeEnabled.value && !record.publishedVersion
+    visible: (record: Record<string, any>) => writeEnabled.value && !record.latestApprovedVersion && !record.publishedVersion
       && ['Draft', 'AuditRejected'].includes(record.draftReviewStatus),
     flowFormFields: [], reloadAfterAction: true, successMessage: false as const,
     handler: async (record: Record<string, any>) => {
       await runSimpleWrite(() => service.deleteDraft(versionOf(record)), '报表已删除');
     },
   }, {
-    displayKey: 'report:review', readOnly:true, label: '审核预览', permission: buildApiMethodPermissions(previewService, 'reviewPage'),
-    visible: (record: Record<string, any>) => reviewPreviewEnabled.value && (!record.__selectedTenant || targetAllows(record.__selectedTenant, 'review')) && record.draftReviewStatus === 'AuditPending',
+    displayKey: 'report:review', readOnly: true, label: '审核',
+    permission: [...buildApiMethodPermissions(previewService, 'reviewPage'), ...buildApiMethodPermissions(service, 'approveReview'),
+      ...buildApiMethodPermissions(service, 'rejectReview')],
+    visible: (record: Record<string, any>) => record.draftReviewStatus === 'AuditPending'
+      && (!record.__selectedTenant || targetAllows(record.__selectedTenant, 'review'))
+      && (canReviewPreview.value || canDecide('approveReview', record.__selectedTenant) || canDecide('rejectReview', record.__selectedTenant)),
     reloadAfterAction: false, successMessage: false as const,
     handler: async (record: Record<string, any>) => {
       const serial = generation;
@@ -252,31 +285,31 @@ const config = computed(() => {
       closeDialogs();
       const request = dialogGeneration;
       try {
-        const page = await previewService.reviewPage(target);
+        const page = canReviewPreview.value ? await previewService.reviewPage(target) : undefined;
         if (serial !== generation || request !== dialogGeneration || inactive) return;
         reviewTarget.value = target; reviewPage.value = page; reviewRemark.value = '';
+        reviewDescription.value = record.changeDescription || '';
+        reviewBase.value = record.baseVersion ? formatVersionLabel(record.baseVersion, record.baseApprovedAt) : undefined;
+        reviewOnline.value = record.onlineVersion ? formatVersionLabel(record.onlineVersion, record.onlineApprovedAt) : undefined;
       } catch (failure) {
         if (serial !== generation || request !== dialogGeneration || inactive) return;
         throw failure;
       }
     },
   }, {
-    displayKey: 'report:history', label: '历史版本', permission: buildApiMethodPermissions(service, 'history'),
-    visible: (record: Record<string, any>) => !!record.publishedVersion,
+    displayKey: 'report:history', label: '历史版本', readOnly: true, permission: buildApiMethodPermissions(service, 'history'),
+    visible: (record: Record<string, any>) => !!record.latestApprovedVersion || !!record.publishedVersion,
     reloadAfterAction: false, successMessage: false as const,
     handler: async (record: Record<string, any>) => {
-      const serial = generation;
-      const target = versionOf(record);
       closeDialogs();
+      const target = versionOf(record);
       const request = dialogGeneration;
-      try {
-        const versions = target.tenantId ? await service.history(target.reportId, target.tenantId) : await service.history(target.reportId);
-        if (serial !== generation || request !== dialogGeneration || inactive) return;
-        historyTarget.value = target; historyVersions.value = versions;
-      } catch (failure) {
-        if (serial !== generation || request !== dialogGeneration || inactive) return;
-        throw failure;
-      }
+      const canRollback = () => targetAllows(target.tenantId, 'restore') && writeEnabled.value
+        && hasPermission(buildApiMethodPermissions(service, 'rollbackPublished'));
+      await versions.value?.history(target, canRollback() ? async ({ revision, recordedAt }) => {
+        if (request !== dialogGeneration || inactive || !canRollback()) return;
+        await rollback(target, revision, recordedAt);
+      } : undefined);
     },
   }, {
     displayKey: 'report:offline', label: '下线', permission: buildApiMethodPermissions(service, 'offline'),
@@ -287,12 +320,19 @@ const config = computed(() => {
       await runSimpleWrite(() => service.offline(versionOf(record)), '报表已下线');
     },
   }, {
-    displayKey: 'report:online', label: '重新上线', permission: buildApiMethodPermissions(service, 'online'),
-    visible: (record: Record<string, any>) => writeEnabled.value && targetAllows(record.__selectedTenant, 'lifecycle') && record.publishedOnline === false && !!record.publishedVersion,
-    flowFormFields: [], reloadAfterAction: true, successMessage: false as const,
+    displayKey: 'report:online', label: '发布上线', permission: buildApiMethodPermissions(service, 'online'),
+    visible: (record: Record<string, any>) => writeEnabled.value && targetAllows(record.__selectedTenant, 'lifecycle')
+      && (record.latestApprovedVersion > 1 || (record.publishedOnline !== true && !!(record.latestApprovedVersion || record.publishedVersion))),
+    flowFormFields: ['historyRevision'], reloadAfterAction: true, successMessage: false as const,
     handler: async (record: Record<string, any>) => {
-      if (!targetAllows(record.__selectedTenant, 'lifecycle')) return;
-      await runSimpleWrite(() => service.online(versionOf(record)), '报表已上线');
+      if (busy.value || !targetAllows(record.__selectedTenant, 'lifecycle') || !writeEnabled.value) return;
+      closeDialogs();
+      const target = versionOf(record);
+      const request = dialogGeneration;
+      const picked = await versions.value?.pick(target, 'online');
+      if (!picked || request !== dialogGeneration || inactive || !targetAllows(target.tenantId, 'lifecycle')
+          || !hasPermission(buildApiMethodPermissions(service, 'online'))) return;
+      await runSimpleWrite(() => service.online(target, picked.revision), `报表已上线　${formatVersionLabel(picked.revision, picked.recordedAt)}`);
     },
   }, {
     displayKey: 'report:logs', label: '操作日志', permission: buildApiMethodPermissions(service, 'getDraft'),
@@ -357,7 +397,8 @@ function closeDialogs() {
   dialogGeneration += 1;
   copyTarget.value = undefined; copyName.value = ''; copyPublished.value = false; copyUncertain.value = false;
   reviewPage.value = undefined; reviewTarget.value = undefined; reviewRemark.value = '';
-  historyTarget.value = undefined; historyVersions.value = [];
+  versions.value?.close();
+  reviewDescription.value = ''; reviewBase.value = reviewOnline.value = undefined;
   logsOpen.value = false; logs.value = [];
 }
 function closeReview() { closeDialogs(); }
@@ -365,43 +406,27 @@ function statusLabel(status?: null | string) {
   return ({ Draft: '草稿', AuditPending: '待审核', AuditRejected: '审核拒绝', Approved: '审核通过',
     Published: '已发布', Offline: '已下线', Archived: '已归档', Deleted: '已删除' } as Record<string, string>)[status || ''] || '未知';
 }
-function closeHistory() { closeDialogs(); }
-function formatHistoryTime(value?: null | string) {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(date);
-}
 function restoreFailureMessage(error: unknown) {
   return isReportWriteRejected(error)
     ? '恢复被拒绝：报表配置无效或无权操作，请刷新后检查'
     : '恢复结果未确认，请刷新列表核对状态后重试';
 }
-function rollback(revision: number) {
-  const target = historyTarget.value;
-  if (!targetAllows(target?.tenantId, 'restore') || !target || !writeEnabled.value || busy.value || !Number.isSafeInteger(revision) || revision < 1) return;
+async function rollback(target: ReportVersion, revision: number, recordedAt?: null | string) {
+  if (!targetAllows(target.tenantId, 'restore') || !writeEnabled.value || !Number.isSafeInteger(revision) || revision < 1) return;
   const serial = generation;
-  const request = dialogGeneration;
-  Modal.confirm({ width: '26rem', title: `确认恢复历史版本 ${revision} 吗？`,
-    content: '恢复后将重新发布该版本，当前草稿不会被覆盖。', okText: '恢复并发布', cancelText: '取消', onOk: async () => {
-    if (!targetAllows(target.tenantId, 'restore') || !writeEnabled.value || serial !== generation || request !== dialogGeneration || historyTarget.value !== target) return;
-    const token = beginBusy();
-    if (!token) return;
-    try {
-      await service.rollbackPublished(target, revision);
-      if (serial !== generation || inactive) return;
-      if (request === dialogGeneration && historyTarget.value === target) closeHistory();
-      message.success('历史版本已恢复并发布');
-      try { await crudPage.value?.reload(); } catch { message.warning('操作已完成，列表刷新失败，请手动刷新'); }
-    } catch (error) {
-      // 请求失败可能是版本冲突或响应中断，先刷新状态，不能自动重复发布。
-      if (serial !== generation || inactive) return;
-      if (request === dialogGeneration && historyTarget.value === target) closeHistory();
-      message.error(restoreFailureMessage(error));
+  const token = beginBusy();
+  if (!token) return;
+  try {
+    await service.rollbackPublished(target, revision);
+    if (serial === generation && !inactive) message.success(`已切换线上版本至 ${formatVersionLabel(revision, recordedAt)}`);
+  } catch (error) {
+    if (serial === generation && !inactive) message.error(restoreFailureMessage(error));
+  } finally {
+    endBusy(token);
+    if (serial === generation && !inactive) {
       try { await crudPage.value?.reload(); } catch { message.warning('列表刷新失败，请手动刷新'); }
-    } finally { endBusy(token); }
-  } });
+    }
+  }
 }
 const queryReview = computed<ReportRuntimeQuery>(() => {
   const target = reviewTarget.value;
@@ -415,23 +440,25 @@ function canCheckData(){
     && hasPermission(buildApiMethodPermissions(previewService,'workingQuery'))
     && hasPermission(buildApiMethodPermissions(previewService,'query'));
 }
-function decideReview(approve: boolean) {
+function decideReview(action: Decision) {
   const target = reviewTarget.value;
-  if (!targetAllows(target?.tenantId, 'review') || !target || !writeEnabled.value || busy.value) return;
-  const remark = reviewRemark.value;
+  if (!target || !canDecide(action, target.tenantId) || busy.value) return;
+  const remark = reviewRemark.value.trim();
+  if (action === 'rejectReview' && !remark) { message.warning('请填写打回意见'); return; }
+  const label = { approveReview: '审核通过', approveAndOnline: '审核并上线', rejectReview: '打回' }[action];
   const serial = generation;
   const request = dialogGeneration;
-  Modal.confirm({ width: '26rem', title: approve ? '确认审核通过并发布吗？' : '确认「审核拒绝」吗？',
+  Modal.confirm({ width: '26rem', title: `确认${label}吗？`,
+    content: action === 'approveAndOnline' ? '通过后立即上线新版本。' : '当前线上版本保持不变。',
     onOk: async () => {
-      if (!targetAllows(target.tenantId, 'review') || !writeEnabled.value || serial !== generation || request !== dialogGeneration || reviewTarget.value !== target) return;
+      if (!canDecide(action, target.tenantId) || serial !== generation || request !== dialogGeneration || reviewTarget.value !== target) return;
       const token = beginBusy();
       if (!token) return;
       try {
-        if (approve) await service.approveReview(target, remark);
-        else await service.rejectReview(target, remark);
+        await service[action](target, remark);
         if (serial !== generation || inactive) return;
         if (request === dialogGeneration && reviewTarget.value === target) closeReview();
-        message.success(approve ? '审核通过，报表已发布' : '已拒绝审核');
+        message.success(action === 'rejectReview' ? '已打回' : action === 'approveAndOnline' ? '审核通过，报表已上线' : '审核通过，已生成正式版本');
         try { await crudPage.value?.reload(); } catch { message.warning('操作已完成，列表刷新失败，请手动刷新'); }
       } catch (failure) {
         if (serial !== generation || inactive || request !== dialogGeneration || reviewTarget.value !== target) return;
@@ -447,7 +474,8 @@ function decideReview(approve: boolean) {
   });
 }
 
-watch(context, () => {
+watch(context, (_value, previous) => {
+  if (previous !== undefined) initialListView.value = undefined;
   checkMessage.value='';
   closeDialogs();
   resetBusy();
@@ -461,6 +489,7 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
 onActivated(() => {
   if (!inactive) return;
   inactive = false;
+  takeReportListView(router); // 缓存实例沿用原控件，消费本次交接后仅刷新数据。
   if (rebuildOnActivate) {
     rebuildOnActivate = false;
     reloadKey.value += 1;
@@ -482,7 +511,7 @@ onActivated(() => {
     <div class="space-y-3">
       <label class="grid gap-1">新报表名称<Input v-model:value="copyName" :maxlength="128" :disabled="busy || copyUncertain" /></label>
       <Radio.Group v-if="hasPublished" v-model:value="copyPublished" :disabled="busy || copyUncertain">
-        <Radio :value="false">最近保存的草稿</Radio><Radio :value="true">已发布版本</Radio>
+        <Radio v-if="copyHasDraft" :value="false">最近保存的草稿</Radio><Radio :value="true">已发布版本</Radio>
       </Radio.Group>
       <p>副本保留原归属和共享数据集引用。修改副本不会改变原报表。菜单和发布记录不复制。</p>
       <Alert v-if="copyUncertain" type="warning" message="复制结果待确认，请先刷新列表核对副本，避免重复创建。" />
@@ -491,36 +520,26 @@ onActivated(() => {
   <Alert v-if="!writeEnabled" type="info" show-icon
     :message="capabilityError ? '无法确认报表写入能力，当前只允许查看。' : capabilityKnown ? '当前报表写入暂不可用，可查看基本信息。' : '正在确认报表写入能力，确认前只允许查看。'" />
   <Alert v-if="checkMessage" closable :message="checkMessage" @close="checkMessage=''" />
-  <DynamicCrudPage :key="reloadKey" ref="crudPage" :config="config">
+  <DynamicCrudPage :key="reloadKey" ref="crudPage" :config="config" :initial-list-view="initialListView">
     <template #toolbar-before-create="{ isListOperationVisible }">
       <TemplateCreate v-if="!reportTenantView && writeEnabled && isListOperationVisible('builtin:create')" :key="context" :service="service" @created="crudPage?.reload()"/>
     </template>
   </DynamicCrudPage>
-  <Modal :open="!!reviewPage" title="审核预览" width="90%" :footer="null" @cancel="closeReview">
+  <ReportVersionDialogs ref="versions" :service="service" :preview-service="previewService" :preview-enabled="reviewPreviewEnabled" />
+  <Modal :open="!!reviewTarget" title="审核报表" width="90%" :footer="null" @cancel="!busy && closeReview()">
+    <p>当前线上 {{ reviewOnline || '未上线' }} · {{ reviewBase ? '基于 ' + reviewBase : '首次设计' }}</p>
+    <p class="whitespace-pre-wrap break-all">变更说明　{{ reviewDescription || '暂无说明' }}</p>
     <Alert v-if="reportTenantView && !siteLocalReviewEnabled" type="info" show-icon message="当前站点租户视角仅可预览，审核操作暂不可用。" />
     <ReportRuntimeView v-if="reviewPage && reviewTarget" :target-tenant-id="reviewTarget.tenantId" :page="reviewPage" :context-key="JSON.stringify(reviewTarget)" :query="queryReview" />
-    <Input.TextArea v-if="targetAllows(reviewTarget?.tenantId, 'review')" v-model:value="reviewRemark" :maxlength="512" placeholder="审核意见（可选）" />
-    <div v-if="targetAllows(reviewTarget?.tenantId, 'review') && writeEnabled" class="review-actions">
-      <Button v-if="hasPermission(buildApiMethodPermissions(service, 'rejectReview'))" :loading="busy" @click="decideReview(false)">拒绝</Button>
-      <Button v-if="hasPermission(buildApiMethodPermissions(service, 'approveReview'))" type="primary" :loading="busy" @click="decideReview(true)">通过并发布</Button>
-    </div>
-  </Modal>
-  <Modal :open="!!historyTarget" title="历史发布版本" :footer="null" :width="designModalWidth('55rem')" @cancel="closeHistory">
-    <p class="history-hint">{{ !targetAllows(historyTarget?.tenantId, 'restore') ? '当前仅可查看历史版本。' : '选择历史版本可恢复并重新发布，当前草稿不会被覆盖。' }}</p>
-    <Table :data-source="historyVersions" row-key="revision" :pagination="false" :columns="!targetAllows(historyTarget?.tenantId, 'restore') ? historyColumns.filter((column) => column.key !== 'action') : historyColumns"
-      :scroll="{ x: tablePx(740) }" size="middle">
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'kind'">
-          {{ record.baseline ? '历史基线' : record.rollbackFrom ? `回滚自 ${record.rollbackFrom}` : '发布' }}
-        </template>
-        <template v-if="column.key === 'recordedAt'">{{ formatHistoryTime(record.recordedAt) }}</template>
-        <template v-if="column.key === 'operator'"><Tooltip :title="record.operator || '未知'" :trigger="['hover','focus']"><span >{{ record.operator || '—' }}</span></Tooltip></template>
-        <template v-if="column.key === 'action'">
-          <Button v-if="targetAllows(historyTarget?.tenantId, 'restore') && writeEnabled && hasPermission(buildApiMethodPermissions(service, 'rollbackPublished'))"
-            type="link" :loading="busy" @click="rollback(record.revision)">恢复此版本</Button>
-        </template>
-      </template>
-    </Table>
+    <Alert v-else type="info" show-icon message="当前无真实数据预览权限或预览不可用。" />
+    <template v-if="reviewTarget && (canDecide('rejectReview', reviewTarget.tenantId) || canDecide('approveReview', reviewTarget.tenantId))">
+      <label>审核意见（打回时必填）<Input.TextArea v-model:value="reviewRemark" :maxlength="512" :disabled="busy" placeholder="请填写审核意见" /></label>
+      <div class="review-actions">
+        <Button v-if="canDecide('rejectReview', reviewTarget.tenantId)" :loading="busy" @click="decideReview('rejectReview')">打回</Button>
+        <Button v-if="canDecide('approveReview', reviewTarget.tenantId)" type="primary" :loading="busy" @click="decideReview('approveReview')">审核通过</Button>
+        <Button v-if="canDecide('approveAndOnline', reviewTarget.tenantId)" :loading="busy" @click="decideReview('approveAndOnline')">审核并上线</Button>
+      </div>
+    </template>
   </Modal>
   <Modal width="32.5rem" :open="logsOpen" title="操作日志" :footer="null" @cancel="closeDialogs">
     <Timeline v-if="logs.length">
@@ -537,6 +556,6 @@ onActivated(() => {
 </template>
 
 <style scoped>
-.review-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.75rem; }
-.history-hint { color: var(--ant-color-text-secondary, #6b7280); margin-bottom: 0.75rem; }
+.review-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-top: 0.75rem; }
+
 </style>

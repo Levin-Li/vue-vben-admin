@@ -29,7 +29,7 @@ async function checkDraft() {
     await page.getByText(/^(设计|查看设计)$/).first().click();
   }
   const preview = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/previewQuery'));
-  await page.getByText('预览已保存草稿', { exact: true }).first().click();
+  await page.getByRole('button', { name: /^(保存\+预览|预览)$/ }).first().click();
   assert.equal((await preview).status(), 200);
   const modal = page.locator('.ant-modal:visible').last();
   await modal.getByText('草稿标题-BETA', { exact: true }).first().waitFor();

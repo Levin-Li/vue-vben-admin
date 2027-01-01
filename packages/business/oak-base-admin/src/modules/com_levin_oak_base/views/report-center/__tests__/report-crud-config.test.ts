@@ -14,6 +14,12 @@ describe('报表标准 CRUD 配置', () => {
     expect(config.editVisibleOn).toContain("draftReviewStatus == 'Published'");
     expect(config.editVisibleOn).not.toContain('AuditPending');
     expect(config.allowExport).toBe(true);
+    for (const key of ['base', 'latest', 'online']) {
+      const timeKey = key + 'ApprovedAt';
+      const versionKey = key === 'latest' ? 'latestApprovedVersion' : key + 'Version';
+      const field = config.fields.find(item => item.key === timeKey)!;
+      expect(field.tableValue?.({ [versionKey]: 2, [timeKey]: '2026-12-01T11:00:00' })).toBe('V2 · 2026-12-01 11:00:00.000');
+    }
     const onlineStatus = config.fields.find((field) => field.key === 'publishedOnline')!;
     expect(onlineStatus.tableValue?.({ publishedOnline: false, publishedVersion: null })).toBe('未上线');
     expect(onlineStatus.tableValue?.({ publishedOnline: false, publishedVersion: 1 })).toBe('未上线');

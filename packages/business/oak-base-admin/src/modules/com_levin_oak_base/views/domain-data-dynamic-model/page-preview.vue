@@ -61,7 +61,7 @@ const row = computed(() =>
   <Alert
     type="info"
     show-icon
-    message="以下为草稿示例，不会读取或保存业务记录。实际可见内容还取决于权限和个人显示设置。"
+    message="以下为页面示例，不会读取或保存业务记录。实际可见内容还取决于权限和个人显示设置。"
   />
   <Tabs v-model:active-key="tab"
     ><Tabs.TabPane v-for="[key, title] in tabs" :key="key" :tab="title"

@@ -1,5 +1,5 @@
 import type { DataAttrPolicy } from '../../data-attr-policy';
-import type { CrudFieldConfig, CrudPageConfig } from '../types';
+import type { CrudFieldConfig, CrudListViewState, CrudPageConfig } from '../types';
 
 import {
   enableAutoUnmount,
@@ -2750,7 +2750,7 @@ describe('标准 crud 的属性组策略', () => {
 
 // 通过真实组件验证请求与错误边界，默认总数分页保持原有协议。
 describe('标准 CRUD 游标与默认分页兼容', () => {
-  async function mountList(overrides: Partial<CrudPageConfig> = {}) {
+  async function mountList(overrides: Partial<CrudPageConfig> = {}, initialListView?: CrudListViewState) {
     configureDataAttrPolicyLoader(async () => {
       const result = policy();
       result.restricted = false;
@@ -2767,6 +2767,7 @@ describe('标准 CRUD 游标与默认分页兼容', () => {
         renderStubDefaultSlot: true,
       },
       props: {
+        initialListView,
         config: config({
           fields: [{ key: 'name', label: '名称', table: true, search: true }],
           dataAttrTargets: { list: { method: 'GET', path: '/Contract/list' } },
@@ -2777,6 +2778,42 @@ describe('标准 CRUD 游标与默认分页兼容', () => {
     await flushPromises();
     return wrapper;
   }
+  it('可选的单列表快照在重挂首个请求前恢复筛选、排序和分页，不复用记录或重置值', async () => {
+    const list = vi.fn().mockResolvedValue({ items: [{ id: 'old' }], totals: 200 });
+    const config = { apiService: { list }, sortFields: { name: {} } };
+    const first = await mountList(config);
+    const original = setupState(first);
+    original.searchState.name = '星河';
+    original.searchExpanded = true;
+    await flushPromises();
+    original.handleTableChange({ current: 3, pageSize: 20 }, {}, { field: 'name', order: 'descend' });
+    await flushPromises();
+    const view = original.captureListView();
+    expect(view.query.name).toBe('星河');
+    expect(view).not.toHaveProperty('dataSource');
+    expect(view).not.toHaveProperty('selectedRows');
+    original.searchState.name = '新内容';
+    first.unmount();
+    list.mockReset().mockResolvedValue({ items: [{ id: 'new' }], totals: 200 });
+    const reopened = await mountList(config, view);
+    const restored = setupState(reopened);
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(list.mock.calls[0]?.[0]).toMatchObject({ name: '星河', orderBy: 'name', orderDir: 'Desc', pageIndex: 3, pageSize: 20 });
+    expect(restored.searchState.name).toBe('星河');
+    expect(restored.searchExpanded).toBe(true);
+    expect(restored.dataSource).toEqual([{ id: 'new' }]);
+    restored.resetSearch();
+    await flushPromises();
+    expect(restored.searchState.name).toBeUndefined();
+    expect(restored.pagination.current).toBe(1);
+    expect(restored.tableSorterState.order).toBeUndefined();
+    reopened.unmount();
+    list.mockClear();
+    await mountList(config, { ...view, listKey: 'different' });
+    expect(list.mock.calls[0]?.[0]).not.toHaveProperty('name');
+    expect(list.mock.calls[0]?.[0].pageIndex).toBe(1);
+  });
+
   it.each([
     ['排序参数可用', true, true, true, true],
     ['普通列仍需同名输入', false, true, true, false],

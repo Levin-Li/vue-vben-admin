@@ -1001,11 +1001,18 @@ it('查看页仅保留适屏图标，分辨率模拟仅在设计预览中可用'
   const wrapper = mount(ReportRuntimeView, { props: { page, query: async () => ({ rows: [], hasMore: false }), contextKey: 'viewer' }, global: { stubs } });
   try {
     await flushPromises();
-    expect(wrapper.text()).not.toContain('真实数据模拟');
+    expect(wrapper.text()).not.toContain('分辨率与兼容检查');
     await wrapper.get('button[aria-label="一屏展示"]').trigger('click');
     expect(wrapper.get('button[aria-label="退出一屏"]').attributes('aria-pressed')).toBe('true');
     await wrapper.setProps({ allowSimulation: true });
-    expect(wrapper.text()).toContain('真实数据模拟');
+    expect(wrapper.text()).toContain('分辨率与兼容检查');
+    await wrapper.findAll('button').find(item => item.text() === '分辨率与兼容检查')!.trigger('click');
+    await flushPromises();
+    const tools = document.querySelector('[aria-label="分辨率模拟预览"]')!;
+    expect(tools.querySelector('[aria-label="模拟分辨率"]')).toBeTruthy();
+    expect(tools.querySelector('[aria-label="手动预览比例"]')).toBeTruthy();
+    expect(tools.textContent).toContain('切换横竖屏');
+    expect(tools.textContent).toContain('检查溢出');
   } finally { wrapper.unmount(); }
 });
 

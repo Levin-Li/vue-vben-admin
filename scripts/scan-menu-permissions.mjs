@@ -1171,7 +1171,9 @@ export function scan(project = root) {
             !method.inherited &&
             !method.login &&
             !refs.get('basic')?.has(method.path + '/' + method.name) &&
+            // requestUsage 已核对请求与后端授权契约。这里只记录调用点，不添加菜单依赖。
             (method.usage?.kind === 'effect' ||
+              method.usage?.kind === 'read' ||
               /^(查询|查看|获取|搜索|选择|读取|加载|检索|列出|分页|列表|下拉)/.test(
                 method.action || '',
               ))

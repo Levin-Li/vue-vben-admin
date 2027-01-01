@@ -5,9 +5,11 @@ import { message } from 'ant-design-vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
+  startDraft: vi.fn(), designVersions: vi.fn(), submitReview: vi.fn(), saveAndSubmit: vi.fn(),
+  history: vi.fn(), rollbackPublished: vi.fn(),
   capabilities: vi.fn(), designCapabilities: vi.fn(), acquireEditLease: vi.fn(), renewEditLease: vi.fn(), releaseEditLease: vi.fn(),
   getDraft: vi.fn(), catalog: vi.fn(), designCatalog: vi.fn(), designDataSources: vi.fn(), designDataSourceMetadata: vi.fn(), saveDraft: vi.fn(), push: vi.fn(), previewPage: vi.fn(),
-  workingPage: vi.fn(), workingQuery: vi.fn(), previewQuery: vi.fn(), datasetPage: vi.fn(), datasetQuery: vi.fn(), canEdit: true, canCatalog: true, canDesignCatalog: true,
+  workingPage: vi.fn(), workingQuery: vi.fn(), previewQuery: vi.fn(), datasetPage: vi.fn(), datasetQuery: vi.fn(), canEdit: true, canPreview: true, canSubmit: true, canCatalog: true, canDesignCatalog: true,
   sharedList: vi.fn(), sharedPublished: vi.fn(), sharedCopy: vi.fn(), canShare: true, canReadShared: true,
 }));
 const route = reactive<{ query: { reportId: string; tenantId?: string } }>({ query: { reportId: 'report-1' } });
@@ -29,6 +31,8 @@ vi.mock('@vben/runtime/stores', () => ({ useUserStore: () => ({ userInfo }),
   useAccessStore: () => accessState }));
 vi.mock('@levin/admin-framework/framework-commons/rbac-access', () => ({ useRbacAccess: () => ({ hasPermission: (permissions: string[]) =>
   (!permissions.includes('acquireEditLease') || state.canEdit) && (!permissions.includes('catalog') || state.canCatalog)
+    && (!permissions.includes('submitReview') || state.canSubmit)
+    && (!permissions.includes('page') || state.canPreview)
     && (!permissions.includes('designCatalog') || state.canDesignCatalog)
     && (!permissions.includes('copyFromReport') || state.canShare)
     && (!permissions.includes('published') && !permissions.includes('list') || state.canReadShared) }) }));
@@ -46,7 +50,6 @@ import Designer from '../index.vue';
 import { resetReportTenantView, setReportTenantView } from '../../../api/report-request-service';
 
 const stubs = {
-  APopover: { template: '<div><slot/><slot name="content"/></div>' },
   ATooltip: { template: '<span><slot/></span>' },
   Page: { template: '<div><slot /></div>' },
   AButton: { props: ['disabled'], emits: ['click'], template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>' },
@@ -62,13 +65,118 @@ const initial = { reportId: 'report-1', name: '测试报表', orgId: 'org', opti
 
 describe('独立报表设计页面', () => {
   beforeEach(() => {
-    vi.clearAllMocks(); route.query.reportId = 'report-1'; delete route.query.tenantId; userInfo.isSuperAdmin = false; orgRevision.value = 0; accessState.accessToken = 'session-one'; state.canEdit = true; state.canCatalog = true; state.canDesignCatalog = true; state.canShare = true; state.canReadShared = true;
+    vi.clearAllMocks(); route.query.reportId = 'report-1'; delete route.query.tenantId; userInfo.isSuperAdmin = false; orgRevision.value = 0; accessState.accessToken = 'session-one'; state.canEdit = true; state.canPreview = true; state.canSubmit = true; state.canCatalog = true; state.canDesignCatalog = true; state.canShare = true; state.canReadShared = true;
     state.capabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: false });
     state.designCapabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true });
     state.acquireEditLease.mockResolvedValue('lease-1'); state.renewEditLease.mockResolvedValue(true);
     state.releaseEditLease.mockResolvedValue(true); state.getDraft.mockReset().mockResolvedValue(initial);
     state.catalog.mockResolvedValue({ sources: [], conditionSources: [], relations: [] }); state.designCatalog.mockResolvedValue({ sources: [], conditionSources: [], relations: [] }); state.saveDraft.mockResolvedValue(undefined);
     state.sharedCopy.mockResolvedValue('shared-id'); state.sharedList.mockResolvedValue({ items: [], totals: 0 });
+  });
+
+  const versionStubs = {
+    ...stubs,
+    AModal: { props: ['open', 'okText'], emits: ['ok'], template: `<div v-if="open"><header><slot name="title"/></header><slot/><footer><slot name="footer"/></footer><button v-if="okText" @click="$emit('ok')">{{okText}}</button></div>` },
+    ATextarea: { props: ['value'], emits: ['update:value'], template: `<textarea :value="value" @input="$emit('update:value', $event.target.value)" />` },
+  };
+  const approved = [
+    { revision: 1, recordedAt: '2026-11-30T08:23:45', online: true },
+    { revision: 2, recordedAt: '2026-12-01T11:00:00' },
+  ];
+
+  it.each([false, true])('已有正式版本时选基础版本，确认前不写入或占用，确认 %s', async confirmed => {
+    state.getDraft.mockResolvedValueOnce({ ...initial, draft: null, hasDraft: false, latestApprovedVersion: 2,
+      draftReviewStatus: 'Approved' }).mockResolvedValueOnce({ ...initial, hasDraft: true, draftReviewStatus: 'Draft',
+      baseVersion: 2, baseApprovedAt: approved[1]!.recordedAt });
+    state.designVersions.mockResolvedValueOnce(approved);
+    const wrapper = mount(Designer, { global: { stubs: versionStubs } });
+    try {
+      await flushPromises();
+      expect(state.startDraft).not.toHaveBeenCalled();
+      expect(state.acquireEditLease).not.toHaveBeenCalled();
+      expect(wrapper.get('input:checked').element.closest('label')?.textContent).toContain('2026-12-01 11:00:00.000');
+      expect(wrapper.text()).toContain('V2 · 2026-12-01 11:00:00.000');
+      await wrapper.findAll('button').find(item => item.text() === (confirmed ? '开始设计' : '取消'))!.trigger('click');
+      await flushPromises();
+      if (confirmed) {
+        expect(state.startDraft).toHaveBeenCalledWith({ reportId: 'report-1', expectedLock: 1, expectedDefinitionVersion: 2 }, 2);
+        expect(wrapper.text()).toContain('基于 V2 · 2026-12-01 11:00:00.000');
+        expect(state.acquireEditLease).toHaveBeenCalledTimes(1);
+      } else {
+        expect(state.startDraft).not.toHaveBeenCalled();
+        expect(state.acquireEditLease).not.toHaveBeenCalled();
+        expect(state.push).toHaveBeenCalledWith('/clob/V1/ReportDefinition');
+      }
+    } finally { wrapper.unmount(); }
+  });
+
+  it('待审草稿只读，不申请占用或再次提审', async () => {
+    state.getDraft.mockResolvedValueOnce({ ...initial, hasDraft: true, draftReviewStatus: 'AuditPending-待审核',
+      changeDescription: '修订日期条件' });
+    const wrapper = mount(Designer, { global: { stubs: versionStubs } });
+    try {
+      await flushPromises();
+      expect(state.acquireEditLease).not.toHaveBeenCalled();
+      expect(wrapper.text()).toContain('修订日期条件');
+      expect(wrapper.text()).not.toContain('提交审核');
+      expect(wrapper.text()).not.toContain('保存+提审');
+      expect(wrapper.findAll('button').some(button => button.text() === '保存')).toBe(false);
+      expect(wrapper.get('[data-editor]').attributes('disabled')).toBeDefined();
+    } finally { wrapper.unmount(); }
+  });
+
+  it.each([true, false])('提审前要求说明，成功后释放并返回管理列表，有未保存变更 %s', async changed => {
+    state.capabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true });
+    state.getDraft.mockResolvedValueOnce({ ...initial, hasDraft: true, draftReviewStatus: 'AuditRejected',
+      rejectionReason: '请修订日期条件', menuId: 'menu' });
+    const wrapper = mount(Designer, { global: { stubs: versionStubs } });
+    try {
+      await flushPromises();
+      expect(wrapper.text()).toContain('请修订日期条件');
+      expect(wrapper.findAll('.report-designer-actions button').map(button => button.text()).slice(-3))
+        .toEqual(['保存', '保存+预览', '保存+提审']);
+      if (changed) await wrapper.get('[data-editor]').trigger('click');
+      const button = () => wrapper.findAll('button').filter(item => item.text() === '保存+提审').at(-1)!;
+      await button().trigger('click');
+      expect(button().attributes('disabled')).toBeDefined();
+      await wrapper.get('textarea').setValue('  修改日期 ');
+      await button().trigger('click');
+      await flushPromises();
+      expect(state.saveDraft).not.toHaveBeenCalled();
+      if (changed) {
+        expect(state.saveAndSubmit).toHaveBeenCalledWith(expect.objectContaining({ changeDescription: '修改日期', leaseId: 'lease-1',
+          expectedDefinitionVersion: 2, expectedLock: 1, design: { title: '修改', components: [] } }));
+        expect(state.submitReview).not.toHaveBeenCalled();
+      } else {
+        expect(state.submitReview).toHaveBeenCalledWith({ reportId: 'report-1', expectedLock: 1, expectedDefinitionVersion: 2 }, '修改日期');
+        expect(state.saveAndSubmit).not.toHaveBeenCalled();
+      }
+      expect(state.releaseEditLease).toHaveBeenCalledTimes(1);
+      expect(state.push).toHaveBeenCalledWith('/clob/V1/ReportDefinition');
+    } finally { wrapper.unmount(); }
+  });
+
+  it('设计器回滚只切换线上，保留本地修改并使用新并发条件保存', async () => {
+    state.history.mockResolvedValueOnce(approved);
+    state.getDraft.mockResolvedValueOnce({ ...initial, onlineVersion: 1, onlineApprovedAt: approved[0]!.recordedAt })
+      .mockResolvedValueOnce({ ...initial, optimisticLock: 3, definitionVersion: 3, draft: { title: '修改', components: [] } });
+    const wrapper = mount(Designer, { global: { stubs: versionStubs } });
+    try {
+      await flushPromises();
+      await wrapper.get('[data-editor]').trigger('click');
+      const click = async (label: string) => {
+        await wrapper.findAll('button').find(item => item.text() === label)!.trigger('click');
+        await flushPromises();
+      };
+      await click('历史版本');
+      await wrapper.get('[aria-label="回滚到此版本 V2 · 2026-12-01 11:00:00.000"]').trigger('click');
+      await click('确认回滚');
+      expect(state.rollbackPublished).toHaveBeenCalledWith({ reportId: 'report-1', expectedLock: 1, expectedDefinitionVersion: 2 }, 2);
+      expect(wrapper.text()).toContain('当前线上 V2 · 2026-12-01 11:00:00.000');
+      expect(wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue').title).toBe('修改');
+      await click('保存');
+      expect(state.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ expectedLock: 2, expectedDefinitionVersion: 2 }));
+    } finally { wrapper.unmount(); }
   });
 
   it('浏览器离开只释放当前锁一次，返回缓存页重新获取', async () => {
@@ -85,7 +193,7 @@ describe('独立报表设计页面', () => {
       expect(state.acquireEditLease).toHaveBeenCalledTimes(2);
     } finally { wrapper.unmount(); }
   });
-  it('刷新只保护未保存设计，撤销和卸载后解除',async()=>{
+  it('刷新只保护未保存草稿，撤销和卸载后解除',async()=>{
     const wrapper=mount(Designer,{global:{stubs}});
     const leave=()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true}));
     try{
@@ -99,18 +207,67 @@ describe('独立报表设计页面', () => {
     }finally{wrapper.unmount()}
     expect(leave()).toBe(true);
   });
-  it('无草稿、保存中和回读失败均不能打开预览或模拟', async () => {
+  it('同次会话两次保存都能撤销和重做，撤销不写入，关闭重开只读取最后保存内容', async () => {
+    let stored = initial;
+    state.getDraft.mockImplementation(async () => stored);
+    state.saveDraft.mockImplementation(async ({ design }) => {
+      stored = { ...stored, draft: design, definitionVersion: stored.definitionVersion + 1, optimisticLock: stored.optimisticLock + 1 };
+    });
+    const wrapper = mount(Designer, { global: { stubs } });
+    const editor = () => wrapper.getComponent(stubs.ReportDesignEditor);
+    const button = (name: string) => wrapper.findAll('button').find(item => item.text() === name)!;
+    const edit = async (title: string) => {
+      editor().vm.$emit('update:modelValue', { title, components: [] });
+      await flushPromises();
+    };
+    try {
+      await flushPromises();
+      for (const title of ['第一次保存', '第二次保存']) {
+        await edit(title);
+        await button('保存').trigger('click');
+        await flushPromises();
+      }
+      expect(button('保存').attributes('disabled')).toBeDefined();
+      await button('撤销').trigger('click');
+      expect(editor().props('modelValue').title).toBe('第一次保存');
+      await button('撤销').trigger('click');
+      expect(editor().props('modelValue').title).toBe('原设计');
+      await button('重做').trigger('click');
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey: true }));
+      await flushPromises();
+      expect(editor().props('modelValue').title).toBe('第二次保存');
+      expect(button('保存').attributes('disabled')).toBeDefined();
+      for (let i = 0; i < 45; i++) await edit('编辑' + i);
+      for (let i = 0; i < 40; i++) await button('撤销').trigger('click');
+      expect(editor().props('modelValue').title).toBe('第二次保存');
+      await button('撤销').trigger('click');
+      expect(editor().props('modelValue').title).toBe('第一次保存');
+      expect(state.saveDraft).toHaveBeenCalledTimes(2);
+      expect(stored.draft.title).toBe('第二次保存');
+    } finally { wrapper.unmount(); }
+    const reopened = mount(Designer, { global: { stubs } });
+    try {
+      await flushPromises();
+      expect(reopened.getComponent(stubs.ReportDesignEditor).props('modelValue').title).toBe('第二次保存');
+      for (const label of ['撤销', '重做']) {
+        expect(reopened.findAll('button').find(item => item.text() === label)!.attributes('disabled')).toBeDefined();
+      }
+      expect(state.saveDraft).toHaveBeenCalledTimes(2);
+    } finally { reopened.unmount(); }
+  });
+
+  it('新草稿保存中和回读失败时均不打开预览或模拟', async () => {
     state.getDraft.mockResolvedValueOnce({ ...initial, draft: null });
     state.capabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true });
     const wrapper = mount(Designer, { global: { stubs } });
     try {
       await flushPromises();
-      const disabled = () => expect(wrapper.get('[aria-label="预览"]').attributes('disabled')).toBeDefined();
-      disabled();
+      const disabled = () => expect(wrapper.get('[aria-label="保存+预览"]').attributes('disabled')).toBeDefined();
+      expect(wrapper.get('[aria-label="保存+预览"]').attributes('disabled')).toBeUndefined();
       await wrapper.get('[data-editor]').trigger('click');
       let reject!: (cause: Error) => void;
       state.getDraft.mockReturnValueOnce(new Promise((_, fail) => { reject = fail; }));
-      await wrapper.findAll('button').find(b => b.text() === '保存设计')!.trigger('click');
+      await wrapper.get('[aria-label="保存+预览"]').trigger('click');
       await flushPromises();
       disabled();
       reject(new Error('回读失败'));
@@ -126,10 +283,10 @@ describe('独立报表设计页面', () => {
     try {
       await flushPromises();
       state.getDraft.mockResolvedValueOnce({ ...initial, definitionVersion: 3, optimisticLock: 2 });
-      await wrapper.findAll('button').find(b => b.text() === '预览已保存草稿')!.trigger('click');
+      await wrapper.findAll('button').find(b => b.text() === '保存+预览')!.trigger('click');
       await flushPromises();
       expect(state.previewPage).not.toHaveBeenCalled();
-      expect(wrapper.get('[aria-label="预览"]').attributes('disabled')).toBeDefined();
+      expect(wrapper.get('[aria-label="保存+预览"]').attributes('disabled')).toBeDefined();
     } finally { wrapper.unmount(); }
   });
 
@@ -146,18 +303,135 @@ describe('独立报表设计页面', () => {
       expect(wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue').title).not.toBe('修改');
       await click('重做');
       state.getDraft.mockResolvedValue({...initial,optimisticLock:2,definitionVersion:3,draft:{title:'修改',components:[]}});
-      expect(wrapper.text()).not.toContain('保存并预览');
+      expect(wrapper.text()).not.toContain('分辨率模拟');
       expect(wrapper.text()).not.toContain('预览整张报表（示例数据）');
-      expect(wrapper.get('[aria-label="预览"]').attributes('disabled')).toBeDefined();
-      await click('保存设计');
+      expect(wrapper.get('[aria-label="保存+预览"]').attributes('disabled')).toBeUndefined();
+      state.previewPage.mockResolvedValue({ title: '真实预览', components: [] });
+      await click('保存+预览');
       await flushPromises();
-      expect(wrapper.get('[aria-label="预览"]').attributes('disabled')).toBeUndefined();
-      expect(state.previewPage).not.toHaveBeenCalled();
-      await click('预览已保存草稿');
-      await flushPromises();
+      expect(state.saveDraft).toHaveBeenCalledTimes(1);
+      expect(state.getDraft).toHaveBeenCalledTimes(2);
+      expect(state.submitReview).not.toHaveBeenCalled();
+      expect(state.saveAndSubmit).not.toHaveBeenCalled();
+      expect(wrapper.text()).toContain('真实预览');
       expect(state.workingPage).not.toHaveBeenCalled();
       expect(state.saveDraft).toHaveBeenCalledWith(expect.objectContaining({reportId:'report-1',design:expect.objectContaining({title:'修改'})}));
       expect(state.previewPage).toHaveBeenCalledWith(expect.objectContaining({expectedDefinitionVersion:3}));
+    } finally { wrapper.unmount(); }
+  });
+
+  it('无修改时保存+预览不写入，预览目录失败不打开空窗口', async () => {
+    state.capabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true });
+    state.previewPage.mockRejectedValueOnce(new Error('没有预览权限')).mockResolvedValueOnce({title:'真实数据',components:[]});
+    const wrapper = mount(Designer, { global: { stubs } });
+    try {
+      await flushPromises();
+      const preview = wrapper.get('[aria-label="保存+预览"]');
+      const saveOnly = wrapper.findAll('button').find(item => item.text() === '保存')!;
+      expect(saveOnly.attributes('disabled')).toBeDefined();
+      await preview.trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-preview]').exists()).toBe(false);
+      await preview.trigger('click');
+      await flushPromises();
+      expect(wrapper.text()).toContain('真实数据');
+      expect(state.saveDraft).not.toHaveBeenCalled();
+      expect(state.previewPage).toHaveBeenLastCalledWith({ reportId:'report-1', expectedDefinitionVersion:2, expectedLock:1 });
+    } finally { wrapper.unmount(); }
+  });
+
+  it('保存+预览写入被拒时保留编辑，不调用真实查询或提审', async () => {
+    state.capabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true });
+    state.saveDraft.mockRejectedValueOnce({ httpStatusCode: 400, msg: '报表配置无效或无权操作，请检查配置' });
+    const wrapper = mount(Designer, { global: { stubs } });
+    try {
+      await flushPromises();
+      await wrapper.get('[data-editor]').trigger('click');
+      await wrapper.get('[aria-label="保存+预览"]').trigger('click');
+      await flushPromises();
+      expect(wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue').title).toBe('修改');
+      expect(state.previewPage).not.toHaveBeenCalled();
+      expect(state.submitReview).not.toHaveBeenCalled();
+      expect(state.saveAndSubmit).not.toHaveBeenCalled();
+      expect(state.releaseEditLease).not.toHaveBeenCalled();
+    } finally { wrapper.unmount(); }
+  });
+
+  it.each(['same', 'source', 'relation', 'field'])('保存+预览仅接受系统来源等价写法，拒绝来源、关联和字段变化 %s', async mode => {
+    state.capabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true });
+    const dataset = { id: 'data', root: 'users', fields: [{ name:'name' }], relations: [], filters: [], scopeConditions: [] };
+    const draft = { ...initial.draft, datasets: [{ ...dataset, dataSourceId: '__system__', externalRelations: [] }] };
+    state.getDraft.mockResolvedValueOnce({ ...initial, draft });
+    const difference = mode === 'source' ? { dataSourceId: 'external-1' }
+      : mode === 'relation' ? { externalRelations: [{ leftSource: 'users' }] }
+      : mode === 'field' ? { fields: [{ name: 'email' }] } : {};
+    state.getDraft.mockResolvedValueOnce({ ...initial, optimisticLock: 2, definitionVersion: 3,
+      draft: { ...draft, title: '修改', datasets: [{ ...dataset, ...difference }] } });
+    state.previewPage.mockResolvedValue({ title: '预览结果', components: [] });
+    const wrapper = mount(Designer, { global: { stubs } });
+    try {
+      await flushPromises();
+      wrapper.getComponent(stubs.ReportDesignEditor).vm.$emit('update:modelValue', { ...draft, title:'修改' });
+      await flushPromises();
+      await wrapper.get('[aria-label="保存+预览"]').trigger('click');
+      await flushPromises();
+      expect(state.saveDraft).toHaveBeenCalledTimes(1);
+      expect(state.previewPage).toHaveBeenCalledTimes(mode === 'same' ? 1 : 0);
+      expect(wrapper.find('[data-preview]').exists()).toBe(mode === 'same');
+      if (mode !== 'same') expect(wrapper.text()).toContain('请保留内容并重新打开');
+    } finally { wrapper.unmount(); }
+  });
+
+  it('保存+预览校验回读内容，锁和版本正确但内容不符也不打开',async()=>{
+    state.capabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true });
+    const wrapper = mount(Designer, { global: { stubs } });
+    try {
+      await flushPromises();
+      state.getDraft.mockResolvedValueOnce({ ...initial, optimisticLock: 2, definitionVersion: 3 });
+      await wrapper.get('[data-editor]').trigger('click');
+      await wrapper.get('[aria-label="保存+预览"]').trigger('click');
+      await flushPromises();
+      expect(state.previewPage).not.toHaveBeenCalled();
+      expect(wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue').title).toBe('修改');
+      expect(wrapper.text()).toContain('请保留内容并重新打开');
+    } finally { wrapper.unmount(); }
+  });
+
+  it.each(['success', 'failure', 'cancel', 'pending', 'permission', 'local', 'expired'])('只允许从有效整页预览提交同一份草稿 %s', async mode => {
+    state.capabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true });
+    state.canSubmit = mode !== 'permission';
+    state.getDraft.mockResolvedValue({ ...initial, hasDraft: true, menuId: 'menu',
+      draftReviewStatus: mode === 'pending' ? 'AuditPending' : 'Draft' });
+    state.previewPage.mockResolvedValue({ title:'整页预览', components:[] });
+    state.datasetPage.mockResolvedValue({ title:'局部预览', components:[] });
+    const wrapper = mount(Designer, { global: { stubs: versionStubs } });
+    try {
+      await flushPromises();
+      if (mode === 'local') wrapper.getComponent(stubs.ReportDesignEditor).vm.$emit('preview-saved-dataset','dataset');
+      else await wrapper.get(mode === 'pending' ? '[aria-label="预览"]' : '[aria-label="保存+预览"]').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-preview]').exists()).toBe(true);
+      if (mode === 'expired') {
+        wrapper.getComponent(stubs.ReportDesignEditor).vm.$emit('update:modelValue', { ...initial.draft, title:'新修改' });
+        await flushPromises();
+      }
+      const entry = wrapper.find('header button');
+      if (['permission','pending','local','expired'].includes(mode)) {
+        expect(entry.exists()).toBe(false);
+        return;
+      }
+      await entry.trigger('click');
+      if (mode === 'failure') state.submitReview.mockRejectedValueOnce({ httpStatusCode: 400, msg:'报表配置无效或无权操作，请检查配置' });
+      if (mode !== 'cancel') await wrapper.get('textarea').setValue('核对整页');
+      await wrapper.findAll('footer button').find(item => item.text() === (mode === 'cancel' ? '取消' : '提交审核'))!.trigger('click');
+      await flushPromises();
+      expect(state.saveDraft).not.toHaveBeenCalled();
+      expect(state.saveAndSubmit).not.toHaveBeenCalled();
+      if (mode === 'cancel') expect(state.submitReview).not.toHaveBeenCalled();
+      else expect(state.submitReview).toHaveBeenCalledWith({ reportId:'report-1', expectedLock:1, expectedDefinitionVersion:2 }, '核对整页');
+      expect(wrapper.find('[data-preview]').exists()).toBe(mode !== 'success');
+      expect(state.releaseEditLease).toHaveBeenCalledTimes(mode === 'success' ? 1 : 0);
+      expect(state.push).toHaveBeenCalledTimes(mode === 'success' ? 1 : 0);
     } finally { wrapper.unmount(); }
   });
 
@@ -194,7 +468,7 @@ describe('独立报表设计页面', () => {
       await (wrapper.vm as unknown as { save: () => Promise<void> }).save();
       expect(state.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ reportId: 'report-1', tenantId: 'tenant-1', leaseId: 'lease-1' }));
       expect(state.getDraft).toHaveBeenLastCalledWith('report-1', 'tenant-1');
-      await wrapper.findAll('button').find((button) => button.text() === '预览已保存草稿')!.trigger('click');
+      await wrapper.findAll('button').find((button) => button.text() === '保存+预览')!.trigger('click');
       await flushPromises();
       expect(state.previewPage).toHaveBeenCalledWith({ reportId: 'report-1', expectedLock: 2, expectedDefinitionVersion: 3, tenantId: 'tenant-1' });
       expect(wrapper.getComponent(stubs.ReportRuntimeView).props('targetTenantId')).toBe('tenant-1');
@@ -257,7 +531,7 @@ describe('独立报表设计页面', () => {
     expect(editor.props('allowShareDataset')).toBe(true);
     expect(editor.props('allowSavedDataPreview')).toBe(true);
     expect(wrapper.text()).toContain('数据集引用暂不可用');
-    expect(wrapper.text()).toContain('预览已保存草稿');
+    expect(wrapper.text()).toContain('保存+预览');
     wrapper.unmount(); resetReportTenantView();
   });
   it('站点共享引用需要服务端能力，并使用已发布版本', async () => {
@@ -286,12 +560,19 @@ describe('独立报表设计页面', () => {
     userInfo.isSuperAdmin = false;
     state.capabilities.mockResolvedValue({ writeEnabled: true, savedPreviewEnabled: true });
     const designer = mount(Designer, { global: { stubs } }); await flushPromises();
-    expect(designer.text()).toContain('预览已保存草稿');
+    expect(designer.text()).toContain('保存+预览');
     expect(designer.getComponent(stubs.ReportDesignEditor).props('allowSavedDataPreview')).toBe(true);
     designer.unmount();
     state.canEdit = false;
+    const previewer = mount(Designer, { global: { stubs } }); await flushPromises();
+    expect(previewer.get('[aria-label="预览"]').text()).toBe('预览');
+    expect(previewer.text()).not.toContain('保存+预览');
+    expect(previewer.get('[data-editor]').attributes('disabled')).toBeDefined();
+    previewer.unmount();
+    state.canPreview = false;
     const viewer = mount(Designer, { global: { stubs } }); await flushPromises();
-    expect(viewer.text()).not.toContain('预览已保存草稿');
+    expect(viewer.find('[aria-label="预览"]').exists()).toBe(false);
+    expect(viewer.text()).not.toContain('保存+预览');
     expect(viewer.getComponent(stubs.ReportDesignEditor).props('allowSavedDataPreview')).toBe(false);
     viewer.unmount();
   });
@@ -323,7 +604,7 @@ describe('独立报表设计页面', () => {
     } finally { wrapper.unmount(); }
   });
 
-  it('另存为共享使用已保存报表的版本，拒绝未保存设计', async () => {
+  it('另存为共享使用已保存报表的版本，拒绝未保存草稿', async () => {
     const dataset = { id: 'dataset1', title: '用户', root: 'users', relations: [], fields: [], filters: [] };
     state.getDraft.mockResolvedValue({ ...initial, draft: { title: '原设计', components: [], datasets: [dataset] } });
     const wrapper = mount(Designer, { global: { stubs } });
@@ -475,14 +756,15 @@ describe('独立报表设计页面', () => {
     const wrapper = mount(Designer, { global: { stubs } });
     await flushPromises();
     const editor = wrapper.getComponent(stubs.ReportDesignEditor);
+    await wrapper.get('[data-editor]').trigger('click');
     editor.vm.$emit('external-loading', true); await flushPromises();
-    expect(wrapper.findAll('button').find((item) => item.text() === '正在读取外部目录')!.attributes('disabled')).toBeDefined();
+    expect(wrapper.findAll('button').find((item) => item.text() === '保存')!.attributes('disabled')).toBeDefined();
     const vm = wrapper.vm as unknown as { save: () => Promise<void>; preview: () => Promise<void> };
     await vm.save(); await vm.preview();
     expect(state.saveDraft).not.toHaveBeenCalled();
     expect(state.previewPage).not.toHaveBeenCalled();
     editor.vm.$emit('external-loading', false); await flushPromises();
-    await wrapper.findAll('button').find((item) => item.text() === '保存设计')!.trigger('click');
+    await wrapper.findAll('button').find((item) => item.text() === '保存')!.trigger('click');
     await flushPromises();
     expect(state.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ expectedLock: 1, expectedDefinitionVersion: 2 }));
     wrapper.unmount();
@@ -495,14 +777,14 @@ describe('独立报表设计页面', () => {
     const wrapper = mount(Designer, { global: { stubs } });
     try {
       await flushPromises();
-      const save = () => wrapper.findAll('button').find((item) => item.text() === '保存设计')!;
+      const save = () => wrapper.findAll('button').find((item) => item.text() === '保存')!;
       await wrapper.get('[data-editor]').trigger('click');
       await save().trigger('click'); await flushPromises();
       expect(wrapper.text()).toContain('本次保存被拒绝');
       expect(wrapper.text().includes('菜单展示权限')).toBe(!!menuId);
       expect(save().attributes('disabled')).toBeUndefined();
       expect(state.saveDraft).toHaveBeenCalledTimes(1);
-      state.getDraft.mockResolvedValue({ ...draft, optimisticLock: 2, definitionVersion: 3 });
+      state.getDraft.mockResolvedValue({ ...draft, optimisticLock: 2, definitionVersion: 3, draft: { title: '修改', components: [] } });
       await save().trigger('click'); await flushPromises();
       expect(state.saveDraft).toHaveBeenCalledTimes(2);
       expect(state.saveDraft.mock.calls[1]).toEqual(state.saveDraft.mock.calls[0]);
@@ -514,10 +796,11 @@ describe('独立报表设计页面', () => {
     const wrapper = mount(Designer, { global: { stubs } });
     try {
       await flushPromises();
+      await wrapper.get('[data-editor]').trigger('click');
       if (mode === 'read') state.getDraft.mockRejectedValueOnce(rejection);
       else state.saveDraft.mockRejectedValueOnce(mode === 'timeout' ? new Error('timeout')
         : { response: { status: mode === 'conflict' ? 409 : 503, data: rejection } });
-      const save = wrapper.findAll('button').find((item) => item.text() === '保存设计')!;
+      const save = wrapper.findAll('button').find((item) => item.text() === '保存')!;
       await save.trigger('click'); await flushPromises();
       expect(save.attributes('disabled')).toBeDefined();
       expect(wrapper.text()).toContain('请保留内容并重新打开');
@@ -525,13 +808,13 @@ describe('独立报表设计页面', () => {
     } finally { wrapper.unmount(); }
   });
 
-  it('打开时获取租约，保存设计时提交原版本并在离开时释放', async () => {
+  it('打开时获取租约，保存草稿时提交原版本并在离开时释放', async () => {
     state.getDraft.mockResolvedValueOnce(initial).mockResolvedValue({ ...initial, optimisticLock: 2, definitionVersion: 3 });
     const wrapper = mount(Designer, { global: { stubs } });
     await flushPromises();
     expect(state.acquireEditLease).toHaveBeenCalledWith('report-1');
     await wrapper.get('[data-editor]').trigger('click');
-    await wrapper.findAll('button').find((item) => item.text() === '保存设计')!.trigger('click');
+    await wrapper.findAll('button').find((item) => item.text() === '保存')!.trigger('click');
     await flushPromises();
     expect(state.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ reportId: 'report-1', leaseId: 'lease-1',
       expectedLock: 1, expectedDefinitionVersion: 2, design: { title: '修改', components: [] } }));
@@ -582,13 +865,13 @@ describe('独立报表设计页面', () => {
     } finally { wrapper.unmount(); }
   });
 
-  it('被占用时仍可查看已保存设计但不能修改或保存', async () => {
+  it('被占用时仍可查看已保存草稿但不能修改或保存', async () => {
     state.acquireEditLease.mockRejectedValueOnce(new Error('占用'));
     const wrapper = mount(Designer, { global: { stubs } });
     await flushPromises();
     expect(wrapper.text()).toContain('当前仅供查看');
     expect(wrapper.get('[data-editor]').attributes('disabled')).toBeDefined();
-    expect(wrapper.findAll('button').find((item) => item.text() === '保存设计')!.attributes('disabled')).toBeDefined();
+    expect(wrapper.findAll('button').some(item => item.text() === '保存')).toBe(false);
     expect(state.saveDraft).not.toHaveBeenCalled();
     wrapper.unmount();
   });
@@ -600,7 +883,7 @@ describe('独立报表设计页面', () => {
     expect(state.acquireEditLease).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain('当前账号无权修改报表设计，设计仅供查看');
     expect(wrapper.get('[data-editor]').attributes('disabled')).toBeDefined();
-    expect(wrapper.findAll('button').find((item) => item.text() === '保存设计')!.attributes('disabled')).toBeDefined();
+    expect(wrapper.findAll('button').some(item => item.text() === '保存')).toBe(false);
     wrapper.unmount();
   });
 
@@ -631,13 +914,13 @@ describe('独立报表设计页面', () => {
     wrapper.unmount();
   });
 
-  it('目录响应为空时显示加载失败并释放租约，不渲染设计器', async () => {
+  it('目录响应为空时显示加载失败并不申请租约，不渲染设计器', async () => {
     state.catalog.mockResolvedValueOnce(null);
     const wrapper = mount(Designer, { global: { stubs } });
     await flushPromises();
     expect(wrapper.text()).toContain('报表设计加载失败');
     expect(wrapper.find('[data-editor]').exists()).toBe(false);
-    expect(state.releaseEditLease).toHaveBeenCalled();
+    expect(state.acquireEditLease).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 
@@ -685,7 +968,7 @@ describe('独立报表设计页面', () => {
     wrapper.unmount();
   });
 
-  it('续期失效时保留未保存设计并阻止再次保存', async () => {
+  it('续期失效时保留未保存草稿并阻止再次保存', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     try {
       state.renewEditLease.mockResolvedValue(false);
@@ -698,7 +981,7 @@ describe('独立报表设计页面', () => {
       expect(state.releaseEditLease).toHaveBeenCalledWith('report-1', 'lease-1');
       expect(wrapper.text()).toContain('请保留内容并重新打开');
       expect(wrapper.get('[data-editor]').attributes('disabled')).toBeDefined();
-      expect(wrapper.findAll('button').find((item) => item.text() === '保存设计')!.attributes('disabled')).toBeDefined();
+      expect(wrapper.findAll('button').some(item => item.text() === '保存')).toBe(false);
       expect(state.saveDraft).not.toHaveBeenCalled();
       expect((wrapper.getComponent(stubs.ReportDesignEditor).props('modelValue') as { title: string }).title).toBe('修改');
       wrapper.unmount();
@@ -789,7 +1072,8 @@ describe('独立报表设计页面', () => {
     const host = defineComponent({ setup: () => () => h(KeepAlive, null, () => active.value ? h(Designer) : null) });
     const wrapper = mount(host, { global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((item) => item.text() === '保存设计')!.trigger('click');
+    await wrapper.get('[data-editor]').trigger('click');
+    await wrapper.findAll('button').find((item) => item.text() === '保存')!.trigger('click');
     expect(state.saveDraft).toHaveBeenCalledTimes(1);
     active.value = false;
     await flushPromises();
@@ -929,7 +1213,7 @@ describe('独立报表设计页面', () => {
       let finish!: (draft: typeof initial) => void;
       state.getDraft.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
       if (dataset) wrapper.getComponent(stubs.ReportDesignEditor).vm.$emit('preview-saved-dataset', dataset);
-      else await wrapper.findAll('button').find((item) => item.text() === '预览已保存草稿')!.trigger('click');
+      else await wrapper.findAll('button').find((item) => item.text() === '保存+预览')!.trigger('click');
       await flushPromises();
       expect(state.getDraft).toHaveBeenCalledTimes(2);
       route.query.tenantId = 'tenant-b';
@@ -950,7 +1234,7 @@ describe('独立报表设计页面', () => {
     state.previewPage.mockReturnValue(new Promise((resolve) => { finishPreview = resolve; }));
     const wrapper = mount(Designer, { global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((item) => item.text() === '预览已保存草稿')!.trigger('click');
+    await wrapper.findAll('button').find((item) => item.text() === '保存+预览')!.trigger('click');
     await flushPromises();
     route.query.reportId = 'report-2';
     await flushPromises();
@@ -994,7 +1278,7 @@ describe('独立报表设计页面', () => {
     state.previewPage.mockResolvedValue({ title: '旧组织预览', parameters: [], components: [] });
     const wrapper = mount(Designer, { global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((item) => item.text() === '预览已保存草稿')!.trigger('click');
+    await wrapper.findAll('button').find((item) => item.text() === '保存+预览')!.trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain('旧组织预览');
     orgRevision.value += 1;
@@ -1011,7 +1295,7 @@ describe('独立报表设计页面', () => {
     state.previewPage.mockResolvedValue({ title: '旧会话预览', parameters: [], components: [] });
     const wrapper = mount(Designer, { global: { stubs } });
     await flushPromises();
-    await wrapper.findAll('button').find((item) => item.text() === '预览已保存草稿')!.trigger('click');
+    await wrapper.findAll('button').find((item) => item.text() === '保存+预览')!.trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain('旧会话预览');
     accessState.accessToken = 'session-two';
@@ -1031,17 +1315,17 @@ describe('独立报表设计页面', () => {
     const wrapper = mount(Designer, { global: { stubs } });
     await flushPromises();
     await wrapper.get('[data-editor]').trigger('click');
-    await wrapper.findAll('button').find((item) => item.text() === '保存设计')!.trigger('click');
+    await wrapper.findAll('button').find((item) => item.text() === '保存')!.trigger('click');
     accessState.accessToken = 'session-two';
     await flushPromises();
     expect(wrapper.get('[data-editor]').attributes('disabled')).toBeUndefined();
     await wrapper.get('[data-editor]').trigger('click');
-    await wrapper.findAll('button').find((item) => item.text() === '保存设计')!.trigger('click');
+    await wrapper.findAll('button').find((item) => item.text() === '保存')!.trigger('click');
     expect(state.saveDraft).toHaveBeenCalledTimes(2);
     finishOld();
     await flushPromises();
     expect(wrapper.get('[data-editor]').attributes('disabled')).toBeDefined();
-    state.getDraft.mockResolvedValue({ ...initial, optimisticLock: 2, definitionVersion: 3 });
+    state.getDraft.mockResolvedValue({ ...initial, optimisticLock: 2, definitionVersion: 3, draft: { title: '修改', components: [] } });
     finishNew();
     await flushPromises();
     expect(wrapper.get('[data-editor]').attributes('disabled')).toBeUndefined();

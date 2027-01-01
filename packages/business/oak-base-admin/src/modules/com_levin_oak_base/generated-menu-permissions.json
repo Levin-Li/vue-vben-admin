@@ -100,9 +100,6 @@
     ],
     "save": [
       "/DataModel/getDefinition"
-    ],
-    "saveFields": [
-      "/DataModel/getDefinition"
     ]
   },
   "modules/com_levin_oak_base/views/domain-ssl-cert/index.vue": {

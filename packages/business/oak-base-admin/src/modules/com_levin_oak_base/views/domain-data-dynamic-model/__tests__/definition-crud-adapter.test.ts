@@ -36,6 +36,7 @@ function config() {
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  service.save.mockResolvedValue({ status: 'Draft' });
 });
 
 describe('模型定义直接配置公共CRUD', () => {
@@ -91,6 +92,40 @@ describe('模型定义直接配置公共CRUD', () => {
       value.fields.find((field) => field.key === 'createdFrom'),
     ).toMatchObject({ form: false, table: false });
   });
+  it('列表同时显示正式版本号和毫秒级审核时间，待审核不能以基础编辑打开', async () => {
+    const value = config();
+    const keys = value.fields.map((field) => field.key);
+    for (const key of [
+      'version',
+      'syncedVersion',
+      'latestVersion',
+      'onlineVersion',
+    ])
+      expect(keys).not.toContain(key);
+    const row = {
+      status: 'Review',
+      latestVersion: 3,
+      onlineVersion: 2,
+      latestVersionAt: '2027-01-01T13:00:00',
+      onlineVersionAt: '2026-12-31T19:00:18',
+    };
+    expect(
+      value.fields
+        .find((field) => field.key === 'latestVersionAt')
+        ?.tableValue?.(row),
+    ).toBe('V3 · 2027-01-01 13:00:00.000');
+    expect(
+      value.fields
+        .find((field) => field.key === 'onlineVersionAt')
+        ?.tableValue?.(row),
+    ).toBe('V2 · 2026-12-31 19:00:18.000');
+    service.getDefinition.mockResolvedValue(row);
+    await expect(value.loadEditRecord!({ key: 'invoice' })).rejects.toThrow(
+      '草稿',
+    );
+    expect(service.save).not.toHaveBeenCalled();
+  });
+
   it('私人模型所有者使用用户单选并保留权限控制', () => {
     expect(
       config().fields.find((field) => field.key === 'ownerId'),
@@ -159,6 +194,7 @@ describe('模型定义直接配置公共CRUD', () => {
       name: '旧名',
       title: '旧标题',
       version: 8,
+      status: 'Draft',
       tenantId: 'tenant',
       scopeKind: 'ORG',
       fields: [],
@@ -168,6 +204,7 @@ describe('模型定义直接配置公共CRUD', () => {
       name: '旧名',
       title: '旧标题',
       version: 8,
+      status: 'Draft',
       tenantId: 'tenant',
       scopeKind: 'ORG',
       fields: [],

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatVersionLabel } from '../design-versions';
 import type { UserOrgSelectorModelValue } from '@levin/admin-framework';
 import type {
   ReportManagementInfo,
@@ -142,10 +143,11 @@ async function acquireEditLease(reportId: string, generation: number) {
 const columns = [
   { title: '报表名称', dataIndex: 'name', key: 'name' },
   {
-    title: '草稿版本',
-    dataIndex: 'definitionVersion',
-    key: 'definitionVersion',
-    width: 110,
+    title: '草稿来源',
+    dataIndex: 'baseApprovedAt',
+    key: 'baseApprovedAt',
+    customRender: ({record}: {record: ReportManagementSummary}) => formatVersionLabel(record.baseVersion, record.baseApprovedAt),
+    width: 198,
   },
   { title: '发布状态', key: 'published', width: 130 },
   { title: '操作', key: 'actions', width: 200 },
@@ -632,7 +634,7 @@ onBeforeUnmount(() => {
           <template v-if="column.key === 'published'"
             ><Tag :color="record.publishedVersion ? 'success' : 'default'">{{
               record.publishedVersion
-                ? `已发布 v${record.publishedVersion}`
+                ? `已发布 ${formatVersionLabel(record.onlineVersion, record.onlineApprovedAt)}`
                 : '未发布'
             }}</Tag></template
           >

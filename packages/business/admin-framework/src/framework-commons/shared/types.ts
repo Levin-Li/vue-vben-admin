@@ -611,6 +611,16 @@ export interface CrudListTableConfig {
   title?: string;
 }
 
+/** 普通单列表导航返回时的一次性界面状态，不包含记录、选中行或请求凭据。 */
+export interface CrudListViewState {
+  listKey: string;
+  query: Record<string, unknown>;
+  expanded: boolean;
+  pageIndex: number;
+  pageSize: number;
+  sorter: { columnKey?: string; field?: string; order?: 'ascend' | 'descend' };
+}
+
 export interface CrudPageConfig {
   /** 用户页专用。仅允许带清单确认和回读的单条普通资料。 */
   agentProfile?: 'user';

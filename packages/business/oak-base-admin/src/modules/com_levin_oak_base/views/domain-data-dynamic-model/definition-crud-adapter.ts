@@ -18,6 +18,7 @@ import { formatDateTime } from '@vben/runtime/utils';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 
 import { OAK_BASE_API_MODULE } from '../../api/_module';
+import { formatVersionLabel } from '../design-versions';
 import { dataModelService } from '../../api/data-model-service';
 import {
   baseDraftOf,
@@ -64,6 +65,7 @@ export function definitionManagementQuery(
 export function definitionCrudConfig(options: {
   context: () => string;
   ownerAllowed: boolean;
+  onSaved?: (model: DataModelDefinition) => void;
   rowActions: CrudRowAction[];
   scopes: Array<{ label: string; value: DataModelScopeKind }>;
 }): CrudPageConfig {
@@ -80,7 +82,14 @@ export function definitionCrudConfig(options: {
           }
         : {}),
     } as DataModelBaseDraft;
-    return dataModelService.save(toBaseSaveInput(draft, options.ownerAllowed));
+    const scope = options.context();
+    return dataModelService
+      .save(toBaseSaveInput(draft, options.ownerAllowed))
+      .then((saved) => {
+        if (scope === options.context() && saved?.status === 'Draft')
+          options.onSaved?.(saved);
+        return saved;
+      });
   };
   const api = `${OAK_BASE_API_MODULE}/DataModel`;
   return {
@@ -89,6 +98,7 @@ export function definitionCrudConfig(options: {
     apiModuleBase: OAK_BASE_API_MODULE,
     queryPermission: buildApiMethodPermissions(dataModelService, 'queryModels'),
     createPermission: buildApiMethodPermissions(dataModelService, 'save'),
+    editVisibleOn: "status == 'Draft'",
     editPermission: buildApiMethodPermissions(dataModelService, 'save'),
     title: '领域数据动态模型',
     recordKey: 'key',
@@ -112,6 +122,8 @@ export function definitionCrudConfig(options: {
     },
     loadEditRecord: async (row) => {
       editing = await dataModelService.getDefinition(String(row.key));
+      if (editing.status !== 'Draft')
+        throw new Error('仅草稿可编辑，请刷新后重新设计');
       return { ...editing, ...baseDraftOf(editing) };
     },
     apiService: {
@@ -304,42 +316,61 @@ export function definitionCrudConfig(options: {
           detail: false,
         },
         {
-          key: 'version',
-          label: '当前版本',
-          layoutOrder: 900,
-          type: 'text',
+          key: 'status',
+          label: '设计状态',
+          type: 'select',
+          options: [
+            { label: '草稿', value: 'Draft' },
+            { label: '待审核', value: 'Review' },
+            { label: '已审核', value: 'Approved' },
+          ],
           form: false,
           readOnly: true,
-          sortable: true,
+          sortable: false,
           width: 110,
         },
         {
-          key: 'syncedVersion',
-          label: '已生效版本',
-          layoutOrder: 905,
+          key: 'latestVersionAt',
+          label: '最新审核版本',
           type: 'text',
           form: false,
           readOnly: true,
-          sortable: true,
-          width: 110,
+          sortable: false,
+          width: 275,
+          tableValue: (row) => formatVersionLabel(row.latestVersion, row.latestVersionAt),
         },
         {
-          key: 'syncState',
-          label: '生效状态',
-          layoutGroup: 'basic',
-          layoutGroupOrder: -10,
-          layoutGroupTitle: '基础信息',
-          layoutOrder: 30,
+          key: 'onlineVersionAt',
+          label: '当前线上',
           type: 'text',
           form: false,
           readOnly: true,
-          width: 160,
+          sortable: false,
+          width: 275,
           tableValue: (row) => {
             if (row.requiresNamingMigration) return '需升级字段命名';
-            return row.syncedVersion > 0 && row.syncedVersion === row.version
-              ? '已生效'
-              : '待生效';
+            return row.onlineVersion
+              ? formatVersionLabel(row.onlineVersion, row.onlineVersionAt)
+              : '未上线';
           },
+        },
+        {
+          key: 'changeDescription',
+          label: '变更说明',
+          type: 'text',
+          form: false,
+          readOnly: true,
+          sortable: false,
+          width: 200,
+        },
+        {
+          key: 'rejectionReason',
+          label: '打回原因',
+          type: 'text',
+          form: false,
+          readOnly: true,
+          sortable: false,
+          width: 200,
         },
       ] satisfies CrudFieldConfig[]
     ).map((field) => ({

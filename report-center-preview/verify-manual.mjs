@@ -169,14 +169,14 @@ try {
           r.url().endsWith('/ReportDefinition/saveDraft'),
         );
         await page
-          .getByRole('button', { name: '保存设计', exact: true })
+          .getByRole('button', { name: '保存', exact: true })
           .click();
         assert.equal((await saveResponse).status(), 200);
         await page
           .getByText('报表设计已保存', { exact: true })
           .last()
           .waitFor();
-        await page.getByRole('button', { name: '预览已保存草稿' }).click();
+        await page.getByRole('button', { name: '保存+预览' }).click();
         await page
           .locator('.ant-modal .report-responsive-table tbody tr')
           .first()

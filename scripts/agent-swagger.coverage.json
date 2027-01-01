@@ -4,7 +4,7 @@
   "generated": 1306,
   "missing": 14,
   "modules": 109,
-  "localPermissions": 844,
+  "localPermissions": 843,
   "rows": [
     {
       "verb": "GET",
@@ -3494,7 +3494,7 @@
       "path": "/com.levin.oak.base/V1/api/ReportDefinition/workingPreviewQuery",
       "title": "报表定义",
       "summary": "查询当前设计组件",
-      "permission": "com.levin.oak.base:平台数据-报表定义::查看详情",
+      "permission": "com.levin.oak.base:平台数据-报表定义::预览",
       "id": "ReportDefinitionService_workingPreviewQuer_60002ff6bc3e",
       "risk": "read"
     },
@@ -3503,7 +3503,7 @@
       "path": "/com.levin.oak.base/V1/api/ReportDefinition/workingPreviewPage",
       "title": "报表定义",
       "summary": "预览当前设计",
-      "permission": "com.levin.oak.base:平台数据-报表定义::查看详情",
+      "permission": "com.levin.oak.base:平台数据-报表定义::预览",
       "id": "ReportDefinitionService_workingPreviewPage_f79634c7f145",
       "risk": "read"
     },
@@ -3593,7 +3593,7 @@
       "path": "/com.levin.oak.base/V1/api/ReportDefinition/reviewPreviewQuery",
       "title": "报表定义",
       "summary": "查询待审核报表组件",
-      "permission": "com.levin.oak.base:平台数据-报表定义::审核通过",
+      "permission": "com.levin.oak.base:平台数据-报表定义::预览",
       "id": "ReportDefinitionService_reviewPreviewQuery_cdd6a2fcb392",
       "risk": "approval"
     },
@@ -3602,7 +3602,7 @@
       "path": "/com.levin.oak.base/V1/api/ReportDefinition/reviewPreviewPage",
       "title": "报表定义",
       "summary": "预览待审核报表",
-      "permission": "com.levin.oak.base:平台数据-报表定义::审核通过",
+      "permission": "com.levin.oak.base:平台数据-报表定义::预览",
       "id": "ReportDefinitionService_reviewPreviewPage_6ebaf83c59a7",
       "risk": "approval"
     },
@@ -3629,7 +3629,7 @@
       "path": "/com.levin.oak.base/V1/api/ReportDefinition/previewSlice",
       "title": "报表定义",
       "summary": "分页预览报表",
-      "permission": "com.levin.oak.base:平台数据-报表定义::查看详情",
+      "permission": "com.levin.oak.base:平台数据-报表定义::预览",
       "id": "ReportDefinitionService_previewSlice_3e5575a16433",
       "risk": "approval"
     },
@@ -3638,7 +3638,7 @@
       "path": "/com.levin.oak.base/V1/api/ReportDefinition/previewQuery",
       "title": "报表定义",
       "summary": "查询草稿组件",
-      "permission": "com.levin.oak.base:平台数据-报表定义::查看详情",
+      "permission": "com.levin.oak.base:平台数据-报表定义::预览",
       "id": "ReportDefinitionService_previewQuery_24a9c9dd3a19",
       "risk": "read"
     },
@@ -3647,7 +3647,7 @@
       "path": "/com.levin.oak.base/V1/api/ReportDefinition/previewPage",
       "title": "报表定义",
       "summary": "预览报表草稿",
-      "permission": "com.levin.oak.base:平台数据-报表定义::查看详情",
+      "permission": "com.levin.oak.base:平台数据-报表定义::预览",
       "id": "ReportDefinitionService_previewPage_b417bda6f414",
       "risk": "read"
     },
@@ -3656,7 +3656,7 @@
       "path": "/com.levin.oak.base/V1/api/ReportDefinition/previewDatasetQuery",
       "title": "报表定义",
       "summary": "查询草稿数据集",
-      "permission": "com.levin.oak.base:平台数据-报表定义::查看详情",
+      "permission": "com.levin.oak.base:平台数据-报表定义::预览",
       "id": "ReportDefinitionService_previewDatasetQuer_94e1ae90ef24",
       "risk": "read"
     },
@@ -3665,7 +3665,7 @@
       "path": "/com.levin.oak.base/V1/api/ReportDefinition/previewDatasetPage",
       "title": "报表定义",
       "summary": "预览草稿数据集",
-      "permission": "com.levin.oak.base:平台数据-报表定义::查看详情",
+      "permission": "com.levin.oak.base:平台数据-报表定义::预览",
       "id": "ReportDefinitionService_previewDatasetPage_bda2a1ac2208",
       "risk": "read"
     },
@@ -3701,7 +3701,7 @@
       "path": "/com.levin.oak.base/V1/api/ReportDefinition/history",
       "title": "报表定义",
       "summary": "查询报表发布历史",
-      "permission": "com.levin.oak.base:平台数据-报表定义::查看详情",
+      "permission": "com.levin.oak.base:平台数据-报表定义::历史版本",
       "id": "ReportDefinitionService_history_b3d43f5f3442",
       "risk": "approval"
     },
@@ -5663,7 +5663,7 @@
       "path": "/com.levin.oak.base/V1/api/DataModel/sync",
       "title": "数据模型",
       "summary": "同步物理结构",
-      "permission": "com.levin.oak.base:系统数据-数据模型::同步结构",
+      "permission": "服务端鉴权",
       "id": "DataModelService_sync_7fd02d7738ce",
       "risk": "approval"
     },

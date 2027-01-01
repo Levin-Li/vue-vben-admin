@@ -4,6 +4,7 @@ import type { ReportDefinitionManagementService } from '../../api/report-definit
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
 import { fixedCrudDataAttrTargets } from '../../api/standard-crud-data-attr-targets';
 import { OAK_BASE_API_MODULE } from '../../api/_module';
+import { formatVersionLabel } from '../design-versions';
 import { createReportCrudAdapter } from './report-crud-adapter';
 import { buildEnumOptionsLoader, tenantOptionsLoader } from '../api-module';
 import type { CrudFieldConfig } from '@levin/admin-framework/framework-commons/shared/types';
@@ -31,7 +32,7 @@ export function createReportCrudConfig(
       create: { method: 'POST', path: 'createBasic' },
       update: { method: 'POST', path: 'updateBasic' },
     }),
-    dataAttrConditionKeys: ['reportId', 'tenantId', '__selectedTenant', 'optimisticLock', 'definitionVersion', 'draftReviewStatus', 'publishedVersion', 'publishedOnline'],
+    dataAttrConditionKeys: ['reportId', 'tenantId', '__selectedTenant', 'optimisticLock', 'definitionVersion', 'draftReviewStatus', 'publishedVersion', 'publishedOnline', 'latestApprovedVersion', 'onlineVersion', 'hasDraft'],
     queryPermission: buildApiMethodPermissions(service, 'list'),
     detailPermission: buildApiMethodPermissions(service, 'getDraft'),
     createPermission: buildApiMethodPermissions(service, 'createBasic'),
@@ -43,7 +44,7 @@ export function createReportCrudConfig(
     },
     allowEdit: options.writeEnabled,
     // 草稿审核状态和线上快照状态相互独立，不能共用通用 FSM 事件过滤。
-    editVisibleOn: "(draftReviewStatus == 'Draft' || draftReviewStatus == 'AuditRejected' || draftReviewStatus == 'Published' || draftReviewStatus == 'Offline')",
+    editVisibleOn: "(draftReviewStatus == 'Draft' || draftReviewStatus == 'AuditRejected' || draftReviewStatus == 'Approved' || draftReviewStatus == 'Published' || draftReviewStatus == 'Offline')",
     allowRetrieve: true,
     allowDelete: false,
     allowExport: true,
@@ -68,8 +69,20 @@ export function createReportCrudConfig(
         search: true, searchOrder: -190, tenantDependent: true, orgCheckStrictly: true } as CrudFieldConfig & { orgCheckStrictly: boolean },
       { key: 'name', label: '报表名称', required: true, maxLength: 128, search: true, searchOrder: -100, table: true },
       { key: 'menuId', label: '菜单标识', form: false, table: false, detail: false },
-      { key: 'definitionVersion', label: '草稿版本', type: 'number', form: false, table: true },
-      { key: 'publishedVersion', label: '发布版本', type: 'number', form: false, table: true },
+      { key: 'definitionVersion', label: '定义修订号', type: 'number', form: false, table: false, detail: false },
+      { key: 'publishedVersion', label: '发布修订号', type: 'number', form: false, table: false, detail: false },
+      { key: 'hasDraft', label: '工作副本', form: false, table: false, detail: false },
+      { key: 'baseVersion', label: '基础版本号', form: false, table: false, detail: false },
+      { key: 'latestApprovedVersion', label: '最新正式版本号', form: false, table: false, detail: false },
+      { key: 'onlineVersion', label: '线上版本号', form: false, table: false, detail: false },
+      { key: 'baseApprovedAt', label: '草稿来源', width: 252, form: false, table: true, sortable: false,
+        tableValue: row => row.hasDraft === false ? '无草稿' : row.baseApprovedAt || row.baseVersion ? formatVersionLabel(row.baseVersion, row.baseApprovedAt) : '首次设计' },
+      { key: 'latestApprovedAt', label: '最新审核版本', width: 252, form: false, table: true, sortable: false,
+        tableValue: row => row.latestApprovedAt || row.latestApprovedVersion ? formatVersionLabel(row.latestApprovedVersion, row.latestApprovedAt) : '暂无' },
+      { key: 'onlineApprovedAt', label: '当前线上', width: 252, form: false, table: true, sortable: false,
+        tableValue: row => row.onlineApprovedAt || row.onlineVersion ? formatVersionLabel(row.onlineVersion, row.onlineApprovedAt) : '未上线' },
+      { key: 'changeDescription', label: '变更说明', form: false, table: false, detail: true },
+      { key: 'rejectionReason', label: '打回意见', form: false, table: false, detail: true },
       { key: 'publishedOnline', label: '上线状态', type: 'select', form: false, table: true, search: true,
         options: [{ label: '已上线', value: true }, { label: '未上线', value: false }],
         tableValue: (record) => record.publishedOnline === true ? '已上线' : record.publishedOnline === false ? '未上线' : '-' },

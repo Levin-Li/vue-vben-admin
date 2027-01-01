@@ -80,10 +80,13 @@ vi.mock('ant-design-vue', async (original) => ({
   },
 }));
 
+let status: DataModelDefinition['status'] = 'Draft';
+
 const record = (): DataModelDefinition =>
   ({
     key: 'invoice',
     version: 4,
+    status,
     enabled: true,
     syncedVersion: 4,
     fields: [],
@@ -141,6 +144,7 @@ const ModalStub = defineComponent({
               '确认弹窗',
             ),
             slots.default?.(),
+            slots.footer?.(),
           ])
         : null;
   },
@@ -152,6 +156,9 @@ function mountPage() {
       stubs: {
         DynamicCrudPage: CrudStub,
         AModal: ModalStub,
+        AButton: {
+          template: '<button><slot /></button>',
+        },
         ASelect: { inheritAttrs: false, render: () => null },
       },
     },
@@ -171,6 +178,7 @@ async function clickRowAction(
 }
 
 beforeEach(() => {
+  status = 'Draft';
   vi.clearAllMocks();
   mocks.reload.mockResolvedValue(undefined);
   mocks.routerReplace.mockResolvedValue(undefined);
@@ -180,7 +188,7 @@ beforeEach(() => {
 describe('领域数据动态模型管理页行操作', () => {
   it('仅填显示名称即可新增，自动生成的字段名在再次编辑时保持不变', async () => {
     mocks.getDefinition.mockResolvedValue(record());
-    mocks.saveFields.mockResolvedValue({});
+    mocks.saveFields.mockResolvedValue({ ...record(), version: 5 });
     const wrapper = mountPage();
     await clickRowAction(wrapper, '字段管理');
     const vm = wrapper.vm as unknown as {
@@ -200,7 +208,7 @@ describe('领域数据动态模型管理页行操作', () => {
     vm.rowDraft.title = '采购数量';
     expect(vm.rowDraft.key).not.toBe(key);
     vm.saveFieldRow();
-    await wrapper.find('[data-modal="模型字段管理"] button').trigger('click');
+    await clickRowAction(wrapper, '保存草稿');
     await flushPromises();
     expect(mocks.saveFields).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -212,7 +220,7 @@ describe('领域数据动态模型管理页行操作', () => {
     );
   });
 
-  it('结构预览有风险时禁用同步，且不会调用同步接口', async () => {
+  it('结构预览有风险时仅显示风险，且不会调用同步接口', async () => {
     mocks.preview.mockResolvedValue({
       definitionVersion: 4,
       fingerprint: 'sha-risk',
@@ -223,8 +231,6 @@ describe('领域数据动态模型管理页行操作', () => {
     await clickRowAction(wrapper, '检查变更');
 
     expect(mocks.preview).toHaveBeenCalledWith('invoice');
-    const confirm = wrapper.find('[data-modal="检查变更"] button');
-    expect(confirm.attributes('disabled')).toBeDefined();
     expect(wrapper.get('details').element.hasAttribute('open')).toBe(false);
     expect(wrapper.get('details').text()).toContain('ALTER TABLE');
     expect(wrapper.get('li').text()).toContain('删除字段会丢失数据');
@@ -237,7 +243,7 @@ describe('领域数据动态模型管理页行操作', () => {
     expect(mocks.sync).not.toHaveBeenCalled();
   });
 
-  it('安全预览后使用本次版本和指纹同步，并刷新列表', async () => {
+  it('安全预览也不能直接同步绕过审核', async () => {
     mocks.preview.mockResolvedValue({
       definitionVersion: 4,
       fingerprint: 'sha-safe',
@@ -250,9 +256,37 @@ describe('领域数据动态模型管理页行操作', () => {
     await wrapper.find('[data-modal="检查变更"] button').trigger('click');
     await flushPromises();
 
-    expect(mocks.sync).toHaveBeenCalledWith('invoice', 4, 'sha-safe');
-    expect(mocks.reload).toHaveBeenCalled();
-    expect(mocks.success).toHaveBeenCalledWith('变更已生效');
+    expect(mocks.sync).not.toHaveBeenCalled();
+    expect(mocks.reload).not.toHaveBeenCalled();
+  });
+
+  it('待审核的模型只允许查看内容与审核，不提供修改或启停', () => {
+    status = 'Review';
+    const wrapper = mountPage();
+    const labels = wrapper.findAll('button').map((button) => button.text());
+    expect(labels).toContain('审核');
+    expect(labels).toContain('页面预览');
+    for (const label of [
+      '提交审核',
+      '启用/禁用',
+      '设计',
+      '字段管理',
+      '删除定义',
+    ])
+      expect(labels).not.toContain(label);
+  });
+
+  it('连续保存字段仍停留编辑并采用服务端返回的新并发版本', async () => {
+    mocks.getDefinition.mockResolvedValue(record());
+    mocks.saveFields.mockResolvedValue({ ...record(), version: 5 });
+    const wrapper = mountPage();
+    await clickRowAction(wrapper, '字段管理');
+    await clickRowAction(wrapper, '保存草稿');
+    expect(wrapper.find('[data-modal="模型字段管理"]').exists()).toBe(true);
+    await clickRowAction(wrapper, '保存草稿');
+    expect(mocks.saveFields).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expectedVersion: 5 }),
+    );
   });
 
   it('启停行操作仅翻转目标状态并刷新列表', async () => {
@@ -283,7 +317,7 @@ describe('领域数据动态模型管理页行操作', () => {
     mocks.saveFields.mockRejectedValue(failure);
     const wrapper = mountPage();
     await clickRowAction(wrapper, '字段管理');
-    await wrapper.find('[data-modal="模型字段管理"] button').trigger('click');
+    await clickRowAction(wrapper, '保存草稿');
     await flushPromises();
 
     expect(mocks.getDefinition).toHaveBeenCalledWith('invoice');

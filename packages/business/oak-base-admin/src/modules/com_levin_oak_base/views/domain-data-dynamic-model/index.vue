@@ -13,7 +13,7 @@ import type {
 } from '../../api/data-model-service';
 import type { FieldSourceFilter } from './field-table';
 
-import { computed, ref, watch } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 
 import {
@@ -68,6 +68,9 @@ import {
   withFieldUsageDefaults,
 } from './field-usage';
 import { scopeOptions } from './model-form';
+import { DesignVersionDialogs, formatVersionLabel } from '../design-versions';
+import { useModelVersions } from './model-versions';
+import ModelSnapshot from './model-snapshot.vue';
 import { useModelMetadataContext } from './model-metadata';
 import RelationEditor from './relation-editor.vue';
 import { checkRule, validLinks, sources } from '../data-model-record/relations';
@@ -78,7 +81,7 @@ import { useSelectViewport } from '@levin/admin-framework/framework-commons/shar
 const selectViewport = useSelectViewport();
 
 const BuildGuide = defineAsyncComponent(() => import('./build-guide.vue'));
-const PagePreview = defineAsyncComponent(() => import('./page-preview.vue'));
+
 const PublishRoles = defineAsyncComponent(() => import('./publish-roles.vue'));
 
 const fieldTypes = [
@@ -129,7 +132,7 @@ const guideOpen = ref(false);
 const guideSource = ref<DataModelDefinition>();
 const resumeGuide = ref(false);
 const revision = ref(0);
-const screen = ref<DataModelDefinition>();
+
 const menuReady = ref<DataModelDefinition>();
 const includeNew = ref(true);
 const newFields = computed(
@@ -173,11 +176,67 @@ const previewOpen = ref(false);
 const namingPreview = ref<DataModelNamingPreview>();
 const namingOpen = ref(false);
 const namingBusy = ref(false);
-const syncing = ref(false);
+
 const generatingMenu = ref<string>();
 const operationModel = ref<DataModelDefinition>();
 const operationsOpen = ref(false);
 const operationsLoading = ref(false);
+
+const fieldModel = ref<DataModelDefinition>();
+const dialogs = shallowRef<InstanceType<typeof DesignVersionDialogs>>();
+const {
+  busy: reviewBusy,
+  canOnline,
+  design,
+  history,
+  offline,
+  openReview,
+  opinion,
+  publish,
+  reset: resetVersions,
+  review,
+  reviewing,
+  snapshot,
+  snapshotLabel,
+  submit,
+} = useModelVersions({
+  allowed,
+  dialogs,
+  context: () => metadataContext.value,
+  refresh: load,
+  submitted() {
+    guideOpen.value = fieldsOpen.value = operationsOpen.value = false;
+    fieldsDraft.value = fieldModel.value = operationModel.value = undefined;
+  },
+  switched(before, after) {
+    // 回滚仅切换线上指针。同步并发标记，不重新填充尚未保存的字段或操作。
+    if (
+      fieldsDraft.value?.key === before.key &&
+      fieldsDraft.value.expectedVersion === before.version
+    )
+      fieldsDraft.value.expectedVersion = Number(after.version);
+    for (const model of [fieldModel.value, operationModel.value]) {
+      if (model?.key === before.key && model.version === before.version) {
+        model.version = after.version;
+        model.onlineVersion = after.onlineVersion;
+        model.onlineVersionAt = after.onlineVersionAt;
+        model.syncedVersion = after.syncedVersion;
+      }
+    }
+    revision.value++;
+  },
+});
+
+function canDesign(row: Record<string, unknown>) {
+  return (
+    allowed('getDefinition') &&
+    allowed('saveFields') &&
+    (row.status === 'Draft' ||
+      (row.status === 'Approved' &&
+        allowed('beginDesign') &&
+        allowed('versions')))
+  );
+}
 
 const fieldColumns = [
   { title: '来源', key: 'source', width: 118, ellipsis: true },
@@ -264,8 +323,75 @@ const managementConfig = computed(() =>
   definitionCrudConfig({
     context: () => metadataContext.value,
     ownerAllowed: canChooseOwner.value,
+    onSaved: (model) => {
+      if (canDesign({ status: model.status })) startGuide(model, true);
+    },
     scopes: availableScopes.value,
     rowActions: [
+      {
+        label: '设计',
+        displayKey: 'resumeBuilder',
+        visible: canDesign,
+        permission: buildApiMethodPermissions(dataModelService, 'saveFields'),
+        successMessage: false,
+        reloadAfterAction: false,
+        handler: async (row) => {
+          const draft = await design(String(row.key));
+          if (draft) startGuide(draft, true);
+        },
+      },
+      {
+        label: '提交审核',
+        displayKey: 'submit',
+        permission: buildApiMethodPermissions(dataModelService, 'submit'),
+        visible: (row) => row.status === 'Draft',
+        successMessage: false,
+        reloadAfterAction: false,
+        handler: (row) => submit(row as DataModelDefinition),
+      },
+      {
+        label: '审核',
+        displayKey: 'review',
+        permission: buildApiMethodPermissions(dataModelService, 'approve'),
+        visible: (row) => row.status === 'Review' && allowed('getDefinition'),
+        successMessage: false,
+        reloadAfterAction: false,
+        handler: (row) => openReview(String(row.key)),
+      },
+      {
+        label: '发布上线',
+        displayKey: 'online',
+        loading: 'modelVersion',
+        permission: buildApiMethodPermissions(dataModelService, 'online'),
+        visible: (row) =>
+          canOnline(row as DataModelDefinition) &&
+          allowed('versions') &&
+          (Number(row.latestVersion) > 1 ||
+            (Number(row.latestVersion) > 0 && !row.onlineVersion)),
+        successMessage: false,
+        reloadAfterAction: false,
+        handler: (row) => publish(row as DataModelDefinition),
+      },
+      {
+        label: '下线',
+        displayKey: 'offline',
+        loading: 'modelVersion',
+        permission: buildApiMethodPermissions(dataModelService, 'offline'),
+        visible: (row) => !!row.onlineVersion,
+        confirmText:
+          '下线后将暂停此模型的业务访问，保留全部版本和记录。确认下线吗？',
+        successMessage: false,
+        reloadAfterAction: false,
+        handler: (row) => offline(row as DataModelDefinition),
+      },
+      {
+        label: '历史版本',
+        displayKey: 'versions',
+        permission: buildApiMethodPermissions(dataModelService, 'versions'),
+        successMessage: false,
+        reloadAfterAction: false,
+        handler: (row) => history(row as DataModelDefinition),
+      },
       {
         label: '页面预览',
         displayKey: 'previewPage',
@@ -276,19 +402,12 @@ const managementConfig = computed(() =>
         successMessage: false,
         reloadAfterAction: false,
         handler: async (row) => {
-          screen.value = await dataModelService.getDefinition(String(row.key));
+          const scope = metadataContext.value;
+          const detail = await dataModelService.getDefinition(String(row.key));
+          if (scope !== metadataContext.value) return;
+          snapshotLabel.value = undefined;
+          snapshot.value = detail;
         },
-      },
-      {
-        label: '继续搭建',
-        displayKey: 'resumeBuilder',
-        permission: buildApiMethodPermissions(
-          dataModelService,
-          'getDefinition',
-        ),
-        successMessage: false,
-        reloadAfterAction: false,
-        handler: async (row) => startGuide(row as DataModelDefinition, true),
       },
       {
         label: '复制',
@@ -302,6 +421,7 @@ const managementConfig = computed(() =>
       {
         label: '字段管理',
         displayKey: 'fields',
+        visible: canDesign,
         successMessage: false,
         reloadAfterAction: false,
         permission: buildApiMethodPermissions(dataModelService, 'saveFields'),
@@ -351,7 +471,7 @@ const managementConfig = computed(() =>
         visible: (row) =>
           !row.requiresNamingMigration &&
           row.enabled === true &&
-          Number(row.syncedVersion) > 0 &&
+          Number(row.onlineVersion) > 0 &&
           canGenerateMenu(),
         permission: buildApiMethodPermissions(dataModelService, 'generateMenu'),
         handler: (row) => generateMenu(row as DataModelDefinition),
@@ -359,6 +479,7 @@ const managementConfig = computed(() =>
       {
         label: '删除定义',
         displayKey: 'deleteDefinition',
+        visible: (row) => row.status !== 'Review' && !row.onlineVersion,
         permission: buildApiMethodPermissions(dataModelService, 'deleteModel'),
         confirmText: '仅当数据表尚未创建或表内没有记录时才能删除，确定继续吗？',
         handler: (row) => deleteDefinition(row as DataModelDefinition),
@@ -366,6 +487,7 @@ const managementConfig = computed(() =>
       {
         label: '启用/禁用',
         displayKey: 'enabled',
+        visible: (row) => row.status !== 'Review',
         rowLabel: (row) => (row.enabled ? '停用模型' : '启用模型'),
         permission: buildApiMethodPermissions(
           dataModelService,
@@ -394,7 +516,6 @@ function newField(): DataModelField {
     type: 'STRING',
     nullable: true,
     length: 255,
-
   });
 }
 
@@ -402,7 +523,8 @@ function setFieldType(
   field: DataModelField,
   type: DataModelField['type'] | 'RELATION',
 ) {
-  if (!['STRING','INTEGER','BIG_INTEGER','UUID'].includes(type)) field.uniqueValue = false;
+  if (!['STRING', 'INTEGER', 'BIG_INTEGER', 'UUID'].includes(type))
+    field.uniqueValue = false;
   if (type === 'RELATION') {
     field.type = 'TEXT';
     field.relation = { target: 'USER', label: 'name' };
@@ -427,26 +549,32 @@ function setFieldType(
   if (type === 'JSON') field.queryEnabled = false;
 }
 
+function populateFields(latest: DataModelDefinition) {
+  fieldModel.value = latest;
+  if (!Number.isInteger(latest.version)) throw new Error('缺少定义版本');
+  includeNew.value = true;
+  savedFieldKeys.value = new Set(
+    (latest.fields || []).map((field) => field.key),
+  );
+  fieldsDraft.value = {
+    key: latest.key,
+    expectedVersion: Number(latest.version),
+    fields: (latest.fields || []).map((field) =>
+      withFieldUsageDefaults(cloneDataModelDto(field)),
+    ),
+    permissionGroups: (latest.permissionGroups || []).map((group) =>
+      cloneDataModelDto(group),
+    ),
+  };
+  systemFields.value = cloneDataModelDto(latest.systemFields || []);
+}
+
 async function openFields(model: DataModelDefinition) {
   if (!allowed('saveFields') || !allowed('getDefinition')) return;
   try {
-    const latest = await dataModelService.getDefinition(model.key);
-    if (!Number.isInteger(latest.version)) throw new Error('缺少定义版本');
-    includeNew.value = true;
-    savedFieldKeys.value = new Set(
-      (latest.fields || []).map((field) => field.key),
-    );
-    fieldsDraft.value = {
-      key: latest.key,
-      expectedVersion: Number(latest.version),
-      fields: (latest.fields || []).map((field) =>
-        withFieldUsageDefaults(cloneDataModelDto(field)),
-      ),
-      permissionGroups: (latest.permissionGroups || []).map((group) =>
-        cloneDataModelDto(group),
-      ),
-    };
-    systemFields.value = cloneDataModelDto(latest.systemFields || []);
+    const latest = await design(model.key);
+    if (!latest) return;
+    populateFields(latest);
     fieldSourceFilter.value = 'BUSINESS';
     fieldsOpen.value = true;
     void loadConfidentialLevels();
@@ -467,10 +595,16 @@ async function loadConfidentialLevels() {
 async function openOperations(model: DataModelDefinition) {
   if (!allowed('getDefinition')) return;
   operationModel.value = undefined;
-  operationsOpen.value = true;
   operationsLoading.value = true;
   try {
-    operationModel.value = await dataModelService.getDefinition(model.key);
+    const scope = metadataContext.value;
+    const selected =
+      allowed('saveOperations') && model.status !== 'Review'
+        ? await design(model.key)
+        : await dataModelService.getDefinition(model.key);
+    if (!selected || scope !== metadataContext.value) return;
+    operationModel.value = selected;
+    operationsOpen.value = true;
   } catch (error_) {
     notifyApiErrorOnce(error_);
   } finally {
@@ -765,8 +899,14 @@ function removeField(index: number) {
   );
 }
 
-async function saveFields() {
-  if (!fieldsDraft.value || !allowed('saveFields')) return;
+async function saveFields(send = false) {
+  if (
+    fieldsSaving.value ||
+    !fieldsDraft.value ||
+    !fieldModel.value ||
+    !allowed('saveFields')
+  )
+    return;
   const problem = validateFields(fieldsDraft.value);
   if (problem) {
     message.error(problem);
@@ -776,10 +916,18 @@ async function saveFields() {
   try {
     const request = fieldSaveRequest(fieldsDraft.value);
     if (newFields.value.length) request.includeNewFields = includeNew.value;
-    await dataModelService.saveFields(request);
+    if (send) {
+      await submit(fieldModel.value, (changeNote) =>
+        dataModelService.saveFields({ ...request, changeNote }),
+      );
+      return;
+    }
+    const scope = metadataContext.value;
+    const saved = await dataModelService.saveFields(request);
+    if (scope !== metadataContext.value) return;
+    populateFields(saved);
     revision.value++;
-    fieldsOpen.value = false;
-    message.success('业务字段已保存');
+    message.success('业务字段已保存到草稿');
     await load();
   } catch (error_) {
     notifyApiErrorOnce(error_);
@@ -789,7 +937,7 @@ async function saveFields() {
 }
 
 async function toggleModelEnabled(model: DataModelDefinition) {
-  if (!allowed('setModelEnabled')) return;
+  if (model.status === 'Review' || !allowed('setModelEnabled')) return;
   try {
     await dataModelService.setModelEnabled(model.key, model.enabled !== true);
     message.success(model.enabled ? '模型已禁用' : '模型已启用');
@@ -800,7 +948,7 @@ async function toggleModelEnabled(model: DataModelDefinition) {
 }
 
 async function generateMenu(model: DataModelDefinition) {
-  if (!canGenerateMenu() || model.enabled !== true || !model.syncedVersion)
+  if (!canGenerateMenu() || model.enabled !== true || !model.onlineVersion)
     return;
   generatingMenu.value = model.key;
   try {
@@ -866,33 +1014,6 @@ async function openPreview(model: DataModelDefinition) {
   }
 }
 
-// 同步仅使用本次预览的版本和指纹；风险操作由服务端拒绝。
-async function sync() {
-  if (
-    !current.value ||
-    !preview.value ||
-    preview.value.risks.length > 0 ||
-    !allowed('sync')
-  )
-    return;
-  syncing.value = true;
-  try {
-    await dataModelService.sync(
-      current.value.key,
-      preview.value.definitionVersion,
-      preview.value.fingerprint,
-    );
-    previewOpen.value = false;
-    revision.value++;
-    message.success('变更已生效');
-    await load();
-  } catch (error_) {
-    notifyApiErrorOnce(error_);
-  } finally {
-    syncing.value = false;
-  }
-}
-
 async function migrateNaming() {
   const checked = namingPreview.value;
   if (!checked || checked.risks.length > 0 || !allowed('migrateNaming')) return;
@@ -917,7 +1038,8 @@ async function migrateNaming() {
 watch(metadataContext, () => {
   guideOpen.value = false;
   guideSource.value = undefined;
-  screen.value = undefined;
+  resetVersions();
+  fieldModel.value = undefined;
   menuReady.value = undefined;
   // 身份切换后旧租户的字典候选与在途响应均不可复用。
   dictionaryLoadVersion++;
@@ -939,6 +1061,7 @@ watch(metadataContext, () => {
 </script>
 
 <template>
+  <DesignVersionDialogs ref="dialogs" />
   <DynamicCrudPage
     :key="metadataContext"
     ref="definitionList"
@@ -957,7 +1080,7 @@ watch(metadataContext, () => {
       <RouterLink
         v-if="
           record.enabled &&
-          Number(record.syncedVersion) > 0 &&
+          Number(record.onlineVersion) > 0 &&
           !record.requiresNamingMigration
         "
         :to="{
@@ -982,25 +1105,79 @@ watch(metadataContext, () => {
       :source="guideSource"
       :resume="resumeGuide"
       :scopes="availableScopes"
-      :can-menu="canGenerateMenu()"
-      :can-publish="allowed('preview') && allowed('sync')"
+      :can-preview="allowed('preview')"
+      :can-history="allowed('versions')"
+      :can-submit="allowed('submit')"
       :can-configure="allowed('saveOperations')"
       @fields="openFields"
       @operations="openOperations"
-      @sync="openPreview"
-      @menu="generateMenu"
+      @preview="openPreview"
+      @history="history"
+      @submit="submit"
       @saved="load"
       @close="guideOpen = false"
     />
   </Modal>
   <Modal
-    :open="!!screen"
-    :title="screen?.title + ' · 页面预览'"
+    :open="!!snapshot"
+    :title="`${snapshot?.title} · ${snapshotLabel || '页面预览'}`"
     :width="designModalWidth('60rem')"
     :footer="null"
-    @cancel="screen = undefined"
+    @cancel="snapshot = undefined"
   >
-    <PagePreview v-if="screen" :model="screen" />
+    <ModelSnapshot v-if="snapshot" :model="snapshot" />
+  </Modal>
+  <Modal
+    :open="!!reviewing"
+    :title="`${reviewing?.title} · 审核`"
+    :width="designModalWidth('60rem')"
+    :mask-closable="false"
+    :closable="!reviewBusy"
+    :keyboard="!reviewBusy"
+    @cancel="reviewing = undefined"
+  >
+    <ModelSnapshot v-if="reviewing" :model="reviewing" />
+    <Form
+      layout="vertical"
+      name="modelReview"
+      id="data-model-review"
+      data-form-id="data-model-review"
+      data-form-name="模型审核"
+    >
+      <Form.Item label="审核描述">
+        <Input.TextArea
+          v-model:value="opinion"
+          :disabled="reviewBusy"
+          :maxlength="1000"
+          placeholder="打回时请填写原因"
+        />
+      </Form.Item>
+    </Form>
+    <template #footer>
+      <Button :disabled="reviewBusy" @click="reviewing = undefined"
+        >取消</Button
+      >
+      <Button
+        v-if="allowed('reject')"
+        danger
+        :disabled="reviewBusy"
+        @click="review('reject')"
+        >打回</Button
+      >
+      <Button
+        v-if="allowed('approve')"
+        :disabled="reviewBusy"
+        @click="review('approve')"
+        >审核通过</Button
+      >
+      <Button
+        v-if="reviewing && canOnline(reviewing) && allowed('approveAndOnline')"
+        type="primary"
+        :loading="reviewBusy"
+        @click="review('approveAndOnline')"
+        >审核并上线</Button
+      >
+    </template>
   </Modal>
   <Modal
     width="32.5rem"
@@ -1055,11 +1232,22 @@ watch(metadataContext, () => {
     v-model:open="fieldsOpen"
     title="模型字段管理"
     :width="designModalWidth('72.5rem')"
-    :confirm-loading="fieldsSaving"
-    ok-text="保存字段清单"
-    @ok="saveFields"
+    :closable="!fieldsSaving"
+    :keyboard="!fieldsSaving"
+    :mask-closable="false"
   >
-    <template v-if="fieldsDraft">
+    <template #footer>
+      <Button :disabled="fieldsSaving" @click="fieldsOpen = false">关闭</Button>
+      <Button :loading="fieldsSaving" @click="saveFields()">保存草稿</Button>
+      <Button
+        v-if="allowed('submit')"
+        type="primary"
+        :disabled="fieldsSaving"
+        @click="saveFields(true)"
+        >保存并提审</Button
+      >
+    </template>
+    <div v-if="fieldsDraft" :inert="fieldsSaving || undefined">
       <Alert
         type="info"
         show-icon
@@ -1068,7 +1256,20 @@ watch(metadataContext, () => {
       />
       <div class="mb-3 flex flex-wrap items-center gap-3">
         <Button type="primary" @click="editField()">新增字段</Button>
-        <span>定义版本 {{ fieldsDraft.expectedVersion }}</span>
+        <Button
+          v-if="fieldModel && allowed('versions')"
+          @click="history(fieldModel)"
+          >历史版本</Button
+        >
+        <span v-if="fieldModel?.baseVersion">
+          基础版本 {{ formatVersionLabel(fieldModel.baseVersion, fieldModel.baseVersionAt) }}
+        </span>
+        <span v-if="fieldModel?.onlineVersion">
+          当前线上 {{ formatVersionLabel(fieldModel.onlineVersion, fieldModel.onlineVersionAt) }}
+        </span>
+        <span v-if="fieldModel?.rejectionReason"
+          >打回原因：{{ fieldModel.rejectionReason }}</span
+        >
       </div>
       <div v-if="newFields.length" class="mb-3">
         <Switch v-model:checked="includeNew" /> 按所选用途将新增字段加入标准操作
@@ -1123,7 +1324,7 @@ watch(metadataContext, () => {
           </span>
         </div>
         <span
-          >保存后请检查“操作设置”中各项操作是否包含新增字段，再点“检查变更”确认生效。</span
+          >保存后请检查“操作设置”中各项操作是否包含新增字段，确认后提交审核。</span
         >
       </div>
       <Table
@@ -1189,7 +1390,7 @@ watch(metadataContext, () => {
           </template>
         </template>
       </Table>
-    </template>
+    </div>
   </Modal>
 
   <Modal
@@ -1240,8 +1441,16 @@ watch(metadataContext, () => {
         <Form.Item label="允许留空">
           <Switch v-model:checked="rowDraft.nullable" />
         </Form.Item>
-        <Form.Item v-if="['STRING','INTEGER','BIG_INTEGER','UUID'].includes(rowDraft.type)" label="租户内唯一">
-          <Switch v-model:checked="rowDraft.uniqueValue" aria-label="租户内唯一" />
+        <Form.Item
+          v-if="
+            ['STRING', 'INTEGER', 'BIG_INTEGER', 'UUID'].includes(rowDraft.type)
+          "
+          label="租户内唯一"
+        >
+          <Switch
+            v-model:checked="rowDraft.uniqueValue"
+            aria-label="租户内唯一"
+          />
           <span class="ml-2 text-xs">非空值不得重复，生效后不能直接取消</span>
         </Form.Item>
         <Form.Item label="数据权限组">
@@ -1404,7 +1613,7 @@ watch(metadataContext, () => {
       </div>
       <details :key="rowIndex" class="mb-3">
         <summary class="cursor-pointer">高级设置（系统对接）</summary>
-        <p class="my-2">系统自动填写，保存字段清单后两项均不能修改。</p>
+        <p class="my-2">系统自动填写，保存草稿后两项均不能修改。</p>
         <Form.Item
           label="稳定字段标识"
           extra="小写字母开头，可包含小写字母、数字和下划线，最多 48 位"
@@ -1528,12 +1737,7 @@ watch(metadataContext, () => {
     v-model:open="previewOpen"
     title="检查变更"
     :width="designModalWidth('56.25rem')"
-    :confirm-loading="syncing"
-    ok-text="确认生效"
-    :ok-button-props="{
-      disabled: !preview || preview.risks.length > 0 || !allowed('sync'),
-    }"
-    @ok="sync"
+    :footer="null"
   >
     <template v-if="preview">
       <Alert
@@ -1542,7 +1746,7 @@ watch(metadataContext, () => {
         :message="
           preview.risks.length > 0
             ? '这些变更可能影响已有数据，暂时无法生效。请联系管理员处理下方问题。'
-            : '检查变更后，点击下方按钮使新设置生效'
+            : '结构检查通过。请提交审核，审核通过后可发布上线。'
         "
       />
       <p class="my-3">
@@ -1559,7 +1763,7 @@ watch(metadataContext, () => {
       <details class="mb-3">
         <summary class="cursor-pointer">查看技术详情</summary>
         <p class="break-all">
-          定义版本 {{ preview.definitionVersion }} · 指纹
+          结构指纹
           {{ preview.fingerprint }}
         </p>
         <pre class="max-h-80 overflow-auto rounded bg-gray-100 p-3">{{
@@ -1578,10 +1782,28 @@ watch(metadataContext, () => {
     :footer="null"
   >
     <Spin :spinning="operationsLoading">
+      <div v-if="operationModel" class="mb-3 flex flex-wrap items-center gap-3">
+        <Button v-if="allowed('versions')" @click="history(operationModel)"
+          >历史版本</Button
+        >
+        <span v-if="operationModel.baseVersion">
+          基础版本 {{ formatVersionLabel(operationModel.baseVersion, operationModel.baseVersionAt) }}
+        </span>
+        <span v-if="operationModel.onlineVersion">
+          当前线上 {{ formatVersionLabel(operationModel.onlineVersion, operationModel.onlineVersionAt) }}
+        </span>
+        <span v-if="operationModel.status === 'Review'">待审核，只读</span>
+        <span v-if="operationModel.rejectionReason"
+          >打回原因：{{ operationModel.rejectionReason }}</span
+        >
+      </div>
       <OperationsManager
         v-if="operationModel"
         :model="operationModel"
-        :editable="allowed('saveOperations')"
+        :editable="
+          operationModel.status === 'Draft' && allowed('saveOperations')
+        "
+        :submit="allowed('submit') ? submit : undefined"
         @saved="
           (model) => {
             revision++;
@@ -1711,7 +1933,7 @@ watch(metadataContext, () => {
         <Alert
           v-else-if="!operationsLoading"
           type="info"
-          message="还没有生效的操作，请先检查变更并确认生效。"
+          message="尚无线上操作。正式版本上线后可查看对接信息。"
         />
       </details>
     </Spin>

@@ -5,6 +5,7 @@ import {
   Service,
 } from '@levin/admin-framework';
 
+import type { DesignVersion } from '../views/design-versions';
 import { invalidateDataModelMetadata } from '../views/domain-data-dynamic-model/model-metadata';
 import { OAK_BASE_API_MODULE } from './_module';
 
@@ -75,6 +76,26 @@ export type DataModelContextVariable =
   | 'currentUserId';
 
 export interface DataModelDefinition {
+  /** version 用于并发控制，正式版本号只取自审核记录。 */
+  status?: 'Draft' | 'Review' | 'Approved';
+  baseVersion?: number | null;
+  latestVersion?: number | null;
+  onlineVersion?: number | null;
+  baseVersionAt?: string | null;
+  latestVersionAt?: string | null;
+  onlineVersionAt?: string | null;
+  changeDescription?: string | null;
+  submitter?: string | null;
+  rejectionReason?: string | null;
+  actionLogs?: Array<{
+    action: string;
+    actor: string;
+    time: string;
+    from?: string;
+    to?: string;
+    opinion?: string;
+    revision?: number;
+  }>;
   /** 当前生效版本与当前授权下的排序能力，执行时服务端重新验证。 */
   sortFields?: string[];
   createdAt?: string;
@@ -269,6 +290,7 @@ export interface DataModelSystemField {
 export type DataModelScopeKind = 'ORG' | 'PLATFORM' | 'PRIVATE' | 'TENANT';
 
 export interface SaveDataModelInput {
+  changeNote?: string;
   description?: string;
   key: string;
   name: string;
@@ -281,6 +303,7 @@ export interface SaveDataModelInput {
 }
 
 export interface SaveDataModelFieldsInput {
+  changeNote?: string;
   includeNewFields?: boolean;
   expectedVersion: number;
   fields: DataModelField[];
@@ -346,7 +369,16 @@ export interface GeneratedDataModelMenu {
 
 export type DataModelRecord = Record<string, unknown> & { id: string };
 
-// 对应 com.levin.oak.base.controller.BizDataModelController；所有写操作仍由后端校验管理员及行级范围。
+interface ModelWrite {
+  key: string;
+  expectedVersion: number;
+}
+
+interface ModelReview extends ModelWrite {
+  opinion?: string;
+}
+
+// 所有写操作由后端校验动作权限、数据范围和并发版本。
 @Service({
   basePath: '/DataModel',
   controllerClass: 'com.levin.oak.base.controller.BizDataModelController',
@@ -625,10 +657,11 @@ export class DataModelService extends RequestService {
     key: string,
     expectedVersion: number,
     operations: DataModelOperationDefinition[],
+    changeNote?: string,
   ): Promise<DataModelDefinition> {
     invalidateDataModelMetadata();
     return this.post<DataModelDefinition>('saveOperations', {
-      data: { key, expectedVersion, operations },
+      data: { key, expectedVersion, operations, changeNote },
     }).finally(invalidateDataModelMetadata);
   }
 
@@ -662,21 +695,75 @@ export class DataModelService extends RequestService {
     }).finally(invalidateDataModelMetadata);
   }
 
-  @CRUD.Op({ label: '同步结构', opRefTargetType: 'SingleRow' })
-  @ResAuthorize({
-    domain: 'com.levin.oak.base',
-    type: '系统数据-数据模型',
-    action: '同步结构',
-  })
-  async sync(
-    key: string,
-    expectedVersion: number,
-    fingerprint: string,
-  ): Promise<Record<string, unknown>> {
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '系统数据-数据模型', action: '查询' })
+  async versions(key: string) {
+    return this.post<DesignVersion[]>('versions', { data: { key } });
+  }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '系统数据-数据模型', action: '查询' })
+  async versionDetail(key: string, versionNo: number) {
+    return this.post<DataModelDefinition>('versionDetail', { data: { key, versionNo } });
+  }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '系统数据-数据模型', action: '维护字段' })
+  async beginDesign(data: ModelWrite & { versionNo: number }) {
     invalidateDataModelMetadata();
-    return this.post<Record<string, unknown>>('sync', {
-      data: { key, expectedVersion, fingerprint },
-    }).finally(invalidateDataModelMetadata);
+    return this.post<DataModelDefinition>('beginDesign', { data }).finally(
+      invalidateDataModelMetadata,
+    );
+  }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '系统数据-数据模型', action: '提审' })
+  async submit(data: ModelWrite & { changeNote: string }) {
+    invalidateDataModelMetadata();
+    return this.post<DataModelDefinition>('submit', { data }).finally(
+      invalidateDataModelMetadata,
+    );
+  }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '系统数据-数据模型', action: '审核' })
+  async reject(data: ModelWrite & { opinion: string }) {
+    invalidateDataModelMetadata();
+    return this.post<DataModelDefinition>('reject', { data }).finally(
+      invalidateDataModelMetadata,
+    );
+  }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '系统数据-数据模型', action: '审核' })
+  async approve(data: ModelReview) {
+    invalidateDataModelMetadata();
+    return this.post<DataModelDefinition>('approve', { data }).finally(
+      invalidateDataModelMetadata,
+    );
+  }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '系统数据-数据模型', action: '审核' })
+  async approveAndOnline(data: ModelReview & { fingerprint: string }) {
+    invalidateDataModelMetadata();
+    return this.post<DataModelDefinition>('approveAndOnline', { data }).finally(
+      invalidateDataModelMetadata,
+    );
+  }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '系统数据-数据模型', action: '上线' })
+  async previewOnline(key: string, versionNo?: number) {
+    return this.post<DataModelPreview>('previewOnline', { data: { key, versionNo } });
+  }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '系统数据-数据模型', action: '上线' })
+  async online(data: ModelWrite & { versionNo: number; fingerprint: string }) {
+    invalidateDataModelMetadata();
+    return this.post<DataModelDefinition>('online', { data }).finally(
+      invalidateDataModelMetadata,
+    );
+  }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '系统数据-数据模型', action: '下线' })
+  async offline(data: ModelWrite) {
+    invalidateDataModelMetadata();
+    return this.post<DataModelDefinition>('offline', { data }).finally(
+      invalidateDataModelMetadata,
+    );
   }
 
   @CRUD.Op({ label: '编辑记录', opRefTargetType: 'SingleRow' })

@@ -58,7 +58,7 @@
   },
   "modules/com_levin_oak_base/views/domain-data-dynamic-model/index.vue": {
     "操作归属待确认": 2,
-    "按条件读取": 2
+    "按条件读取": 3
   },
   "modules/com_levin_oak_base/views/domain-ssl-cert/index.vue": {
     "操作归属待确认": 1,
@@ -177,22 +177,23 @@
     "按条件读取": 1
   },
   "modules/com_levin_oak_base/views/report-center/index.vue": {
-    "按条件读取": 4
+    "操作归属待确认": 1,
+    "按条件读取": 3
   },
   "modules/com_levin_oak_base/views/report-data-source/index.vue": {
     "操作归属待确认": 1,
     "按条件读取": 1
   },
   "modules/com_levin_oak_base/views/report-designer/index.vue": {
-    "操作归属待确认": 9,
+    "操作归属待确认": 16,
     "按条件读取": 4
   },
   "modules/com_levin_oak_base/views/report-shared-dataset/index.vue": {
-    "操作归属待确认": 1,
+    "操作归属待确认": 2,
     "按条件读取": 2
   },
   "modules/com_levin_oak_base/views/report-view/index.vue": {
-    "操作归属待确认": 1
+    "操作归属待确认": 2
   },
   "modules/com_levin_oak_base/views/robot-notify-group/index.vue": {
     "按条件读取": 1

@@ -178,7 +178,7 @@ try {
           r.url().endsWith('/ReportDefinition/saveDraft'),
         );
         await page
-          .getByRole('button', { name: '保存设计', exact: true })
+          .getByRole('button', { name: '保存', exact: true })
           .click();
         assert.equal((await save).status(), 200);
         await page
@@ -195,7 +195,7 @@ try {
         assert.equal(after.draft.components[1].title, rounds[1][0].set.title);
         await assert.rejects(() => edit(rounds[0]), /版本已变化/);
         await page
-          .getByRole('button', { name: '预览已保存草稿', exact: true })
+          .getByRole('button', { name: '保存+预览', exact: true })
           .click();
         await page
           .locator('.ant-modal .report-responsive-table tbody tr')

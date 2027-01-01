@@ -185,7 +185,7 @@ describe('领域模型操作设置交互', () => {
     mocks.saveOperations.mockResolvedValue(saved);
     const wrapper = mountManager();
 
-    await clickButton(wrapper, '保存操作设置');
+    await clickButton(wrapper, '保存草稿');
     await flushPromises();
 
     expect(mocks.saveOperations).toHaveBeenCalledWith('invoice', 7, [
@@ -200,9 +200,25 @@ describe('领域模型操作设置交互', () => {
     expect(submitted).not.toHaveProperty('responseFieldOptions');
     expect(submitted).not.toHaveProperty('queryInputOptions');
     expect(wrapper.emitted('saved')?.[0]).toEqual([saved]);
-    expect(mocks.success).toHaveBeenCalledWith(
-      '操作设置已保存，请检查变更并确认生效',
+    expect(mocks.success).toHaveBeenCalledWith('操作设置已保存到草稿');
+  });
+
+  it('保存并提审将说明和操作定义一次性提交', async () => {
+    const wrapper = mountManager();
+    const submit = vi.fn(async (_model, save) => {
+      await save('增加采购记录筛选');
+    });
+    await wrapper.setProps({ submit });
+    await clickButton(wrapper, '保存并提审');
+    await flushPromises();
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(mocks.saveOperations).toHaveBeenCalledExactlyOnceWith(
+      'invoice',
+      7,
+      [expect.objectContaining({ code: 'QUERY' })],
+      '增加采购记录筛选',
     );
+    expect(wrapper.emitted('saved')).toBeUndefined();
   });
 
   it('保存失败时报告错误并保留未保存状态，不发出 saved 事件', async () => {
@@ -210,7 +226,7 @@ describe('领域模型操作设置交互', () => {
     mocks.saveOperations.mockRejectedValue(failure);
     const wrapper = mountManager();
 
-    await clickButton(wrapper, '保存操作设置');
+    await clickButton(wrapper, '保存草稿');
     await flushPromises();
 
     expect(mocks.recordFailure).toHaveBeenCalledWith(
@@ -225,7 +241,7 @@ describe('领域模型操作设置交互', () => {
   it('只读模式不提供新增或保存入口', () => {
     const wrapper = mountManager(false);
     expect(wrapper.text()).not.toContain('新增操作');
-    expect(wrapper.text()).not.toContain('保存操作设置');
+    expect(wrapper.text()).not.toContain('保存草稿');
     expect(mocks.saveOperations).not.toHaveBeenCalled();
   });
 
@@ -249,7 +265,7 @@ describe('领域模型操作设置交互', () => {
         ],
       } as DataModelDefinition,
     });
-    await clickButton(wrapper, '保存操作设置');
+    await clickButton(wrapper, '保存草稿');
     await flushPromises();
     expect(mocks.saveOperations).toHaveBeenCalledWith('invoice', 8, [
       expect.objectContaining({ code: 'DETAIL' }),
@@ -259,7 +275,7 @@ describe('领域模型操作设置交互', () => {
     await wrapper.setProps({
       model: { ...model(), version: undefined } as DataModelDefinition,
     });
-    await clickButton(wrapper, '保存操作设置');
+    await clickButton(wrapper, '保存草稿');
     expect(mocks.saveOperations).not.toHaveBeenCalled();
   });
 
@@ -269,7 +285,7 @@ describe('领域模型操作设置交互', () => {
     await clickButton(wrapper, '确认接口配置');
 
     expect(mocks.error).toHaveBeenCalledWith('请填写操作名称');
-    await clickButton(wrapper, '保存操作设置');
+    await clickButton(wrapper, '保存草稿');
     await flushPromises();
     expect(submittedOperations()).toHaveLength(1);
   });
@@ -286,7 +302,7 @@ describe('领域模型操作设置交互', () => {
     expect(mocks.error).toHaveBeenCalledWith(
       '请求定义必须是包含字符串 fields 数组的 JSON 对象',
     );
-    await clickButton(wrapper, '保存操作设置');
+    await clickButton(wrapper, '保存草稿');
     await flushPromises();
     expect(submittedOperation().requestDefinition).toEqual({
       fields: ['status'],
@@ -316,7 +332,7 @@ describe('领域模型操作设置交互', () => {
       await clickButton(wrapper, '简单查询');
       if (combined) await clickButton(wrapper, '组合查询');
       await clickButton(wrapper, '确认接口配置');
-      await clickButton(wrapper, '保存操作设置');
+      await clickButton(wrapper, '保存草稿');
       await flushPromises();
       const saved = submittedOperation();
       expect(saved.queryInputs).toEqual(query.queryInputs);
@@ -350,7 +366,7 @@ describe('领域模型操作设置交互', () => {
     await clickButton(wrapper, '组合查询');
     await clickButton(wrapper, '简单查询');
     await clickButton(wrapper, '确认接口配置');
-    await clickButton(wrapper, '保存操作设置');
+    await clickButton(wrapper, '保存草稿');
     expect(submittedOperation().hiddenConditions).toEqual({
       orgId: 'authorizedOrgIds',
     });
@@ -490,7 +506,7 @@ describe('领域模型操作设置交互', () => {
     const wrapper = mountManager(true, source);
     await clickButton(wrapper, '配置');
     await clickButton(wrapper, '确认接口配置');
-    await clickButton(wrapper, '保存操作设置');
+    await clickButton(wrapper, '保存草稿');
     await flushPromises();
 
     expect(submittedOperation().assignments).toEqual({

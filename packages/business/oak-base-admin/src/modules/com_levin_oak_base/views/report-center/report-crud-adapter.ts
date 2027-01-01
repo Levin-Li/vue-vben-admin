@@ -2,6 +2,8 @@ import {captureWriteEvidence} from '@levin/admin-framework/framework-commons/age
 import type { CrudApiService } from '@levin/admin-framework/framework-commons/shared/types';
 import type { ReportDefinitionManagementService, ReportManagementInfo, ReportManagementSummary } from '../../api/report-definition-management-service';
 
+import { formatVersionLabel } from '../design-versions/version-time';
+
 // 不同 JSON 转换器可能返回枚举名称或名称与中文描述的组合；未知值保留以便失败关闭。
 const reportStatusNames = new Map([
   ['Draft-草稿', 'Draft'],
@@ -18,9 +20,24 @@ export function reportStatus(value?: string) {
   return value ? reportStatusNames.get(value) ?? value : value;
 }
 
+function versionSummary(info: ReportManagementSummary) {
+  return {
+    onlineApprovedAt: info.onlineApprovedAt, baseApprovedAt: info.baseApprovedAt,
+    latestApprovedAt: info.latestApprovedAt, hasDraft: info.hasDraft, latestApprovedVersion: info.latestApprovedVersion,
+    onlineVersion: info.onlineVersion, baseVersion: info.baseVersion,
+    changeDescription: info.changeDescription, rejectionReason: info.rejectionReason,
+  };
+}
+
 // 标准 CRUD 只接触基本信息；设计内容和菜单绑定始终留在专用接口。
 function basicRecord(info: ReportManagementInfo) {
   return {
+    ...versionSummary(info),
+    // CRUD 详情按单字段展示，合并正式号与时间，避免直接展示内部修订号。
+    baseApprovedAt: info.hasDraft === false ? '无草稿' : info.baseVersion
+      ? formatVersionLabel(info.baseVersion, info.baseApprovedAt) : '首次设计',
+    latestApprovedAt: info.latestApprovedVersion ? formatVersionLabel(info.latestApprovedVersion, info.latestApprovedAt) : '暂无',
+    onlineApprovedAt: info.onlineVersion ? formatVersionLabel(info.onlineVersion, info.onlineApprovedAt) : '未上线',
     reportId: info.reportId,
     name: info.name,
     tenantId: info.tenantId,
@@ -78,6 +95,7 @@ export function createReportCrudAdapter(service: ReportDefinitionManagementServi
       if (normalList && sequence === listSequence) tenants = new Map(query.tenantId
         ? items.map((item) => [item.reportId, String(query.tenantId)]) : []);
       return { pageIndex: requestedPage, pageSize: size, totals: total ?? 0, items: items.map((row) => ({
+        ...versionSummary(row),
         reportId: row.reportId, name: row.name, tenantId: row.tenantId, orgId: row.orgId, enable: row.enable, editable: row.editable,
         ...(row.tenantId && tenantNames.has(row.tenantId) ? { tenantName: tenantNames.get(row.tenantId) } : {}),
         ...(query.tenantId ? { __selectedTenant: String(query.tenantId) } : {}),

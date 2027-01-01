@@ -414,3 +414,57 @@ test('共享请求按真实服务契约区分条件读取、完成后刷新和�
   contract('查询');
   assert.throws(() => scan(root), /契约/);
 });
+
+test('按契约确认的自定义读取动作可追踪到组件回调，不因此扩大菜单权限', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'menu-reader-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const mod = join(
+    root,
+    'packages/business/oak-base-admin/src/modules/com_levin_oak_base',
+  );
+  mkdirSync(join(mod, 'views/example'), { recursive: true });
+  mkdirSync(join(mod, 'api'));
+  const key = 'modules/com_levin_oak_base/views/example/index.vue';
+  writeFileSync(
+    join(mod, 'views/example/index.vue'),
+    `<script setup lang="ts">
+    import {api} from '../../api/example-service';
+    const reader = computed(() => {
+      return { read: () => api.slice() };
+    });
+    </script><template><ResultTable :reader="reader"/></template>`,
+  );
+  writeFileSync(
+    join(mod, 'api/data-attr-contract.json'),
+    JSON.stringify({
+      policies: [{
+        pathPatterns: ['/com.levin.oak.base/V1/api/Example/slice'],
+        operation: 'app:Demo::预览',
+        methods: ['POST'],
+        groups: [],
+      }],
+    }),
+  );
+  const service = (tag, action = '预览') =>
+    writeFileSync(
+      join(mod, 'api/example-service.ts'),
+      `@Service({basePath:'/Example'}) class Example {
+        ${tag}
+        @ResAuthorize({domain:'app',type:'Demo',action:'${action}'})
+        slice(){ return this.post('slice'); }
+      }
+      export const api=new Example();`,
+    );
+  service('');
+  const unknown = scan(root).audit[key];
+  assert.deepEqual(unknown.dependencies, {});
+  assert.equal(unknown.triggers.length, 0);
+  service('/** @permissionUsage read */');
+  const known = scan(root).audit[key];
+  assert.deepEqual(known.dependencies, {});
+  assert.equal(known.triggers.length, 1, JSON.stringify(known));
+  assert.equal(known.triggers[0].ref, '/Example/slice');
+  assert.match(known.triggers[0].action, /:reader/);
+  service('/** @permissionUsage read */', '另一个动作');
+  assert.throws(() => scan(root), /契约/);
+});

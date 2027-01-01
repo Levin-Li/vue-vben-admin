@@ -1,5 +1,17 @@
 # 报表中心前端实现说明
 
+## 正式版本与独立上线
+
+列表进入设计时，`report-list-return.ts` 通过 `captureListView()` 取得普通列表的一次性内存快照。仅在同一授权上下文直接返回原完整路径时，重建的列表才通过 `initialListView` 在首次查询前恢复筛选、排序和分页。已缓存的列表只刷新数据。查询值不进入路由或浏览器存储。
+
+管理列表和设计器共用 `report-center/report-version-dialogs.vue`，通过 `design-versions` 显示正式编号、精确到毫秒的审核时间、变更说明和审核描述，按当次权限提供预览及回滚。列表和详情分别读取 `onlineApprovedAt`、`latestApprovedAt` 和 `baseApprovedAt`。预览页面、图表查询与分页请求携带同一个 `historyRevision` 和并发条件，切换身份或关闭后丢弃旧响应。
+
+设计器提供“保存”“保存+预览”“保存+提审”。“保存+预览”仅在有修改时写入，校验回读的报表、归属、乐观锁、修订号及设计内容后才查询。整页预览窗口可以提交当前有效的草稿审核，局部、过期及只读预览禁止提交。通过“分辨率与兼容检查”打开 `ReportViewport`，切换视口沿用筛选和实际结果。
+
+设计器先读 `getDraft`，待审时不申请租约。没有草稿时用 `designVersions` 选版，确认后调用 `startDraft` 并回读。保存走 `saveDraft`，未保存的修改和变更说明经 `saveAndSubmit` 一次提交，已保存内容经 `submitReview` 提交。审核动作分别调用 `rejectReview`、`approveReview` 或 `approveAndOnline`。联合操作由服务端事务执行，前端不串行补做第二次写入。
+
+`onlineVersions` 提供可选快照，`online` 与 `rollbackPublished` 按所选快照切换线上，`offline` 单独下线。升级需配套完成服务端正式版本存储及存量版本迁移。可运行 `pnpm run check:report-types` 与 `pnpm exec vitest run report-designer.test.ts report-review-page.test.ts report-management.test.ts`，再按[使用指南](report-center.md#从设计草稿到正式上线)核对授权、菜单和实际数据。
+
 ## 查询定义与权限实现
 
 report-query-dataset.vue 组织四页签及独立连接/表达式弹窗。report-condition-tree-editor/node 是公共树控件，report-query-boolean 是 op/args 适配器，report-query-value 和 report-query-case 递归编辑取值、函数及分支。旧 groupPath/negated 路径由 report-logic-editor 适配同一树；未分组的历史身份条件仍独立相与。新增条件自动编辑，取消恢复添加前快照。图表、数据集、页面变量各有取消快照，数据集独立确认后同步图表会话，取消图表不丢数据集。

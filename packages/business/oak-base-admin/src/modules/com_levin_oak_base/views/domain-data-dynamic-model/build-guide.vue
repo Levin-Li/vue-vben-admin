@@ -14,6 +14,7 @@ import {
   Spin,
 } from 'ant-design-vue';
 import { notifyApiErrorOnce } from '@levin/admin-framework/framework-commons/app/api';
+import { formatVersionLabel } from '../design-versions';
 import { dataModelService } from '../../api/data-model-service';
 import { copyStructure, newModelKey, templateFields } from './builder';
 import PagePreview from './page-preview.vue';
@@ -25,16 +26,18 @@ const props = defineProps<{
   scopes: { label: string; value: DataModelScopeKind }[];
   source?: DataModelDefinition;
   resume?: boolean;
-  canPublish: boolean;
-  canMenu: boolean;
+  canPreview: boolean;
+  canSubmit: boolean;
+  canHistory: boolean;
   canConfigure: boolean;
   revision: number;
 }>();
 const emit = defineEmits<{
   fields: [model: DataModelDefinition];
   operations: [model: DataModelDefinition];
-  sync: [model: DataModelDefinition];
-  menu: [model: DataModelDefinition];
+  preview: [model: DataModelDefinition];
+  submit: [model: DataModelDefinition];
+  history: [model: DataModelDefinition];
   saved: [];
   close: [];
 }>();
@@ -56,12 +59,6 @@ const templateLabel = computed(
       copy: '复制字段',
       blank: '空白表单',
     })[template.value] || '',
-);
-const current = computed(
-  () =>
-    model.value &&
-    model.value.syncedVersion === model.value.version &&
-    !!model.value.syncedVersion,
 );
 const templates = [
   { label: '采购申请', value: 'purchase' },
@@ -90,7 +87,7 @@ async function refresh() {
 watch(() => props.revision, refresh);
 onMounted(async () => {
   if (!props.source) {
-    choose('purchase');
+    choose('blank');
     return;
   }
   busy.value = true;
@@ -98,7 +95,7 @@ onMounted(async () => {
     const original = await dataModelService.getDefinition(props.source.key);
     if (props.resume) {
       model.value = original;
-      step.value = current.value ? 4 : 1;
+      step.value = original.status === 'Draft' ? 1 : 3;
     } else source.value = original;
   } catch (e) {
     problem.value = '读取原对象失败，请重新打开';
@@ -153,7 +150,7 @@ async function create() {
     size="small"
     :current="step"
     :items="
-      ['基本信息', '字段设置', '查询设置', '页面预览', '发布使用'].map(
+      ['基本信息', '字段设置', '查询设置', '页面预览', '提交审核'].map(
         (title) => ({ title }),
       )
     "
@@ -209,8 +206,34 @@ async function create() {
       </details>
     </Form>
     <div v-if="model" class="my-4">
-      <h3 class="mb-3">{{ model.title }}</h3>
-      <template v-if="step === 1">
+      <div class="mb-3 flex flex-wrap items-center gap-3">
+        <h3>{{ model.title }}</h3>
+        <span>{{
+          model.baseVersion
+            ? `基础版本 ${formatVersionLabel(model.baseVersion, model.baseVersionAt)}`
+            : '首次设计'
+        }}</span>
+        <span>{{
+          model.onlineVersion
+            ? `当前线上 ${formatVersionLabel(model.onlineVersion, model.onlineVersionAt)}`
+            : '未上线'
+        }}</span>
+        <Button v-if="canHistory" @click="emit('history', model)"
+          >历史版本</Button
+        >
+      </div>
+      <Alert
+        v-if="model.rejectionReason"
+        type="warning"
+        class="mb-3"
+        :message="`打回原因：${model.rejectionReason}`"
+      />
+      <Alert
+        v-if="model.status !== 'Draft'"
+        type="info"
+        message="当前内容只读，请返回列表查看设计状态。"
+      />
+      <template v-if="step === 1 && model.status === 'Draft'">
         <p>
           {{
             model.fields.length
@@ -220,7 +243,7 @@ async function create() {
         </p>
         <Button class="my-3" @click="emit('fields', model)">设置字段</Button>
       </template>
-      <template v-if="step === 2">
+      <template v-if="step === 2 && model.status === 'Draft'">
         <p>
           可查询的内容：{{
             model.fields
@@ -237,34 +260,19 @@ async function create() {
         >
       </template>
       <PagePreview v-if="step === 3" :model="model" />
-      <template v-if="step === 4">
+      <template v-if="step === 4 && model.status === 'Draft'">
         <Alert
           type="info"
-          :message="
-            current
-              ? '当前设置已生效，请将页面添加到菜单并分配权限。'
-              : '先检查变更，确认生效后才能添加菜单。'
-          "
+          message="提审后内容只读。审核通过时生成正式版本，发布上线后才会用于业务记录。"
         />
-        <Button
-          class="my-3"
-          v-if="!current && canPublish"
-          type="primary"
-          @click="emit('sync', model)"
-          >检查变更</Button
-        >
-        <Button
-          class="my-3"
-          v-if="current && canMenu"
-          :disabled="!model.enabled"
-          type="primary"
-          @click="emit('menu', model)"
-          >添加到菜单</Button
-        >
-        <p v-if="!model.enabled">请先在列表中启用模型。</p>
-        <p v-if="current">
-          添加菜单后即可选择角色并分配权限。已有菜单可以再次打开此步骤。
-        </p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <Button v-if="canPreview" @click="emit('preview', model)"
+            >检查变更</Button
+          >
+          <Button v-if="canSubmit" type="primary" @click="emit('submit', model)"
+            >提交审核</Button
+          >
+        </div>
       </template>
     </div>
   </Spin>
@@ -272,12 +280,17 @@ async function create() {
     <Button :disabled="busy" @click="emit('close')">{{
       model ? '退出引导' : '取消'
     }}</Button>
-    <Button v-if="step > 1" :disabled="busy" @click="step--">上一步</Button>
+    <Button
+      v-if="step > 1 && model?.status === 'Draft'"
+      :disabled="busy"
+      @click="step--"
+      >上一步</Button
+    >
     <Button v-if="step === 0" :loading="busy" type="primary" @click="create"
-      >保存并继续</Button
+      >保存草稿</Button
     >
     <Button
-      v-if="step > 0 && step < 4"
+      v-if="step > 0 && step < 4 && model?.status === 'Draft'"
       :disabled="busy || !model?.fields.length"
       type="primary"
       @click="step++"

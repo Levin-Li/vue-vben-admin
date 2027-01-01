@@ -453,7 +453,7 @@ onBeforeUnmount(() => { discard(); exportGeneration += 1; runtime.value.dispose(
   >
     <Teleport :to="headingTarget || 'body'" :disabled="!headingTarget">
     <div class="screen-tools" :class="{'in-heading':!!headingTarget}" role="group" aria-label="报表操作">
-      <button v-if="allowSimulation && !screenTarget" type="button" @click="simulation=true">真实数据模拟</button>
+      <button v-if="allowSimulation && !screenTarget" type="button" @click="simulation=true">分辨率与兼容检查</button>
       <slot name="heading-actions"><slot name="actions"></slot></slot>
       <Tooltip :title="fitScreen?'退出一屏':'一屏展示'" :trigger="['hover','focus']"><button type="button" class="report-tool" :aria-label="fitScreen?'退出一屏':'一屏展示'"
          :aria-pressed="fitScreen" @click="fitScreen=!fitScreen">

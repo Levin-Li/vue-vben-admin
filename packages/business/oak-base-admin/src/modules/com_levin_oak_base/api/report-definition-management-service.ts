@@ -306,6 +306,15 @@ export interface ReportGradient {
 }
 
 export interface ReportManagementSummary {
+  hasDraft?: boolean;
+  latestApprovedVersion?: null | number;
+  latestApprovedAt?: null | string;
+  onlineApprovedAt?: null | string;
+  baseApprovedAt?: null | string;
+  onlineVersion?: null | number;
+  baseVersion?: null | number;
+  changeDescription?: null | string;
+  rejectionReason?: null | string;
   tenantId?: null | string;
   enable?: boolean;
   editable?: boolean;
@@ -338,12 +347,18 @@ export interface ReportManagementPage {
 }
 
 export interface ReportPublicationVersion {
+  reviewDescription?: null | string;
+  baseApprovedAt?: null | string;
   revision: number;
-  draftVersion: number;
+  baseVersion?: null | number;
+  changeDescription?: null | string;
+  online?: boolean;
+  latest?: boolean;
+  draftVersion?: number;
   recordedAt?: null | string;
   operator?: null | string;
   rollbackFrom?: null | number;
-  baseline: boolean;
+  baseline?: boolean;
 }
 
 export interface ReportVersion {
@@ -365,6 +380,11 @@ export interface SaveReportDraftInput extends ReportVersion {
   leaseId: string;
   menuId?: null | string;
   name: string;
+}
+
+function reportActionTarget(data: ReportVersion) {
+  return { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion,
+    ...(data.tenantId ? { targetTenantId: data.tenantId } : {}) };
 }
 
 // 权限元数据对应报表定义管理控制器，后端仍独立校验租户、组织和菜单绑定。
@@ -506,49 +526,81 @@ export class ReportDefinitionManagementService extends ReportRequestService {
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '提交审核' })
   @CRUD.Op({ label: '提交审核', visibleOn: "(draftReviewStatus == 'Draft' || draftReviewStatus == 'AuditRejected')" })
-  async submitReview(data: ReportVersion): Promise<void> {
-    await this.post('submitReview', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion, ...(data.tenantId ? { targetTenantId: data.tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
+  async submitReview(data: ReportVersion, changeDescription: string): Promise<void> {
+    await this.post('submitReview', { data: { ...reportActionTarget(data), changeDescription }, ...(this.silentErrors ? { __silentError: true } : {}) });
+  }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '提交审核' })
+  @CRUD.Op({ label: '保存并提审' })
+  async saveAndSubmit(data: SaveReportDraftInput & { changeDescription: string }): Promise<void> {
+    await this.post('saveAndSubmit', { data, ...(this.silentErrors ? { __silentError: true } : {}) });
+  }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '审核通过' })
+  @CRUD.Op({ label: '审核并上线', visibleOn: "draftReviewStatus == 'AuditPending'" })
+  async approveAndOnline(data: ReportVersion, remark?: string): Promise<void> {
+    await this.post('approveAndOnline', { data: { ...reportActionTarget(data), remark }, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '审核通过' })
   @CRUD.Op({ label: '审核通过', visibleOn: "draftReviewStatus == 'AuditPending'" })
   async approveReview(data: ReportVersion, remark?: string): Promise<void> {
-    await this.post('approveReview', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion, remark, ...(data.tenantId ? { targetTenantId: data.tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
+    await this.post('approveReview', { data: { ...reportActionTarget(data), remark }, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '审核拒绝' })
-  @CRUD.Op({ label: '审核拒绝', visibleOn: "draftReviewStatus == 'AuditPending'" })
-  async rejectReview(data: ReportVersion, remark?: string): Promise<void> {
-    await this.post('rejectReview', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion, remark, ...(data.tenantId ? { targetTenantId: data.tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
+  @CRUD.Op({ label: '打回', visibleOn: "draftReviewStatus == 'AuditPending'" })
+  async rejectReview(data: ReportVersion, remark: string): Promise<void> {
+    await this.post('rejectReview', { data: { ...reportActionTarget(data), remark }, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '删除' })
   @CRUD.Op({ label: '删除报表草稿', visibleOn: "(draftReviewStatus == 'Draft' || draftReviewStatus == 'AuditRejected') && publishedVersion == null" })
   async deleteDraft(data: ReportVersion): Promise<void> {
-    await this.post('deleteDraft', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion, ...(data.tenantId ? { targetTenantId: data.tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
+    await this.post('deleteDraft', { data: reportActionTarget(data), ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
-  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '查看详情' })
+  /** @permissionUsage read */
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })
+  async designVersions(reportId: string, tenantId?: string): Promise<ReportPublicationVersion[]> {
+    return this.post('designVersions', { data: { reportId, ...(tenantId ? { tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
+  }
+
+  /** @permissionUsage read */
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '发布' })
+  async onlineVersions(reportId: string, tenantId?: string): Promise<ReportPublicationVersion[]> {
+    return this.post('onlineVersions', { data: { reportId, ...(tenantId ? { tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
+  }
+
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '更新' })
+  @CRUD.Op({ label: '选择基础版本' })
+  async startDraft(data: ReportVersion, historyRevision: number): Promise<void> {
+    await this.post('startDraft', { data: { ...reportActionTarget(data), historyRevision }, ...(this.silentErrors ? { __silentError: true } : {}) });
+  }
+
+  /** @permissionUsage read */
+  @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '历史版本' })
+  @CRUD.Op({ label: '历史版本' })
   async history(reportId: string, tenantId?: string): Promise<ReportPublicationVersion[]> {
     return this.post('history', { data: { reportId, ...(tenantId ? { tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '发布' })
-  @CRUD.Op({ label: '恢复历史版本' })
+  @CRUD.Op({ label: '回滚到此版本' })
   async rollbackPublished(data: ReportVersion, historyRevision: number): Promise<void> {
-    await this.post('rollbackPublished', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion, historyRevision, ...(data.tenantId ? { targetTenantId: data.tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
+    await this.post('rollbackPublished', { data: { ...reportActionTarget(data), historyRevision }, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '下线' })
   @CRUD.Op({ label: '下线', visibleOn: "publishedOnline == true" })
   async offline(data: ReportVersion): Promise<void> {
-    await this.post('offline', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion, ...(data.tenantId ? { targetTenantId: data.tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
+    await this.post('offline', { data: reportActionTarget(data), ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 
   @ResAuthorize({ domain: 'com.levin.oak.base', type: '平台数据-报表定义', action: '发布' })
-  @CRUD.Op({ label: '重新上线', visibleOn: "publishedOnline == false && publishedVersion != null" })
-  async online(data: ReportVersion): Promise<void> {
-    await this.post('online', { data: { id: data.reportId, expectedLock: data.expectedLock, expectedDefinitionVersion: data.expectedDefinitionVersion, ...(data.tenantId ? { targetTenantId: data.tenantId } : {}) }, ...(this.silentErrors ? { __silentError: true } : {}) });
+  @CRUD.Op({ label: '发布上线', visibleOn: "latestApprovedVersion != null" })
+  async online(data: ReportVersion, historyRevision: number): Promise<void> {
+    await this.post('online', { data: { ...reportActionTarget(data), historyRevision }, ...(this.silentErrors ? { __silentError: true } : {}) });
   }
 }
 

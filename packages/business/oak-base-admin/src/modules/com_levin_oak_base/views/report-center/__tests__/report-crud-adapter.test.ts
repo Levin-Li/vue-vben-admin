@@ -37,8 +37,9 @@ describe('报表基本信息 CRUD 适配', () => {
     expect(service.list).toHaveBeenCalledWith({ pageIndex: 1, pageSize: 20, name: '报表' });
     const details = await adapter.retrieve!({ reportId: 'report' });
     expect(Object.keys(details).sort()).toEqual([
-      'definitionVersion', 'draftReviewStatus', 'editable', 'menuBound', 'name', 'optimisticLock', 'orgId',
-      'publishedOnline', 'publishedVersion', 'reportId', 'tenantId',
+      'baseApprovedAt', 'baseVersion', 'changeDescription', 'definitionVersion', 'draftReviewStatus', 'editable', 'hasDraft',
+      'latestApprovedAt', 'latestApprovedVersion', 'menuBound', 'name', 'onlineApprovedAt', 'onlineVersion', 'optimisticLock', 'orgId',
+      'publishedOnline', 'publishedVersion', 'rejectionReason', 'reportId', 'tenantId',
     ]);
     expect(details).not.toHaveProperty('draft');
     expect(details).not.toHaveProperty('menuId');

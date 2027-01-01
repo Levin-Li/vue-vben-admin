@@ -7,6 +7,10 @@ import type { ReportDataset, ReportManagementInfo, ReportPageDesign, ReportSourc
 import type { ReportReader, ReportRuntimePage, ReportRuntimeQuery, SliceInput } from '../report-view/report-runtime';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from '../report-center/report-source-kind';
 
+import { formatVersionLabel } from '../design-versions';
+import ReportVersionDialogs from '../report-center/report-version-dialogs.vue';
+import { reportListPath } from '../report-center/report-list-return';
+import { reportStatus } from '../report-center/report-crud-adapter';
 import { releaseDesign, waitForRelease } from './release';
 import { computed, provide, onActivated, onBeforeUnmount, onMounted, onDeactivated, ref, watch } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
@@ -16,7 +20,7 @@ import { getApiErrorMessage, notifyApiErrorOnce } from '@levin/admin-framework/f
 import { globalOrgContextRevision } from '@levin/admin-framework/framework-commons/app/global-org-context-state';
 import { useRbacAccess } from '@levin/admin-framework/framework-commons/rbac-access';
 import { buildApiMethodPermissions } from '@levin/admin-framework/framework-commons/shared/crud-permissions';
-import { Alert, Button, Input, message, Modal, Popover, Spin, Tooltip } from 'ant-design-vue';
+import { Alert, Button, Input, message, Modal, Spin } from 'ant-design-vue';
 
 import { ReportDefinitionManagementService } from '../../api/report-definition-management-service';
 import { registerReportTenantViewBlocker, reportTenantView, reportTenantViewRevision, resetReportTenantView } from '../../api/report-request-service';
@@ -54,10 +58,22 @@ watch(() => user.userInfo, () => { resetReportTenantView(); userEpoch.value += 1
 const context = computed(() => JSON.stringify({ userEpoch: userEpoch.value, permissions: access.accessCodes,
   orgRevision: globalOrgContextRevision.value, sessionEpoch: sessionEpoch.value, reportTenantViewRevision: reportTenantViewRevision.value, tenantId: tenantId.value }));
 const current = ref<ReportManagementInfo>();
-const unregisterViewBlocker = registerReportTenantViewBlocker(() => !!current.value);
+const versions = ref<InstanceType<typeof ReportVersionDialogs>>();
+const unregisterViewBlocker = registerReportTenantViewBlocker(() => !!current.value || loading.value || !!versions.value?.isOpen());
+const submitEnabled = ref(false);
+const restoreEnabled = ref(false);
+const switching = ref(false);
+const pending = computed(() => reportStatus(current.value?.draftReviewStatus) === 'AuditPending');
+const canRollback = computed(() => restoreEnabled.value &&
+  hasPermission(buildApiMethodPermissions(service, 'rollbackPublished')));
+const canSubmit = computed(() => submitEnabled.value && !readonly.value && !blocked.value &&
+  ['Draft', 'AuditRejected'].includes(reportStatus(current.value?.draftReviewStatus) || '') &&
+  hasPermission(buildApiMethodPermissions(service, 'submitReview')) &&
+  (!dirty.value || hasPermission(buildApiMethodPermissions(service, 'saveAndSubmit'))));
+
 const catalog = ref<ReportSourceCatalog>({ sources: [], conditionSources: [], relations: [] });
 const design = ref<ReportPageDesign>(newReportDesign('新报表'));
-const designEditor = ref<{ selectedComponentId?:()=>string|undefined; isEditing?:()=>boolean; prepareSharedSource: (dataset: ReportDataset) => Promise<boolean>; openSimulator: (owner?: unknown) => void; openDesignPreview: () => void; catalogFor: (dataset?: ReportDataset) => ReportSourceCatalog }>();
+const designEditor = ref<{ selectedComponentId?:()=>string|undefined; isEditing?:()=>boolean; prepareSharedSource: (dataset: ReportDataset) => Promise<boolean>; catalogFor: (dataset?: ReportDataset) => ReportSourceCatalog }>();
 const loading = ref(false);
 const saving = ref(false);
 const readonly = ref(true);
@@ -71,29 +87,51 @@ const previewOpen = ref(false);
 const previewLoading = ref(false);
 const previewPage = ref<ReportRuntimePage>();
 const previewVersion = ref<ReportVersion>();
+const wholePreview = ref(false);
+const canSubmitPreview = computed(() => {
+  const version = previewVersion.value;
+  const draft = current.value;
+  return !!version && !!draft && wholePreview.value && previewOpen.value && !!previewPage.value
+    && canSubmit.value && previewReady.value && !dirty.value && !saveRejected.value
+    && version.reportId === draft.reportId && version.expectedLock === draft.optimisticLock
+    && version.expectedDefinitionVersion === draft.definitionVersion && (version.tenantId || '') === tenantId.value;
+});
 
-const history = ref<string[]>([]);
+const history = ref<Array<{ snapshot: string; saved: boolean }>>([]);
 const cursor = ref(-1);
 const canChangeHistory = computed(()=>!!current.value && !readonly.value && !blocked.value && !loading.value &&
-  !saving.value && !previewOpen.value && !imagePending.value && !externalMetadataLoading.value && !designEditor.value?.isEditing?.());
-function remember(snapshot:string) {
-  if (history.value[cursor.value]===snapshot) return;
-  const next = history.value.slice(0,cursor.value+1);
-  next.push(snapshot);
-  let size=0;
-  for(let i=next.length-1;i>=0;i--) {
-    size+=next[i]!.length;
-    if(i<next.length-1 && (size>4_000_000 || next.length-i>40)) {next.splice(0,i+1);break;}
-  }
-  history.value=next;
-  cursor.value=next.length-1;
+  !saving.value && !switching.value && !versions.value?.isOpen() && !previewLoading.value && !previewOpen.value && !imagePending.value && !externalMetadataLoading.value && !designEditor.value?.isEditing?.());
+function clearHistory() {
+  history.value = [];
+  cursor.value = -1;
 }
-function travel(offset:number) {
-  if(!canChangeHistory.value) return;
-  const snapshot=history.value[cursor.value+offset];
-  if(!snapshot) return;
-  cursor.value+=offset;
-  design.value=JSON.parse(snapshot);
+
+// 内存中的保存步骤随本次设计会话保留。普通输入仍按原有容量限制裁剪。
+function remember(snapshot: string, saved = false) {
+  const currentStep = history.value[cursor.value];
+  if (currentStep?.snapshot === snapshot) {
+    if (saved) currentStep.saved = true;
+    return;
+  }
+  const next = history.value.slice(0, cursor.value + 1);
+  next.push({ snapshot, saved });
+  let size = 0, edits = 0;
+  for (let i = next.length - 1; i >= 0; i--) {
+    const step = next[i]!;
+    if (step.saved) continue;
+    size += step.snapshot.length;
+    edits++;
+    if (i < next.length - 1 && (size > 4_000_000 || edits > 40)) next.splice(i, 1);
+  }
+  history.value = next;
+  cursor.value = next.length - 1;
+}
+function travel(offset: number) {
+  if (!canChangeHistory.value) return;
+  const step = history.value[cursor.value + offset];
+  if (!step) return;
+  cursor.value += offset;
+  design.value = JSON.parse(step.snapshot);
 }
 function shortcuts(event:KeyboardEvent) {
   if(inactive || !canChangeHistory.value || event.defaultPrevented || event.altKey || !(event.ctrlKey||event.metaKey)
@@ -241,7 +279,6 @@ async function copyShared(id: string, reference: boolean, finish: (id: string) =
 }
 const canPreview = computed(() => previewAvailable.value
   && hasPermission(buildApiMethodPermissions(service, 'getDraft'))
-  && hasPermission(buildApiMethodPermissions(service, 'acquireEditLease'))
   && hasPermission(buildApiMethodPermissions(previewService, 'page')));
 const canUseExternal = computed(() => !reportTenantView.value && (!tenantId.value || selectedTenantExternalAvailable.value) && externalDatasetAvailable.value && externalDatasetTypes.value.length > 0
   && hasPermission(buildApiMethodPermissions(service, 'designDataSources'))
@@ -307,12 +344,15 @@ async function acquireLease(id: string, serial: number) {
 // 参数只定位目标，实际身份、权限和数据范围由后端重新校验。
 async function load() {
   const serial = ++generation;
+  discardOnLeave = false;
   // 旧报表或旧身份下的预览及在途响应不能留在新上下文中。
+  versions.value?.close();
+  switching.value = submitEnabled.value = restoreEnabled.value = false;
   closePreview();
   closeShare();
   closeShared();
   const releasing = releaseLease();
-  history.value=[]; cursor.value=-1;
+  clearHistory();
   current.value = undefined;
   unresolvedSave = false;
   saving.value = false;
@@ -341,9 +381,13 @@ async function load() {
     const canReadListCatalog = hasPermission(buildApiMethodPermissions(service, 'catalog'));
     const capabilityRequest = canReadListCatalog ? service.capabilities()
       : canReadDesignCatalog ? service.designCapabilities(tenantId.value || undefined) : Promise.reject(new Error('无设计权限'));
-    const capabilities = await capabilityRequest.catch(() => ({ writeEnabled: false, savedPreviewEnabled: false, selectedTenantOperations: undefined, siteLocalSharedEnabled: false, externalDatasetAvailable: false, externalDatasetTypes: [], selectedTenantExternalAvailable: false }));
+    const capabilities: Awaited<ReturnType<typeof service.capabilities>> = await capabilityRequest.catch(() => ({ menuGenerationEnabled: false, writeEnabled: false, savedPreviewEnabled: false, selectedTenantOperations: undefined, siteLocalSharedEnabled: false, externalDatasetAvailable: false, externalDatasetTypes: [], selectedTenantExternalAvailable: false }));
     if (serial !== generation || inactive) return;
     previewAvailable.value = capabilities.savedPreviewEnabled === true;
+    submitEnabled.value = capabilities.writeEnabled === true && (reportTenantView.value
+      ? capabilities.siteLocalReviewEnabled === true : !tenantId.value || capabilities.selectedTenantOperations?.review === true);
+    restoreEnabled.value = capabilities.writeEnabled === true && (reportTenantView.value
+      ? capabilities.siteLocalRestoreEnabled === true : !tenantId.value || capabilities.selectedTenantOperations?.restore === true);
     siteLocalSharedEnabled.value = capabilities.siteLocalSharedEnabled === true;
     selectedTenantSharedEnabled.value = capabilities.selectedTenantOperations?.shared === true;
     // 以服务端能力为入口；来源目录、保存与查询仍由后端逐次授权。
@@ -357,7 +401,36 @@ async function load() {
     if (!capabilities.writeEnabled) readonlyNotice.value = '当前报表写入暂不可用，设计仅供查看。';
     else if (!canEdit) readonlyNotice.value = '当前账号无权修改报表设计，设计仅供查看。';
     else if (!canReadCatalog) readonlyNotice.value = '当前账号无法查看数据源目录，设计仅供查看。';
-    if (capabilities.writeEnabled && canEdit && canReadCatalog) {
+    const targetTenant = tenantId.value || undefined;
+    const [initial, available] = await Promise.all([targetTenant ? service.getDraft(reportId.value, targetTenant) : service.getDraft(reportId.value),
+      targetTenant ? (canReadDesignCatalog ? service.designCatalog(targetTenant) : Promise.resolve({ sources: [], conditionSources: [], relations: [] }))
+        : canReadListCatalog ? service.catalog() : canReadDesignCatalog ? service.designCatalog() : Promise.resolve({ sources: [], conditionSources: [], relations: [] })]);
+    if (serial !== generation || inactive) return;
+    // 目录缺失或格式无效时不能渲染设计器，更不能把空响应视为授权目录。
+    if (!available || !Array.isArray(available.sources) || !Array.isArray(available.conditionSources)
+      || !Array.isArray(available.relations)) throw new Error('报表数据源目录不可用');
+    let draft = initial;
+    if (initial.reportId !== reportId.value || (targetTenant && initial.tenantId != null && initial.tenantId !== targetTenant))
+      throw Error('报表归属已变化，请重新打开');
+    const writable = capabilities.writeEnabled && canEdit && canReadCatalog;
+    if (initial.hasDraft === false && initial.latestApprovedVersion && writable) {
+      // 先选择基础版本。取消、关闭或切换身份均不创建草稿，也不占用租约。
+      const target = draftTarget(initial);
+      const picked = await versions.value?.pick(target, 'base');
+      if (serial !== generation || inactive) return;
+      if (!picked) { await router.push(reportListPath(router)); return; }
+      await service.startDraft(target, picked.revision);
+      if (serial !== generation || inactive) return;
+      draft = await service.getDraft(initial.reportId, targetTenant);
+      if (serial !== generation || inactive) return;
+      if (!draft.hasDraft || !draft.draft || draft.baseVersion !== picked.revision) throw Error('基础版本已变化，请重新打开设计');
+    }
+    if (draft.reportId !== reportId.value || (targetTenant && draft.tenantId != null && draft.tenantId !== targetTenant))
+      throw Error('报表归属已变化，请重新打开');
+    const status = reportStatus(draft.draftReviewStatus);
+    if (status === 'AuditPending') readonlyNotice.value = '待审核，仅可查看已提交的设计。';
+    else if (status && !['Draft', 'AuditRejected'].includes(status)) readonlyNotice.value = '当前无可编辑的草稿。';
+    else if (writable) {
       try { if (!await acquireLease(reportId.value, serial)) return; }
       catch (cause) {
         if (serial !== generation) return;
@@ -367,14 +440,7 @@ async function load() {
         }
       }
     }
-    const targetTenant = tenantId.value || undefined;
-    const [draft, available] = await Promise.all([targetTenant ? service.getDraft(reportId.value, targetTenant) : service.getDraft(reportId.value),
-      targetTenant ? (canReadDesignCatalog ? service.designCatalog(targetTenant) : Promise.resolve({ sources: [], conditionSources: [], relations: [] }))
-        : canReadListCatalog ? service.catalog() : canReadDesignCatalog ? service.designCatalog() : Promise.resolve({ sources: [], conditionSources: [], relations: [] })]);
     if (serial !== generation || inactive) return;
-    // 目录缺失或格式无效时不能渲染设计器，更不能把空响应视为授权目录。
-    if (!available || !Array.isArray(available.sources) || !Array.isArray(available.conditionSources)
-      || !Array.isArray(available.relations)) throw new Error('报表数据源目录不可用');
     current.value = draft;
     loadedContext = context.value;
     loadedReportId = reportId.value;
@@ -385,20 +451,85 @@ async function load() {
       if (!dataset.sharedDatasetId && dataset.scopeConditions == null) syncScopeConditions(dataset, available);
     }
     savedSnapshot.value = JSON.stringify(design.value);
+    remember(savedSnapshot.value, true);
   } catch (cause) {
     if (serial === generation) { releaseLease(); error.value = '报表设计加载失败'; notifyApiErrorOnce(cause); }
   } finally { if (serial === generation) loading.value = false; }
 }
 
+function draftTarget(draft: ReportManagementInfo): ReportVersion {
+  return { reportId: draft.reportId, expectedLock: draft.optimisticLock,
+    expectedDefinitionVersion: draft.definitionVersion, ...(tenantId.value ? { tenantId: tenantId.value } : {}) };
+}
+
+async function showHistory() {
+  const draft = current.value;
+  if (!draft || saving.value || switching.value || !hasPermission(buildApiMethodPermissions(service, 'history'))) return;
+  const serial = generation;
+  const target = draftTarget(draft);
+  const valid = () => serial === generation && !inactive && current.value === draft;
+  try {
+    await versions.value?.history(target, canRollback.value ? async ({ revision, recordedAt }) => {
+      if (!valid() || !canRollback.value || switching.value || saving.value) return;
+      switching.value = true;
+      try {
+        await service.rollbackPublished(target, revision);
+        if (!valid()) return;
+        // 切换线上只推进乐观锁，禁止重载或替换本地画布、撤销记录和保存基线。
+        current.value = { ...draft, optimisticLock: target.expectedLock + 1, onlineVersion: revision,
+          onlineApprovedAt: recordedAt, publishedOnline: true };
+        message.success(`已切换线上版本至 ${formatVersionLabel(revision, recordedAt)}`);
+      } catch (cause) {
+        if (!valid()) return;
+        if (!isReportWriteRejected(cause)) blocked.value = true;
+        notifyApiErrorOnce(cause);
+      } finally { if (serial === generation) switching.value = false; }
+    } : undefined);
+  } catch (cause) { if (valid()) notifyApiErrorOnce(cause); }
+}
+
+async function requestReview(fromPreview = false) {
+  const preview = previewVersion.value;
+  if (fromPreview && !canSubmitPreview.value) return;
+  const draft = current.value;
+  if (!draft || !canSubmit.value || saving.value || switching.value || versions.value?.isOpen()) return;
+  if (!draft.menuId) { message.warning('请先在报表管理中生成菜单，再提交审核。'); return; }
+  const serial = generation;
+  const snapshot = JSON.stringify(design.value);
+  await versions.value?.changeNote(draft.changeDescription || '', fromPreview ? '提交审核' : '保存+提审', async note => {
+    if (fromPreview && (!canSubmitPreview.value || preview !== previewVersion.value)) throw Error('预览已失效，请重新打开');
+    if (serial !== generation || inactive || current.value !== draft || !canSubmit.value || !note.trim()
+        || JSON.stringify(design.value) !== snapshot) throw Error('设计已变化，请重新提交审核');
+    if (!await save(note.trim())) throw Error('未能提交审核，请检查报表配置和权限');
+  });
+}
+
+// JSON 对象的键顺序可能随数据库往返改变，数组顺序和所有业务值必须一致。
+function designContent(value: ReportPageDesign | null) {
+  // 与后端 normalizeLocalSource 一致。只忽略本项目实体的显式系统标记和空外部关联。
+  const normalized = value && Array.isArray(value.datasets) ? { ...value, datasets: value.datasets.map(dataset => {
+    if (dataset.dataSourceId != null && dataset.dataSourceId !== '__system__') return dataset;
+    const copy = { ...dataset };
+    delete copy.dataSourceId;
+    if (copy.externalRelations == null || (Array.isArray(copy.externalRelations) && copy.externalRelations.length === 0)) {
+      delete copy.externalRelations;
+    }
+    return copy;
+  }) } : value;
+  return JSON.stringify(normalized, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
+    ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item);
+}
+
 // 保存只提交设计与当前版本；成功后重新获取版本并保留请求期间的新修改。
-async function save() {
+async function save(changeDescription?: string) {
   const confirm=captureWriteEvidence();
   const draft = current.value;
   const held = lease;
-  if (!draft || !held || held.reportId !== draft.reportId || (held.tenantId || '') !== tenantId.value || readonly.value || blocked.value || saving.value) return;
+  if (!draft || !held || held.reportId !== draft.reportId || (held.tenantId || '') !== tenantId.value || readonly.value || blocked.value || saving.value || switching.value) return;
   if (externalMetadataLoading.value) return;
   if (imagePending.value) { message.warning('图片仍在处理中，请稍候'); return; }
-  const issues = validateReportDesign(design.value, catalog.value, (dataset) => designEditor.value?.catalogFor?.(dataset)
+  const submitSaved = !!changeDescription && !dirty.value;
+  const issues = submitSaved ? [] : validateReportDesign(design.value, catalog.value, (dataset) => designEditor.value?.catalogFor?.(dataset)
     || (isExternalReportDataSource(dataset.dataSourceId) || hasInvalidLocalExternalRelations(dataset)
       ? { sources: [], relations: [] } : catalog.value));
   if (issues.length) { message.warning(issues[0]); return; }
@@ -417,21 +548,44 @@ async function save() {
         item=>designEditor.value?.catalogFor?.(item)??catalog.value,valid);
       if(!accepted||!valid())return;
     }
-    await service.saveDraft({ reportId: draft.reportId, leaseId: held.id, expectedLock: draft.optimisticLock,
-      expectedDefinitionVersion: draft.definitionVersion, name: draft.name, menuId: draft.menuId || null,
-      design: JSON.parse(snapshot) as ReportPageDesign, ...(held.tenantId ? { tenantId: held.tenantId } : {}) });
+    const target = draftTarget(draft);
+    const input = { ...target, leaseId: held.id, name: draft.name, menuId: draft.menuId || null, design: proposed };
+    if (changeDescription) {
+      if (!valid() || !canSubmit.value) return;
+      if (submitSaved) await service.submitReview(target, changeDescription);
+      else await service.saveAndSubmit({ ...input, changeDescription });
+      if (serial !== generation || inactive) return;
+      closePreview();
+      readonly.value = true;
+      readonlyNotice.value = '待审核，仅可查看已提交的设计。';
+      savedSnapshot.value = snapshot;
+      current.value = undefined;
+      clearHistory();
+      message.success('已提交审核');
+      await releaseLease();
+      if (serial !== generation || inactive) return true;
+      saving.value = false;
+      try { await router.push(reportListPath(router)); }
+      catch { message.warning('已提交审核，请返回报表管理查看'); }
+      return true;
+    }
+    await service.saveDraft(input);
     if (serial !== generation || inactive) return;
     written = true;
     const latest = await (held.tenantId ? service.getDraft(draft.reportId, held.tenantId) : service.getDraft(draft.reportId));
     if (serial !== generation || inactive) return;
     if (latest.reportId !== draft.reportId || (held.tenantId && latest.tenantId !== held.tenantId)) throw Error('回读对象不符');
-    if (latest.optimisticLock !== draft.optimisticLock + 1 || latest.definitionVersion !== draft.definitionVersion + 1)
+    if (!latest.draft || latest.hasDraft === false || latest.optimisticLock !== draft.optimisticLock + 1 || latest.definitionVersion !== draft.definitionVersion + 1)
       throw new Error('报表版本已变化');
     const submitted = JSON.parse(snapshot) as ReportPageDesign;
     const confirmed = JSON.parse(snapshot) as ReportPageDesign;
     reconcileSavedScopeConditions(confirmed, submitted, latest.draft);
+    if (designContent(confirmed) !== designContent(latest.draft)) throw Error('回读的报表内容与提交内容不一致，请重新核对');
     reconcileSavedScopeConditions(design.value, submitted, latest.draft);
     savedSnapshot.value = JSON.stringify(confirmed);
+    const step = history.value[cursor.value];
+    if (step?.snapshot === snapshot && !step.saved) step.snapshot = savedSnapshot.value;
+    remember(savedSnapshot.value, true);
     current.value = latest;
     confirm?.(latest.reportId,latest.definitionVersion);
     message.success('报表设计已保存');
@@ -449,19 +603,21 @@ async function save() {
 }
 
 
-// 工具栏和画布共用同一份已保存状态；只在保存回读与当前工作副本一致后开启预览。
-const previewMenu = ref(false);
+// 只有显式点击可编辑态的保存并预览才可以触发保存。只读和未修改时只请求服务器快照。
 const dirty = computed(() => !current.value?.draft || JSON.stringify(design.value) !== savedSnapshot.value);
-const previewReady = computed(() => canPreview.value && !dirty.value && !saving.value && !loading.value
-  && !saveRejected.value && current.value?.reportId === reportId.value && loadedContext === context.value
+const previewReady = computed(() => canPreview.value && !saving.value && !loading.value && !switching.value
+  && current.value?.reportId === reportId.value && loadedContext === context.value
   && !blocked.value && !externalMetadataLoading.value && !imagePending.value && !designEditor.value?.isEditing?.());
-watch(previewReady, ready => { if (!ready) previewMenu.value = false; });
+const canOpenPreview = computed(() => previewReady.value && !previewLoading.value && !previewOpen.value
+  && !versions.value?.isOpen() && (dirty.value ? !readonly.value : !saveRejected.value));
 
-function choosePreview(simulate: boolean) {
-  previewMenu.value = false;
-  if (!previewReady.value) return;
-  if (simulate) designEditor.value?.openSimulator(user.userInfo?.id);
-  else void preview();
+async function saveAndPreview() {
+  if (!canOpenPreview.value) return;
+  const serial = generation;
+  if (!dirty.value) return preview();
+  if (!await save() || serial !== generation || inactive || !previewReady.value || dirty.value) return;
+  // save 已校验回读的报表、租户、乐观锁与修订号。直接用本次回读，不能再切换到其他草稿。
+  await preview(undefined, false, current.value);
 }
 
 // 整页预览和画布使用相同的只读接口。查询只提交已保存版本，不携带编辑内容。
@@ -511,11 +667,11 @@ async function savePreviewDataset(id:string,size:5|10) {
   if (await save()) await preview(id, true, current.value);
 }
 // 已保存草稿入口仍只读持久化版本。
-function closePreview() { previewGeneration += 1; previewOpen.value = false; previewLoading.value = false; previewPage.value = undefined; previewDataset.value = undefined; previewVersion.value = undefined; }
+function closePreview() { previewGeneration += 1; wholePreview.value = false; previewOpen.value = false; previewLoading.value = false; previewPage.value = undefined; previewDataset.value = undefined; previewVersion.value = undefined; }
 async function preview(datasetId?: string, tableOnly = false, committed?:typeof current.value) {
   if (!current.value || !canPreview.value || externalMetadataLoading.value) return;
   const serial = ++previewGeneration;
-  previewOpen.value = true; previewLoading.value = true; previewPage.value = undefined; previewVersion.value = undefined; previewDataset.value = undefined;
+  previewOpen.value = false; previewLoading.value = true; previewPage.value = undefined; previewVersion.value = undefined; previewDataset.value = undefined;
   try {
     const targetTenant = tenantId.value || undefined;
     const draft = committed ?? (targetTenant ? await service.getDraft(current.value.reportId, targetTenant) : await service.getDraft(current.value.reportId));
@@ -524,9 +680,10 @@ async function preview(datasetId?: string, tableOnly = false, committed?:typeof 
       throw new Error('报表归属已变化，请重新打开');
     // 整张报表只能打开当前设计对应的已保存版本，不能切换到其他会话刚写入的草稿。
     if (!datasetId) {
-      if (!previewReady.value) { closePreview(); return; }
+      if (!previewReady.value || dirty.value || saveRejected.value) { closePreview(); return; }
       if (draft.optimisticLock !== current.value.optimisticLock
-          || draft.definitionVersion !== current.value.definitionVersion) {
+          || draft.definitionVersion !== current.value.definitionVersion || !draft.draft
+          || designContent(draft.draft) !== designContent(current.value.draft)) {
         blocked.value = true;
         throw new Error('报表版本已变化，请重新打开');
       }
@@ -536,6 +693,8 @@ async function preview(datasetId?: string, tableOnly = false, committed?:typeof 
     const components = datasetId && !tableOnly ? (draft.draft?.components || []).filter((item) => !item.queryOnly && item.dataset === datasetId) : undefined;
     const page = datasetId && !components?.length ? await previewService.datasetPage(version, datasetId) : await savedPage(version);
     if (serial !== previewGeneration) return;
+    if (!datasetId && (!previewReady.value || dirty.value || saveRejected.value || current.value?.optimisticLock !== version.expectedLock
+        || current.value?.definitionVersion !== version.expectedDefinitionVersion)) { closePreview(); return; }
     if (datasetId && !components?.length) previewDataset.value = datasetId;
     if (components?.length) {
       const preview = datasetPreviewPage(page, components);
@@ -547,6 +706,8 @@ async function preview(datasetId?: string, tableOnly = false, committed?:typeof 
       previewPage.value = preview;
     } else previewPage.value = page;
     previewVersion.value = version;
+    wholePreview.value = !datasetId && !tableOnly;
+    previewOpen.value = true;
   } catch (cause) { if (serial === previewGeneration) { closePreview(); notifyApiErrorOnce(cause); } }
   finally { if (serial === previewGeneration) previewLoading.value = false; }
 }
@@ -577,8 +738,9 @@ const queryPreview = computed<ReportRuntimeQuery>(() => {
 
 // 离开或切换报表时确认未保存内容，避免无意丢失设计。
 let leaving=false;
+let discardOnLeave = false;
 function confirmLeave() {
-  if (saving.value) return false;
+  if (saving.value || switching.value) return false;
   if (!current.value || JSON.stringify(design.value) === savedSnapshot.value) return true;
   if(leaving || withinAgentOperation()) {
     if(!leaving) message.warning('有未保存的修改，请留在当前页面核对，不要重复导航');
@@ -587,7 +749,7 @@ function confirmLeave() {
   leaving=true;
   return new Promise<boolean>((resolve) => Modal.confirm({ width: '26rem', title: '放弃未保存的修改？',
     content: '离开后，本次尚未保存的报表设计将丢失。', okText: '放弃修改', cancelText: '继续编辑',
-    onOk: () => resolve(true), onCancel: () => resolve(false) })).finally(()=>{leaving=false});
+    onOk: () => { discardOnLeave = true; resolve(true); }, onCancel: () => resolve(false) })).finally(()=>{leaving=false});
 }
 // 助手仅能替换当前可编辑的画布副本。沿用设计器撤销历史和人工保存入口。
 const unbindEditor=bindReportEditor({
@@ -614,7 +776,9 @@ watch([reportId, context], () => { if (!inactive) void load(); }, { immediate: t
 function suspendDesigner() {
   if (inactive) return;
   inactive = true; generation += 1;
-  previewMenu.value = false;
+  clearHistory();
+  if (discardOnLeave) current.value = undefined;
+  versions.value?.close();
   closeShared();
   closeShare();
   if (saving.value) unresolvedSave = true;
@@ -658,15 +822,19 @@ onBeforeUnmount(() => {
   window.removeEventListener('pagehide', hideDesigner);
   window.removeEventListener('pageshow', restoreDesigner);
 });
-onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 1; closeShare(); releaseLease(); closePreview(); });
+onBeforeUnmount(() => { clearHistory(); unregisterViewBlocker(); inactive = true; generation += 1; closeShare(); releaseLease(); closePreview(); });
 </script>
 
 <template>
   <Page>
     <div class="report-designer-shell">
       <div class="report-designer-toolbar">
-        <Button @click="router.push('/clob/V1/ReportDefinition')"><template #icon><IconifyIcon icon="lucide:arrow-left" aria-hidden="true"/></template>返回报表管理</Button>
+        <Button @click="router.push(reportListPath(router))"><template #icon><IconifyIcon icon="lucide:arrow-left" aria-hidden="true"/></template>返回报表管理</Button>
         <strong v-if="current">{{ current.name }}</strong>
+        <span v-if="current">当前线上 {{ current.onlineVersion ? formatVersionLabel(current.onlineVersion, current.onlineApprovedAt) : '未上线' }}</span>
+        <span v-if="current && current.hasDraft !== false">{{ pending ? '待审核' : '草稿' }} · {{ current.baseVersion ? '基于 ' + formatVersionLabel(current.baseVersion, current.baseApprovedAt) : '首次设计' }}</span>
+        <Alert v-if="current?.rejectionReason" type="warning" class="report-designer-notice" show-icon :message="'打回意见　' + current.rejectionReason" />
+        <Alert v-if="pending && current?.changeDescription" type="info" class="report-designer-notice" :message="'变更说明　' + current.changeDescription" />
         <Alert v-if="error" class="report-designer-notice" type="error" show-icon :message="error" />
         <Alert v-if="current && readonly && !blocked" class="report-designer-notice" type="warning" show-icon :message="readonlyNotice" />
         <Alert v-if="current && catalogUnavailable" class="report-designer-notice" type="info" show-icon message="无数据源目录权限，部分名称将显示为标识。" />
@@ -674,28 +842,18 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
         <Alert v-if="blocked" class="report-designer-notice" type="warning" show-icon message="保存结果或租约需要重新核对，请保留内容并重新打开。" />
         <Alert v-else-if="saveRejected" class="report-designer-notice" type="warning" show-icon
           :message="current?.menuId
-            ? '本次保存被拒绝，修改已保留。请检查配置和设计权限，并确认已获得该报表及上级菜单展示权限，再点保存设计。'
-            : '本次保存被拒绝，修改已保留。请检查报表配置和设计权限，再点保存设计。'" />
+            ? '本次保存被拒绝，修改已保留。请检查配置和设计权限，并确认已获得该报表及上级菜单展示权限，再点保存。'
+            : '本次保存被拒绝，修改已保留。请检查报表配置和设计权限，再点保存。'" />
         <div v-if="current" class="report-designer-actions">
-          <Button :disabled="!canChangeHistory || cursor<1" @click="travel(-1)">撤销</Button>
-          <Button :disabled="!canChangeHistory || cursor+1>=history.length" @click="travel(1)">重做</Button>
-          <Popover v-if="canPreview" :open="previewMenu && previewReady" trigger="click"
-            placement="bottomRight" @open-change="value => previewMenu = previewReady && value">
-            <template #content>
-              <div class="grid gap-1" aria-label="报表预览方式">
-                <Button type="text" :disabled="!previewReady" @click="choosePreview(false)">预览已保存草稿</Button>
-                <Button type="text" :disabled="!previewReady" @click="choosePreview(true)">分辨率模拟</Button>
-              </div>
-            </template>
-            <Tooltip :title="dirty ? '请先保存当前设计再预览' : ''" :trigger="['hover','focus']">
-              <span class="inline-flex">
-                <Button aria-label="预览" :disabled="!previewReady" :aria-expanded="previewMenu">
-                  预览 <IconifyIcon icon="lucide:chevron-down" aria-hidden="true" />
-                </Button>
-              </span>
-            </Tooltip>
-          </Popover>
-          <Button type="primary" :loading="saving" :disabled="readonly || blocked || imagePending || externalMetadataLoading" @click="save">{{ externalMetadataLoading ? '正在读取外部目录' : '保存设计' }}</Button>
+          <template v-if="!readonly">
+            <Button :disabled="!canChangeHistory || cursor<1" @click="travel(-1)">撤销</Button>
+            <Button :disabled="!canChangeHistory || cursor+1>=history.length" @click="travel(1)">重做</Button>
+          </template>
+          <Button v-if="hasPermission(buildApiMethodPermissions(service, 'history'))" :disabled="saving || switching || previewLoading" @click="showHistory">历史版本</Button>
+          <Button v-if="!readonly" :loading="saving" :disabled="!dirty || blocked || switching || imagePending || externalMetadataLoading || previewLoading" @click="dirty && save()">保存</Button>
+          <Button v-if="canPreview" :disabled="!canOpenPreview" :loading="previewLoading"
+            :aria-label="readonly ? '预览' : '保存+预览'" @click="saveAndPreview">{{ readonly ? '预览' : '保存+预览' }}</Button>
+          <Button v-if="canSubmit" type="primary" :loading="saving" :disabled="switching || previewLoading || imagePending || externalMetadataLoading || !!designEditor?.isEditing?.()" @click="requestReview()">保存+提审</Button>
         </div>
       </div>
       <details v-if="current?.activationExpressions?.length"><summary>已保存的生效规则 · JS 只读预览</summary>
@@ -728,7 +886,14 @@ onBeforeUnmount(() => { unregisterViewBlocker(); inactive = true; generation += 
         </template>
       </Spin>
     </div>
-    <Modal :open="previewOpen" title="已保存草稿预览"  :footer="null" width="75rem" destroy-on-close @cancel="closePreview">
+    <ReportVersionDialogs ref="versions" :service="service" :preview-service="previewService" :preview-enabled="previewAvailable" />
+    <Modal :open="previewOpen" :footer="null" width="75rem" destroy-on-close @cancel="!saving && closePreview()">
+      <template #title>
+        <div class="flex flex-wrap items-center gap-3">
+          已保存草稿预览
+          <Button v-if="canSubmitPreview" type="primary" @click="requestReview(true)">提交审核</Button>
+        </div>
+      </template>
       <Spin :spinning="previewLoading"><ReportRuntimeView v-if="previewPage" allow-simulation :simulation-owner="String(user.userInfo?.id||'')" simulation-source="已保存草稿 · 真实数据" :target-tenant-id="previewVersion?.tenantId" :page="previewPage" :query="queryPreview" :reader="previewReader" :context-key="context" /></Spin>
     </Modal>
     <Modal width="32.5rem" :open="!!shareTarget" title="另存为数据集" :confirm-loading="shareBusy" ok-text="保存" cancel-text="取消" @ok="confirmShare" @cancel="closeShare">

@@ -864,7 +864,7 @@ describe('报表可视化设计器', () => {
     const wrapper = mount(ReportDesignEditor, { props: { legacyDatasetEditor: true, modelValue: design, catalog }, global: { stubs } });
     expect(wrapper.get('[aria-label="页面筛选条件预览"]').text()).toContain('所属组织');
     expect(wrapper.get('[data-testid="report-grid-preview"]').findAll('[data-report-component]')).toHaveLength(2);
-    expect(wrapper.text()).toContain('保存后可通过“预览已保存草稿”查看实际数据');
+    expect(wrapper.text()).toContain('真实预览只读取已保存的草稿');
     wrapper.unmount();
   });
   it('目录不可用时展示已配置的数据源标识', () => {

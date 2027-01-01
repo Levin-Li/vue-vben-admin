@@ -53,7 +53,11 @@ import { useSelectViewport } from '@levin/admin-framework/framework-commons/shar
 
 const selectViewport = useSelectViewport();
 
-const props = defineProps<{ editable: boolean; model: DataModelDefinition }>();
+const props = defineProps<{
+  editable: boolean;
+  model: DataModelDefinition;
+  submit?: (model: DataModelDefinition, save: (note: string) => Promise<DataModelDefinition>) => Promise<void>;
+}>();
 const emit = defineEmits<{ saved: [model: DataModelDefinition] }>();
 const operations = ref<DataModelOperationDefinition[]>([]);
 const saving = ref(false);
@@ -188,7 +192,7 @@ const assignmentColumns = [
   { title: '操作', key: 'actions' },
 ];
 watch(
-  () => [props.model.key, props.model.version],
+  [() => props.model.key, () => props.model.operationDefinitions],
   () => {
     operations.value = cloneDataModelDto(
       props.model.operationDefinitions || [],
@@ -642,24 +646,28 @@ function apply() {
   else operations.value[editingIndex.value] = operation;
   editorOpen.value = false;
 }
-async function save() {
-  if (!props.editable || !Number.isInteger(props.model.version)) return;
+async function save(submit = false) {
+  if (saving.value || !props.editable || !Number.isInteger(props.model.version)) return;
+  const { key, version } = props.model;
   saving.value = true;
   try {
-    const model = await dataModelService.saveOperations(
-      props.model.key,
-      Number(props.model.version),
-      operations.value.map(
-        ({
-          requestFieldOptions: _request,
-          responseFieldOptions: _response,
-          queryInputOptions: _query,
-          ...operation
-        }) => operation,
-      ),
+    const definitions = operations.value.map(
+      ({
+        requestFieldOptions: _request,
+        responseFieldOptions: _response,
+        queryInputOptions: _query,
+        ...operation
+      }) => operation,
     );
+    if (submit) {
+      await props.submit?.(props.model, (note) =>
+        dataModelService.saveOperations(key, Number(version), definitions, note),
+      );
+      return;
+    }
+    const model = await dataModelService.saveOperations(key, Number(version), definitions);
     emit('saved', model);
-    message.success('操作设置已保存，请检查变更并确认生效');
+    message.success('操作设置已保存到草稿');
   } catch (error) {
     recordFailure(error, '操作设置保存失败，请刷新后重试');
     notifyApiErrorOnce(error);
@@ -674,14 +682,13 @@ async function save() {
     class="mb-3"
     type="info"
     show-icon
-    message="设置每项操作可以填写和查看的内容。保存后，请回到列表点击“检查变更”，再确认生效。"
+    message="设置每项操作可以填写和查看的内容。草稿须经审核并上线后才能生效。"
   />
   <div v-if="editable" class="mb-3 flex gap-2">
     <Button @click="addCustom">新增操作</Button>
     <Button :disabled="!model.syncedVersion" @click="addQueryOperation">新增查询接口</Button>
-    <Button type="primary" :loading="saving" @click="save">
-      保存操作设置
-    </Button>
+    <Button :loading="saving" @click="save()">保存草稿</Button>
+    <Button v-if="submit" type="primary" :disabled="saving" @click="save(true)">保存并提审</Button>
   </div>
   <Button type="link" @click="showIntegration = !showIntegration">{{
     showIntegration ? '隐藏对接信息' : '显示对接信息'
@@ -731,7 +738,7 @@ async function save() {
         <Button type="link" @click="edit(index)">配置</Button>
         <Popconfirm
           v-if="isCustom(record as DataModelOperationDefinition)"
-          title="确认生效后，此操作将被删除，原编号不能再使用。确定继续吗？"
+          title="新版本上线后，此操作将被删除，原编号不能再使用。确定继续吗？"
           @confirm="operations.splice(index, 1)"
         >
           <Button type="link" danger>删除</Button>

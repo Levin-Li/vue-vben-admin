@@ -96,16 +96,20 @@ describe('报表标准管理页能力控制', () => {
   it('恢复所选租户历史版本时传递租户及版本', async () => {
     resetReportTenantView(); state.rollbackPublished.mockReset().mockResolvedValue(undefined);
     state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true, siteLocalRestoreEnabled: false, selectedTenantOperations: { restore: true } });
-    let confirmation: any;
-    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation((options: any) => { confirmation = options; return { destroy: vi.fn(), update: vi.fn() } as any; });
-    const wrapper = mount(Management, { global: { stubs } });
+    state.history.mockResolvedValue([{ revision: 1, recordedAt: '2026-11-30T08:23:45' }]);
+    const wrapper = mount(Management, { global: { stubs: { ...stubs,
+      AModal: { props: ['open', 'okText'], emits: ['ok'], template: `<div v-if="open"><slot/><button v-if="okText" data-ok @click="$emit('ok')">{{okText}}</button></div>` },
+    } } });
     try {
       await flushPromises();
-      const vm = wrapper.vm as unknown as { historyTarget: unknown; rollback: (revision: number) => void };
-      vm.historyTarget = { reportId: 'report', expectedLock: 3, expectedDefinitionVersion: 2, tenantId: 'tenant' };
-      vm.rollback(1); await confirmation.onOk();
+      const actions = wrapper.getComponent(crud).props('config').rowActions;
+      await actions.find((item: any) => item.displayKey === 'report:history').handler({
+        reportId: 'report', optimisticLock: 3, definitionVersion: 2, __selectedTenant: 'tenant' });
+      await flushPromises();
+      await wrapper.get('[aria-label^="回滚到此版本 "]').trigger('click');
+      await wrapper.get('[data-ok]').trigger('click');
       expect(state.rollbackPublished).toHaveBeenCalledWith({ reportId: 'report', expectedLock: 3, expectedDefinitionVersion: 2, tenantId: 'tenant' }, 1);
-    } finally { wrapper.unmount(); confirm.mockRestore(); }
+    } finally { wrapper.unmount(); }
   });
   it('所选租户的历史和上下线动作保留目标租户', async () => {
     resetReportTenantView(); state.history.mockReset().mockResolvedValue([]); state.offline.mockReset().mockResolvedValue(undefined);
@@ -204,23 +208,26 @@ describe('报表标准管理页能力控制', () => {
   it('站点历史恢复需要独立能力，失效后的旧确认不发请求', async () => {
     resetReportTenantView(); state.rollbackPublished.mockReset();
     state.capabilities.mockReset().mockResolvedValue({ writeEnabled: true, siteTenantViewAvailable: true, siteLocalRestoreEnabled: true });
-    let confirmation: any;
-    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation((options: any) => {
-      confirmation = options; return { destroy: vi.fn(), update: vi.fn() } as any;
-    });
-    const wrapper = mount(Management, { global: { stubs } });
+    state.history.mockResolvedValue([{ revision: 1, recordedAt: '2026-11-30T08:23:45' }]);
+    const wrapper = mount(Management, { global: { stubs: { ...stubs,
+      AModal: { props: ['open', 'okText'], emits: ['ok'], template: `<div v-if="open"><slot/><button v-if="okText" data-ok @click="$emit('ok')">{{okText}}</button></div>` },
+    } } });
     try {
       await flushPromises();
       setReportTenantView(true, true);
       await flushPromises();
-      const vm = wrapper.vm as unknown as { historyTarget: unknown; rollback: (revision: number) => void };
-      vm.historyTarget = { reportId: 'report', expectedLock: 1, expectedDefinitionVersion: 1 };
-      vm.rollback(1); expect(confirmation).toBeDefined();
+      const actions = wrapper.getComponent(crud).props('config').rowActions;
+      await actions.find((item: any) => item.displayKey === 'report:history').handler({
+        reportId: 'report', optimisticLock: 1, definitionVersion: 1 });
+      await flushPromises();
+      await wrapper.get('[aria-label^="回滚到此版本 "]').trigger('click');
+      const confirmation = wrapper.get('[data-ok]');
       state.capabilities.mockResolvedValue({ writeEnabled: true, siteTenantViewAvailable: true });
       orgRevision.value += 1; await flushPromises();
-      await confirmation.onOk();
+      expect(wrapper.find('[data-ok]').exists()).toBe(false);
+      await confirmation.trigger('click');
       expect(state.rollbackPublished).not.toHaveBeenCalled();
-    } finally { wrapper.unmount(); resetReportTenantView(); confirm.mockRestore(); }
+    } finally { wrapper.unmount(); resetReportTenantView(); }
   });
   it('站点上下线仅在独立能力生效时显示，失效后的旧动作不发请求', async () => {
     resetReportTenantView(); state.offline.mockReset(); state.online.mockReset();
@@ -255,9 +262,9 @@ describe('报表标准管理页能力控制', () => {
       await flushPromises();
       const config = wrapper.getComponent(crud).props('config') as { rowActions: Array<{ displayKey: string }> };
       expect(config.rowActions.some((action) => action.displayKey === 'report:submit-review')).toBe(true);
-      const vm = wrapper.vm as unknown as { reviewTarget: unknown; decideReview: (approve: boolean) => void };
+      const vm = wrapper.vm as unknown as { reviewTarget: unknown; decideReview: (action: 'approveReview') => void };
       vm.reviewTarget = { reportId: 'report', expectedLock: 1, expectedDefinitionVersion: 1 };
-      vm.decideReview(true);
+      vm.decideReview('approveReview');
       expect(confirmation).toBeDefined();
       state.capabilities.mockResolvedValue({ writeEnabled: true, siteTenantViewAvailable: true });
       orgRevision.value += 1;
@@ -279,10 +286,11 @@ describe('报表标准管理页能力控制', () => {
     expect(history).toBeDefined(); state.history.mockResolvedValue([{ revision: 1, draftVersion: 1 }]);
     await history.handler({ reportId: 'report', optimisticLock: 1, definitionVersion: 1, publishedVersion: 1 });
     const confirm = vi.spyOn(Modal, 'confirm');
-    (wrapper.vm as unknown as { rollback: (revision: number) => void }).rollback(1);
-    const vm = wrapper.vm as unknown as { reviewTarget: unknown; decideReview: (approve: boolean) => void };
+    await flushPromises();
+    expect(document.querySelector('[aria-label^="回滚到此版本 "]')).toBeNull();
+    const vm = wrapper.vm as unknown as { reviewTarget: unknown; decideReview: (action: 'approveReview') => void };
     vm.reviewTarget = { reportId: 'report', expectedLock: 1, expectedDefinitionVersion: 1 };
-    vm.decideReview(true);
+    vm.decideReview('approveReview');
     expect(confirm).not.toHaveBeenCalled(); expect(state.rollbackPublished).not.toHaveBeenCalled();
     confirm.mockRestore(); wrapper.unmount(); resetReportTenantView();
   });
