@@ -23,6 +23,12 @@ const holder = ref<EchartsUIType>();
 const { renderEcharts, clearEcharts } = useEcharts(holder);
 const switches = useChartSwitch();
 const metric = computed(() => kinds[props.visual.kind!]?.[1] === '指标');
+// 仅自动高度的地理图按容器增高。固定高度、打印和其他图表遵循既有尺寸。
+const autoMap = computed(
+  () =>
+    (!props.height || props.height === '16.25rem') &&
+    ['CHINA', 'GEO_HEAT', 'FLIGHT', 'RIPPLE'].includes(props.visual.kind!),
+);
 const error = ref('');
 const rows = computed(() => {
   if (!props.sample) return props.rows;
@@ -150,7 +156,11 @@ watch(
 );
 </script>
 <template>
-  <div class="visual" :data-chart-kind="visual.kind">
+  <div
+    class="visual"
+    :class="{ 'auto-map': autoMap }"
+    :data-chart-kind="visual.kind"
+  >
     <p v-if="partial && !sample" role="status">
       当前仅有部分数据，请缩小查询范围后展示完整图表
     </p>
@@ -175,7 +185,7 @@ watch(
       <EchartsUI
         v-show="!error"
         ref="holder"
-        :height="height || '17rem'"
+        :height="autoMap ? 'clamp(16.25rem, 52cqw, 32rem)' : height || '17rem'"
         class="report-plot"
       />
     </template>
@@ -190,3 +200,9 @@ watch(
     >
   </div>
 </template>
+
+<style scoped>
+.auto-map {
+  container-type: inline-size;
+}
+</style>

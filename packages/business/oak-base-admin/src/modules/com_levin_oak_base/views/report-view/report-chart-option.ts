@@ -4,7 +4,12 @@ import type { EChartsOption } from 'echarts';
 import { isExtendedPlot } from '../report-center/report-plot-modes';
 import { extendedOption, referenceMark } from './report-extended-chart';
 import type { ReportPieStyle } from '../../api/report-definition-management-service';
-import { chartDensity, pieGeometry } from './report-chart-geometry';
+import {
+  chartDensity,
+  horizontalGeometry,
+  pieGeometry,
+  separateComboAxes,
+} from './report-chart-geometry';
 import type { ReportNumberFormat } from './report-number-format';
 import type { MultidimensionalChartResult } from './report-multidimensional-chart';
 
@@ -120,6 +125,7 @@ export function chartOption(
 
   const availableHeight = height || root * 16.25;
 
+  const horizontal = props.plotMode === 'HORIZONTAL';
   const view = probe?.ownerDocument.defaultView;
   const context =
     view?.CanvasRenderingContext2D &&
@@ -129,7 +135,7 @@ export function chartOption(
     (max, name) =>
       Math.max(
         max,
-        context?.measureText(safeLabel(name, 20)).width ??
+        context?.measureText(safeLabel(name, horizontal ? 256 : 20)).width ??
           String(name).length * textStyle.fontSize,
       ),
     0,
@@ -150,24 +156,48 @@ export function chartOption(
     label,
     value.series.length,
   );
+  const bars = horizontal
+    ? horizontalGeometry(
+        width,
+        availableHeight,
+        root,
+        categories.length,
+        label,
+        value.series.length,
+        interactive,
+      )
+    : undefined;
+  const layout = bars ?? density;
   const zoomHeight = Math.min(1.35 * root, availableHeight * 0.14);
-  const showZoom = interactive && (density.zoom || !!saved);
+  const showZoom = interactive && (layout.zoom || !!saved);
   // 多维系列按指标序号选轴，避免分组顺序改变后错轴。
-  const horizontal = props.plotMode === 'HORIZONTAL';
-  const dual = props.plotMode === 'DUAL';
   const line = (i: number) =>
     props.type === 'LINE' ||
-    ((dual || props.plotMode === 'COMBO') &&
+    ((props.plotMode === 'DUAL' || props.plotMode === 'COMBO') &&
       (multi && !('error' in multi) ? (multi.series[i]?.metricIndex ?? 0) : i) >
         0);
+  const dual =
+    props.plotMode === 'DUAL' ||
+    (props.plotMode === 'COMBO' && separateComboAxes(value.series, line));
+  const seriesName = (index: number) =>
+    multi && !('error' in multi)
+      ? multi.series[index]?.name
+      : props.columns[index + 1];
+  // 图例说明轴归属，原系列名仍用于图例开关、悬停和点击。
+  const legendLabel = (name: string) => {
+    const index = value.series.findIndex((_, i) => seriesName(i) === name);
+    return name + (line(index) ? '（右轴）' : '（左轴）');
+  };
   const categoryAxis = {
     type: 'category' as const,
     data: value.categories,
+    // 按数据集顺序从上往下读取，不重排数据，保证点击、提示和条件色索引一致。
+    ...(horizontal ? { inverse: true } : {}),
     boundaryGap: props.type === 'BAR',
-    axisLabel: {
+    axisLabel: bars?.axisLabel ?? {
       ...textStyle,
       hideOverlap: true,
-      rotate: horizontal ? 0 : density.rotate,
+      rotate: density.rotate,
       interval: density.interval,
       width: density.textWidth,
       overflow: 'truncate' as const,
@@ -175,7 +205,17 @@ export function chartOption(
   };
   const numericAxis = {
     type: 'value' as const,
-    splitNumber: height < root * 12 ? 3 : 5,
+    splitNumber: horizontal
+      ? Math.max(
+          2,
+          Math.min(
+            5,
+            Math.floor((width - (bars?.axisLabel.width ?? 0)) / (root * 5)),
+          ),
+        )
+      : height < root * 12
+        ? 3
+        : 5,
     ...(props.plotMode === 'PERCENT' ? { min: 0, max: 100 } : {}),
     axisLabel: {
       ...textStyle,
@@ -237,6 +277,13 @@ export function chartOption(
           root,
           palette,
           visual.endColor,
+          {
+            width,
+            height: availableHeight,
+            pointSize: visual.pointSize,
+            interactive,
+            formats: props.formats?.slice(props.dimensionCount),
+          },
         ),
       }
     : props.type === 'PIE'
@@ -305,6 +352,7 @@ export function chartOption(
             textStyle,
             top: 0,
             left: 0,
+            ...(dual ? { formatter: legendLabel } : {}),
             type: interactive ? ('scroll' as const) : ('plain' as const),
           },
           dataZoom: !interactive
@@ -320,39 +368,46 @@ export function chartOption(
                     ? { start: saved.start, end: saved.end }
                     : {
                         startValue: 0,
-                        endValue: Math.max(0, density.visible - 1),
+                        endValue: Math.max(0, layout.visible - 1),
                       }),
                 },
                 {
                   type: 'slider' as const,
                   ...(horizontal
-                    ? { yAxisIndex: 0, orient: 'vertical' as const }
-                    : {}),
+                    ? {
+                        yAxisIndex: 0,
+                        orient: 'vertical' as const,
+                        right: 0,
+                        width: zoomHeight,
+                      }
+                    : { bottom: 0, height: zoomHeight }),
                   show: showZoom,
-                  bottom: 0,
-                  height: zoomHeight,
                   showDetail: false,
                   brushSelect: false,
                 },
               ],
           grid: {
             left: '3%',
-            right: '3%',
-            top: Math.max(2 * root, height * 0.16),
-            bottom: showZoom ? zoomHeight + root * 0.5 : '6%',
+            right: horizontal && showZoom ? zoomHeight + root * 0.6 : '3%',
+            top: bars?.top ?? Math.max(2 * root, height * 0.16),
+            bottom: !horizontal && showZoom ? zoomHeight + root * 0.5 : '6%',
             containLabel: true,
           },
           xAxis: horizontal ? numericAxis : categoryAxis,
           yAxis: horizontal
             ? categoryAxis
             : dual
-              ? [numericAxis, { ...numericAxis, position: 'right' as const }]
+              ? [
+                  numericAxis,
+                  {
+                    ...numericAxis,
+                    position: 'right' as const,
+                    splitLine: { show: false },
+                  },
+                ]
               : numericAxis,
           series: value.series.map((values, index) => ({
-            name:
-              multi && !('error' in multi)
-                ? multi.series[index]?.name
-                : props.columns[index + 1],
+            name: seriesName(index),
             type: line(index) ? ('line' as const) : ('bar' as const),
             ...(index === 0
               ? referenceMark(props.referenceLine, horizontal)
@@ -366,7 +421,7 @@ export function chartOption(
               : {}),
             ...(line(index)
               ? { smooth: true, symbolSize: density.symbol }
-              : { barMaxWidth: density.barWidth }),
+              : { barMaxWidth: layout.barWidth }),
             data: values.map((v, i) => {
               const paint = pointStyle(i, index);
               return paint && v != null ? { value: v, ...paint } : v;
@@ -389,15 +444,6 @@ export function chartOption(
       }
       if (visual.radius != null)
         item.itemStyle = { ...item.itemStyle, borderRadius: visual.radius };
-    }
-    if (item.type === 'scatter' && visual.pointSize) {
-      const size = visual.pointSize;
-      const original = item.symbolSize;
-      // 气泡面积编码第三指标，只缩放最大直径。
-      item.symbolSize =
-        typeof original === 'function'
-          ? (value, params) => (Number(original(value, params)) * size) / 40
-          : size;
     }
     if (item.type !== 'bar' && item.type !== 'line' && item.type !== 'scatter')
       continue;

@@ -6,6 +6,7 @@ import {
   formatReportCell,
   formatReportNumber,
 } from '../report-number-format';
+import { roles } from './options';
 
 /** 屏幕与打印共享末帧。数字翻牌只补足整数位，不让浮点换算或补位影响业务提示。 */
 export function metricReading(
@@ -18,27 +19,20 @@ export function metricReading(
     const { text } = formatReportNumber(raw, format);
     return { text, body: text, unit: '', hint: undefined };
   }
-  const grouped = format && format.kind !== 'PLAIN';
-  const unit =
-    v.unit ||
-    (grouped ? (format.unit ?? (format.kind === 'MONEY' ? '元' : '')) : '');
-  const display = formatReportCell(
-    raw,
-    grouped ? { ...format, unit: '' } : format,
-  );
+  // 增长率由统计分析直接返回百分数。分离单位，避免翻牌丢失或与旧后缀重复。
+  const fieldUnit = format?.unit ?? (format?.kind === 'MONEY' ? '元' : '');
+  let unit = v.unit || (format?.kind === 'PLAIN' ? '' : fieldUnit);
+  if (fieldUnit === '%') unit = v.suffix?.startsWith('%') ? '' : '%';
+  const display = formatReportCell(raw, format && { ...format, unit: '' });
   let body = display.text;
   if (v.kind === 'FLIP') {
     const sign = value.match(/^[+-]/)?.[0] ?? '';
+    // 金额复用公共精度处理，翻牌只排数字，不把分组符占作一格。
     const compact =
-      format?.kind === 'MONEY' && /\.\d{6,}0$/.test(value)
-        ? value.replace(/(\.\d{2}\d*?)0+$/, '$1')
-        : value;
-    const [integer = '', fraction] = compact.slice(sign.length).split('.');
+      format?.kind === 'MONEY' ? display.text.replaceAll(',', '') : value;
+    const [integer = '', fraction] = compact.replace(/^[+-]/, '').split('.');
     const padded = integer.padStart(Math.min(24, v.digits || 1), '0');
-    body =
-      sign +
-      (grouped ? padded.replaceAll(/\B(?=(\d{4})+$)/g, ',') : padded) +
-      (fraction ? `.${fraction}` : '');
+    body = sign + padded + (fraction ? `.${fraction}` : '');
   }
   const wrap = (digits: string) =>
     (v.prefix ?? '') + digits + unit + (v.suffix ?? '');
@@ -48,6 +42,20 @@ export function metricReading(
     unit,
     hint: display.hint ? wrap(display.hint) : undefined,
   };
+}
+
+/** 同比、环比可能是对比期值、差额或增长率，单位以各自的查询格式为准。 */
+export function metricComparisons(
+  style: VisualStyle,
+  row?: unknown[],
+  formats?: ReportNumberFormat[],
+) {
+  return roles(style)
+    .slice(1)
+    .map((name, index) => ({
+      name: name.slice(0, 2),
+      text: metricReading(row?.[index + 1], formats?.[index + 1], {}).text,
+    }));
 }
 
 export function metricEase(t: number, easing: VisualStyle['easing']) {

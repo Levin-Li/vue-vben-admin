@@ -58,3 +58,11 @@ it('表格收起金额末尾的冗余零，悬停与导出保留原始精度',()
   expect(formatReportCell('123.0100',money).text).toBe('123.0100元');
   expect(formatReportCell(amount,{kind:'PLAIN'}).text).toBe(amount);
 });
+
+it('增长率只追加百分号，不再乘百，保留缺值和非数值', () => {
+  const format = { kind: 'PLAIN' as const, unit: '%' };
+  expect(formatReportNumber('28.11', format).text).toBe('28.11%');
+  expect(formatReportNumber(0, format).text).toBe('0%');
+  expect(formatReportNumber(null, format).text).toBe('—');
+  expect(formatReportNumber('28.11%', format).text).toBe('28.11%');
+});

@@ -127,6 +127,7 @@ const data=computed(()=>{
 const failed = ref(false);
 let revision = 0;
 let userZoom=false;
+let comboDual = false;
 function rememberZoom(){userZoom=true}
 
 function tooltip(input: unknown) {
@@ -200,7 +201,11 @@ watch(
     const refresh = reuse && !resizing;
     if (!resizing) {
       effect?.cancel();
-      userZoom = false;
+      // 组合图仅切换量程时，横轴分类未变，保留用户框选区间。
+      const before = previous[0];
+      if (!(refresh && props.plotMode === 'COMBO' && before && !('error' in before)
+        && before.categories.length === value.categories.length
+        && before.categories.every((name, i) => name === value.categories[i]))) userZoom = false;
     }
 
     // 尺寸重排和循环保留当前缩放区间。刷新时根据新数据重新计算密度。
@@ -227,7 +232,11 @@ watch(
       // 饼图、折线图有自己的默认时长或缓动，显式指定系列参数以覆盖它们。
       const series = Array.isArray(option.series) ? option.series : [option.series];
       for (const item of series) if (item) Object.assign(item, timing);
-      const instance = await (reuse && !replay ? renderEcharts(option, false) : renderEcharts(option));
+      // ECharts 普通合并不会删除旧的右轴。组合图跨越分轴阈值时重建，避免刷新后残留。
+      const dual = props.plotMode === 'COMBO' && Array.isArray(option.yAxis);
+      const merge = reuse && !replay && dual === comboDual;
+      comboDual = dual;
+      const instance = await (merge ? renderEcharts(option, false) : renderEcharts(option));
       if (!instance || current !== revision) return;
       if (element && anim.animation && (custom || fade)) {
         effect = playChartEffect(element, fade ? { ...visual, effect: 'FADE' } : visual, anim.animationDuration);

@@ -304,7 +304,7 @@ const controls = computed(() => {
     list.push(['year', '日历年份', 1900, 2200, undefined]);
   if (key === 'FLIGHT') list.push(['trail', '拖尾长度', 0, 1, 0.32, 0.01]);
   if (key === 'FLIGHT' || key === 'STEP')
-    list.push(['lineWidth', '线宽', 0.1, 20, key === 'STEP' ? 3 : 2, 0.1]);
+    list.push(['lineWidth', '线宽', 0.1, 20, key === 'STEP' ? 3 : 1.5, 0.1]);
   if (key === 'FLIGHT' || key === 'RIPPLE')
     list.push(['rippleSpeed', '涟漪周期 (秒)', 0.1, 20, 3, 0.1]);
   if (
@@ -317,7 +317,7 @@ const controls = computed(() => {
       0,
       64,
       (
-        { FLIGHT: 6, GEO_HEAT: 25, NETWORK: 22, RIPPLE: 17 } as Record<
+        { FLIGHT: 4, GEO_HEAT: 14, NETWORK: 22, RIPPLE: 9 } as Record<
           string,
           number
         >

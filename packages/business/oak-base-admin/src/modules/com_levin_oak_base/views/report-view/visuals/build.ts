@@ -20,12 +20,16 @@ import {
   TooltipComponent,
   VisualMapComponent,
 } from 'echarts/components';
-import { use } from 'echarts/core';
+import { color as chartColor, use } from 'echarts/core';
 
-import { decimal, formatReportNumber } from '../report-number-format';
+import {
+  decimal,
+  formatReportAxis,
+  formatReportNumber,
+} from '../report-number-format';
 import { geography } from './geography';
 import { kinds, motion, roles } from './options';
-import { chartPalette } from './theme';
+import { chartPalette, mixChartColor } from './theme';
 
 use([
   LineChart,
@@ -129,23 +133,46 @@ export function visualOption(
     tooltip,
   };
   const names = data.map((d) => d.name);
+  const valueAxis = {
+    type: 'value',
+    axisLabel: { formatter: formatReportAxis, hideOverlap: true },
+  };
   const axes = {
     grid,
     xAxis: { type: 'category', data: names },
-    yAxis: { type: 'value' },
+    yAxis: valueAxis,
   };
   const min = data.reduce((m, d) => Math.min(m, d.value), Infinity);
   const max = data.reduce((m, d) => Math.max(m, d.value), -Infinity);
-  const visualMap = {
-    min,
-    max: max === min ? max + 1 : max,
-    orient: 'horizontal',
-    left: 'center',
-    bottom: 0,
-    itemHeight: 100,
-    itemWidth: 9,
-    inRange: { color: [second, paint] },
-  };
+  function heatScale(low: number, high: number, dimension: number) {
+    // 相近的端点色只调整低值侧的明度，保留主色和已有明显反差的自选色。
+    const luminance = chartColor.lum(paint, 0);
+    const start =
+      Math.abs(luminance - chartColor.lum(second, 0)) >= 0.32
+        ? second
+        : mixChartColor(second, luminance > 0.55 ? '#111827' : '#ffffff', 68);
+    const upper = format(high),
+      lower = format(low);
+    return {
+      min: low,
+      max: high,
+      dimension,
+      orient: 'horizontal',
+      left: 'center',
+      bottom: 3,
+      itemHeight: Math.max(
+        44,
+        Math.min(112, 228 - (upper.length + lower.length) * 7),
+      ),
+      itemWidth: 10,
+      // ECharts 的 text 顺序为高值、低值。值相同时只显示一个真实数值。
+      text: [upper, high === low ? '' : lower],
+      textStyle: { fontSize: chartFont(0.75) },
+      textGap: 8,
+      formatter: format,
+      inRange: { color: [high === low && !v.endColor ? paint : start, paint] },
+    };
+  }
   if (
     ['ROSE', 'SUNBURST', 'NETWORK', 'SANKEY'].includes(kind) &&
     (min < 0 || max === 0)
@@ -206,7 +233,7 @@ export function visualOption(
         data: names,
         axisLabel: { width: 100, overflow: 'truncate' },
       },
-      xAxis: { type: 'value' },
+      xAxis: valueAxis,
       series: [
         {
           type: 'bar',
@@ -251,12 +278,7 @@ export function visualOption(
     const lo = entries.reduce((m, [, value]) => Math.min(m, value), Infinity);
     const hi = entries.reduce((m, [, value]) => Math.max(m, value), -Infinity);
     option = {
-      visualMap: {
-        ...visualMap,
-        min: lo,
-        max: hi === lo ? lo + 1 : hi,
-        dimension: 1,
-      },
+      visualMap: heatScale(lo, hi, 1),
       calendar: {
         range: year,
         top: '20%',
@@ -281,8 +303,8 @@ export function visualOption(
     const x = index(names),
       y = index(data.map((d) => d.other));
     option = {
-      visualMap: { ...visualMap, dimension: 2 },
-      grid: { ...grid, bottom: 53 },
+      visualMap: heatScale(min, max, 2),
+      grid: { ...grid, bottom: 65 },
       xAxis: { type: 'category', data: [...x.keys()] },
       yAxis: { type: 'category', data: [...y.keys()] },
       tooltip: {
@@ -312,7 +334,7 @@ export function visualOption(
     });
     option = {
       ...axes,
-      yAxis: { type: 'value', scale: true },
+      yAxis: { ...valueAxis, scale: true },
       tooltip: {
         ...tooltip,
         formatter: ({ dataIndex: i }: { dataIndex: number }) =>
@@ -385,10 +407,26 @@ export function visualOption(
       value: d.value,
       name: d.name + ' → ' + d.other,
     }));
-    const coloredNodes = nodes.map((node, i) => ({
-      ...node,
-      itemStyle: { color: colors[i % colors.length] },
-    }));
+    const coloredNodes = nodes.map((node, i) => {
+      // 等大节点沿圆周按半个间距起排，标签向外，边和箭头在环内。
+      const itemStyle = { color: colors[i % colors.length] };
+      if (!graph) return { ...node, itemStyle };
+      const angle = ((i + 0.5) * 2 * Math.PI) / nodes.length;
+      const x = Math.cos(angle);
+      const position =
+        Math.abs(x) < 0.4
+          ? Math.sin(angle) < 0
+            ? 'top'
+            : 'bottom'
+          : x < 0
+            ? 'left'
+            : 'right';
+      return {
+        ...node,
+        label: { position },
+        itemStyle,
+      };
+    });
     option = {
       tooltip: {
         ...tooltip,
@@ -400,11 +438,15 @@ export function visualOption(
           ? {
               type: 'graph',
               layout: 'circular',
+              left: 'center',
+              top: 'center',
+              width: '62%',
+              height: '72%',
               roam: true,
               symbolSize: v.pointSize ?? 22,
               edgeSymbol: ['none', 'arrow'],
-              label: { show: true, position: 'bottom' },
-              lineStyle: { curveness: 0.2, color: paint },
+              label: { show: true, distance: 6 },
+              lineStyle: { curveness: 0.1, color: paint },
               data: coloredNodes,
               links: links.map((link) => ({
                 ...link,

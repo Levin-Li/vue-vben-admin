@@ -126,6 +126,23 @@ function regionNames(names: string[]) {
   return result;
 }
 
+// 保留真实坐标，只调整视窗。最小跨度给相邻城市留出底图参照和标注空间。
+function pointBounds(coords: number[][]) {
+  function extent(axis: number) {
+    const values = coords.map((c) => c[axis]!);
+    const lo = Math.min(...values),
+      hi = Math.max(...values);
+    const padding = Math.max(2, (hi - lo) * 0.25);
+    return [lo - padding, hi + padding] as const;
+  }
+  const [west, east] = extent(0),
+    [south, north] = extent(1);
+  return [
+    [west, south],
+    [east, north],
+  ];
+}
+
 export function geography(
   rows: unknown[][],
   v: VisualStyle,
@@ -164,13 +181,16 @@ export function geography(
   });
   if (!points.length) throw Error('暂无地区数据');
   const hasAreas = points.some((d) => Object.hasOwn(areas, d.name));
-  const max = Math.max(0, ...points.map((d) => d.amount)),
-    min = Math.min(0, ...points.map((d) => d.amount));
+  const max = Math.max(...points.map((d) => d.amount)),
+    min = Math.min(...points.map((d) => d.amount));
+  const low = points.find((p) => p.amount === min)!.text;
+  const high = points.find((p) => p.amount === max)!.text;
+  const bounds = pointBounds(points.map((p) => p.value));
   const magnitude = Math.max(max, -min) || 1;
   const geo = {
     map,
     roam: !still,
-    layoutCenter: ['50%', '47%'],
+    layoutCenter: ['50%', '48%'],
     layoutSize: '93%',
     itemStyle: {
       areaColor: mixChartColor(color, paper, 92),
@@ -183,12 +203,31 @@ export function geography(
     },
   };
   const scale = {
-    show: false,
+    show: true,
+    left: 10,
+    top: 'center',
+    itemWidth: 12,
+    ...(min === max
+      ? {
+          type: 'piecewise',
+          pieces: [{ value: max, label: high }],
+          selectedMode: false,
+          itemHeight: 12,
+        }
+      : { type: 'continuous', itemHeight: chartFont(5.5), text: [high, low] }),
+    textGap: 6,
+    textStyle: { color: ink, fontSize: chartFont(0.75) },
+    padding: 6,
+    backgroundColor: 'rgba(255,255,255,.88)',
+    hoverLink: false,
     min,
-    max: max === min ? 1 : max,
+    max,
     dimension: 0,
     seriesIndex: 0,
-    inRange: { color: [mixChartColor(end, paper, 72), end, color] },
+    inRange: {
+      color: [mixChartColor(end, paper, 56), end, color],
+      colorLightness: min === max ? [0.48, 0.48] : [0.79, 0.32],
+    },
   };
   const tooltip = {
     renderMode: 'richText',
@@ -205,7 +244,7 @@ export function geography(
     style: { text, fill: '#64748b', fontSize: chartFont(0.6875) },
   });
   const base = {
-    geo,
+    geo: { ...geo, boundingCoords: bounds },
     tooltip,
     graphic: hasAreas ? note('大区点位为示意中心') : undefined,
   };
@@ -214,7 +253,7 @@ export function geography(
     coordinateSystem: 'geo',
     z: 4,
     symbolSize: (a: number[]) =>
-      5 + (v.pointSize ?? 17) * Math.sqrt(Math.abs(a[2]!) / magnitude),
+      3 + (v.pointSize ?? 9) * Math.sqrt(Math.abs(a[2]!) / magnitude),
     data: points,
     labelLayout: { hideOverlap: true },
     label: {
@@ -225,7 +264,8 @@ export function geography(
       color: ink,
       textBorderColor: paper,
       textBorderWidth: 2,
-      fontSize: chartFont(0.6875),
+      distance: 7,
+      fontSize: chartFont(0.75),
     },
     itemStyle: { color, opacity: 1 },
   };
@@ -253,9 +293,9 @@ export function geography(
           ...point,
           symbolSize: 1,
           label: { ...point.label, position: 'inside' },
-          data: still
-            ? points
-            : points.map((p) => ({ ...p, label: undefined })),
+          // 同纬度相邻大区沿相反方向标记，保留省级冲突避让。
+          data: points,
+          labelLayout: { hideOverlap: !hasAreas || points.length > 7 },
         },
       ],
     };
@@ -267,19 +307,25 @@ export function geography(
     throw Error('点位重复，请核对地区或选择同一层级');
   if (v.kind === 'GEO_HEAT') {
     if (min < 0) throw Error('地理热力图需要非负数值');
-    const size = v.pointSize ?? 25;
-    // ECharts 的地理热力层会生成位图。打印只允许矢量图形，改用同半径、按强度着色的渐变点。
-    const heat = still
+    const size = v.pointSize ?? 14;
+    // 打印只允许矢量图形。等值数据也使用渐变点，避免热力层按零跨度归一化。
+    const vector = still || min === max;
+    const heat = vector
       ? {
           ...point,
           silent: true,
           z: 2,
-          symbolSize: 2 * (size + 28),
+          symbolSize: 2 * (size + 13),
           label: { show: false },
           data: points.map((p) => ({
             ...p,
             itemStyle: {
-              opacity: p.amount / magnitude,
+              opacity:
+                p.amount === 0
+                  ? 0
+                  : max === min
+                    ? 0.75
+                    : (0.95 * (p.amount - min)) / (max - min),
               color: {
                 type: 'radial',
                 x: 0.5,
@@ -298,20 +344,26 @@ export function geography(
           type: 'heatmap',
           coordinateSystem: 'geo',
           pointSize: size,
-          blurSize: 28,
+          blurSize: 13,
           minOpacity: 0,
           data: points,
         };
     return {
       ...base,
-      visualMap: still
-        ? undefined
-        : {
-            ...scale,
-            dimension: 2,
-            inRange: { color: [end, color] },
-          },
-      series: [heat, { ...point, symbolSize: 5 }],
+      visualMap: {
+        ...scale,
+        dimension: 2,
+        seriesIndex: vector ? [1] : [0, 1],
+        inRange: { ...scale.inRange, color: [end, color] },
+      },
+      series: [
+        heat,
+        {
+          ...point,
+          symbolSize: 11,
+          itemStyle: { borderColor: paper, borderWidth: 1.4, opacity: 1 },
+        },
+      ],
     };
   }
   const moving = animate && !still && v.enabled !== false;
@@ -322,7 +374,8 @@ export function geography(
         ? 'effectScatter'
         : 'scatter',
     rippleEffect: {
-      scale: 3,
+      scale: 1.85,
+      number: 2,
       period: v.rippleSpeed ?? 3,
       color: end,
       brushType: 'stroke',
@@ -337,18 +390,32 @@ export function geography(
     .filter((p) => p.value[0] !== origin[0] || p.value[1] !== origin[1])
     .map((p) => {
       const pos = p.value.slice(0, 2);
+      const dx = pos[0]! - origin[0];
+      const dy = pos[1]! - origin[1];
+      // 接近竖直的路线少弯折，斜向路线向两侧展开。
+      const bend = Math.max(
+        0,
+        Math.min(0.25, Math.abs(dx) / Math.hypot(dx, dy) - 0.28),
+      );
       return {
         ...p,
         value: p.amount,
         coords: outgoing ? [origin, pos] : [pos, origin],
         lineStyle: {
-          width: (v.lineWidth ?? 2) * (0.5 + Math.abs(p.amount) / magnitude),
+          curveness: (outgoing ? 1 : -1) * Math.sign(dx) * bend,
+          width:
+            (v.lineWidth ?? 1.5) *
+            (0.5 + (0.65 * Math.abs(p.amount)) / magnitude),
         },
       };
     });
   if (!lines.length) throw Error('飞线需要至少一个与中心不同的点位');
   return {
     ...base,
+    geo: {
+      ...geo,
+      boundingCoords: pointBounds([...points.map((p) => p.value), origin]),
+    },
     graphic: note(
       (outgoing ? '从' + center + '发出' : '汇入' + center) +
         (hasAreas || Object.hasOwn(areas, center)
@@ -362,14 +429,14 @@ export function geography(
         zlevel: 1,
         data: lines,
         symbol: ['none', 'arrow'],
-        symbolSize: 7,
-        lineStyle: { color, curveness: 0.22, opacity: 0.78 },
+        symbolSize: 5,
+        lineStyle: { color, opacity: 0.78 },
         effect: {
           show: moving,
           loop: v.loop !== false,
           period: (v.duration ?? 3000) / 1000,
           trailLength: v.trail ?? 0.32,
-          symbolSize: v.pointSize ?? 6,
+          symbolSize: v.pointSize ?? 4,
           color: end,
         },
       },
@@ -377,7 +444,7 @@ export function geography(
         ...ripple,
         zlevel: 2,
         symbolSize: (a: number[]) =>
-          5 + 10 * Math.sqrt(Math.abs(a[2]!) / magnitude),
+          3 + 6 * Math.sqrt(Math.abs(a[2]!) / magnitude),
       },
       {
         type: 'scatter',
@@ -386,10 +453,14 @@ export function geography(
         silent: true,
         data: [{ name: center, value: origin }],
         symbol: 'pin',
-        symbolSize: 28,
+        symbolSize: 19,
         label: {
           show: points.length === lines.length,
           position: 'right',
+          color: ink,
+          textBorderColor: paper,
+          textBorderWidth: 2,
+          fontSize: chartFont(0.75),
           formatter: '{b}',
         },
         itemStyle: { color: end },

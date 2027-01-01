@@ -220,3 +220,7 @@ ReportVisualStyle 校验 SINGLE 的 displays 白名单、项目数量和可见�
 styleDefaults 的 chartColor、layoutBackground、chartBackground 为可选字段。运行期按上下文解析默认值，不依次改写每个图表。显式透明以八位颜色存储，多色渐变携带颜色节点、角度和透明度，保留旧渐变端点及方向。singleItems 依据序号合并 itemStyles 与整组配置，彩色打印沿用同一色板。缺少授权列时拒绝错位绘制。
 
 颜色设置的 SYSTEM 标识与固定六位色值分开保存。单色背景可用 SYSTEM:0 至 SYSTEM:100 记录透明度；渐变节点使用自己的透明度字段。渲染与打印按当前系统主题解析，禁止将未校验的配置拼接到 CSS。升级时应先确保报表服务端支持这些标识。
+
+## 图形显示适配
+
+ReportDatasetRuntime 通过 ReportDisplaySemantics.outputUnit 传递 GROWTH 对应的百分号，前端仅格式化显示。report-chart-geometry 负责横条标签和自动分轴判定，report-extended-chart 处理边界气泡、图例、坐标和经纬度范围。visuals 内按相同数值格式构建图例、节点与指标，打印共享显示代码。无需迁移旧设计或业务数据，更新时请配套部署服务端和前端。

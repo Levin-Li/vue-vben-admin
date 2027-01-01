@@ -15,6 +15,65 @@ const areas = [
 ];
 
 describe('离线地图', () => {
+  it.each(['CHINA', 'GEO_HEAT'] as const)(
+    '%s 按实际值域显示格式化金额，相等时仅显示一个真实值',
+    (kind) => {
+      const rows = [
+        ['华北', '99999.50'],
+        ['华南', '99999.56'],
+      ];
+      const display = (n: unknown) => String(n) + '元';
+      const scale = {
+        show: true,
+        min: 99999.5,
+        max: 99999.56,
+        text: ['99999.56元', '99999.50元'],
+      };
+      for (const still of [false, true]) {
+        expect(geography(rows, { kind }, false, still, display)).toMatchObject({
+          visualMap: scale,
+        });
+        expect(
+          geography(rows.slice(0, 1), { kind }, false, still, display),
+        ).toMatchObject({
+          visualMap: {
+            type: 'piecewise',
+            pieces: [{ value: 99999.5, label: '99999.50元' }],
+          },
+        });
+      }
+    },
+  );
+  it('点位视野包含飞线中心，涟漪半径收敛，反向沿同一弧线', () => {
+    const rows = [
+      ['华中', 40],
+      ['华东', 30],
+    ];
+    const ripple = geography(rows, { kind: 'RIPPLE' }, true);
+    expect(ripple.geo).toMatchObject({
+      boundingCoords: [
+        [110, 30],
+        [121, 34],
+      ],
+    });
+    expect(ripple.series[0]).toMatchObject({
+      rippleEffect: { scale: 1.85, number: 2 },
+    });
+    const opts = { kind: 'FLIGHT', center: '北京' } as const;
+    const input = geography(rows, opts, true);
+    const output = geography(rows, { ...opts, direction: 'OUT' }, true);
+    const north = (input.geo as { boundingCoords: number[][] })
+      .boundingCoords[1]![1]!;
+    expect(north).toBeGreaterThan(39.904989);
+    const curves = (option: typeof input) =>
+      (option.series[0]!.data as { lineStyle: { curveness: number } }[]).map(
+        (d) => d.lineStyle.curveness,
+      );
+    const incoming = curves(input);
+    expect(incoming[0]).toBeGreaterThan(0);
+    expect(incoming[1]).toBeLessThan(0);
+    expect(curves(output)).toEqual(incoming.map((c) => -c));
+  });
   it('大区按整条记录着色，标签和悬停使用原值', () => {
     const option = geography(
       areas,

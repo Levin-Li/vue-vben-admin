@@ -5,6 +5,7 @@ import { h, nextTick, ref } from 'vue';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { metricSvg, singleSvg } from '../printing/print-metric';
 import { metricEase, metricReading } from '../visuals/metric-reading';
 import Metric from '../visuals/metric.vue';
 import { provideChartSwitch } from '../visuals/motion';
@@ -52,12 +53,65 @@ describe('报表指标', () => {
         suffix: '整',
       }),
     ).toMatchObject({
-      text: '约-01,0001.2000万元整',
+      text: '约-010001.2000万元整',
       hint: '约-1万0001.2000万元整',
     });
+    expect(
+      metricReading('+10000.1500000', format, { kind: 'FLIP', digits: 6 }).text,
+    ).toBe('+010000.15元');
     expect(metricReading('12345678901234567890.0010', format, {}).text).toBe(
       '1234,5678,9012,3456,7890.0010元',
     );
+  });
+  it('按字段格式区分增长率与原值，屏幕与打印均保留百分数、缺值和金额分组', async () => {
+    const visual = { kind: 'CARD', yoy: true, mom: true } as const;
+    const percent = { kind: 'PLAIN', unit: '%' } as const;
+    const formats = [
+      { kind: 'MONEY' } as const,
+      percent,
+      { kind: 'MONEY' } as const,
+    ];
+    const rows = [['120000123.45', '28.11', '-10001.20']];
+    const wrapper = mount(Metric, {
+      props: { visual, formats, rows, still: true },
+      global,
+    });
+    expect(wrapper.text()).toBe('1,2000,0123.45元同比 28.11%环比 -1,0001.20元');
+    expect(
+      metricSvg({ visual, formats, rows }, 480, 220, false).textContent,
+    ).toContain('同比 28.11%   环比 -1,0001.20元');
+    const empty = [[1, null, 0]];
+    await wrapper.setProps({ rows: empty });
+    expect(wrapper.text()).toContain('同比 —环比 0元');
+    expect(
+      metricSvg({ visual, formats, rows: empty }, 480, 220, false).textContent,
+    ).toContain('同比 —');
+    expect(metricReading(null, percent, visual).text).toBe('—');
+    expect(metricReading(0, percent, { suffix: '%' }).text).toBe('0%');
+    expect(metricReading(-28.11, percent, { unit: '%' }).text).toBe('-28.11%');
+    wrapper.unmount();
+  });
+  it('翻牌每个数字独占一格，单值组合打印沿用补位和单位', () => {
+    const visual = { kind: 'FLIP', digits: 6 } as const;
+    const formats = [{ kind: 'QUANTITY', unit: '笔' } as const];
+    const rows = [[100]];
+    const wrapper = mount(Metric, {
+      props: { visual, formats, rows, still: true },
+      global,
+    });
+    expect(wrapper.get('.flip').text()).toBe('000100');
+    expect(wrapper.findAll('.flip i')).toHaveLength(6);
+    const svg = singleSvg(
+      { indicators: [{ title: '订单', visual, rows, formats }] },
+      300,
+      220,
+      false,
+    );
+    expect(svg.textContent).toBe('订单000100笔');
+    expect(
+      metricReading('28.11', { kind: 'PLAIN', unit: '%' }, visual).text,
+    ).toBe('000028.11%');
+    wrapper.unmount();
   });
   it.each(['CARD', 'FLIP', 'RING', 'PROGRESS', 'LIQUID', 'DIAL'] as const)(
     '%s 默认启用，延迟过后按线性缓动到达终值',

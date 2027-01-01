@@ -4,10 +4,10 @@ import {
   type SingleChart,
 } from './print-types';
 
-import { decimal, formatReportNumber } from '../report-number-format';
-import { metricReading } from '../visuals/metric-reading';
+import { decimal } from '../report-number-format';
+import { metricComparisons, metricReading } from '../visuals/metric-reading';
 import { chartPalette } from '../visuals/theme';
-import { roles, singlePalette } from '../visuals/options';
+import { singlePalette } from '../visuals/options';
 import { tint } from './print-paint';
 
 // 使用内嵌的矢量符号，打印无需联网加载图标或图标字体。
@@ -65,24 +65,23 @@ export function metricSvg(
   }
   const muted = tint('#202733', gray);
   const trackColor = tint('#e5e7eb', gray);
-  const row = rows[v.trend ? rows.length - 1 : 0]!;
+  const row = rows[v.trend ? rows.length - 1 : 0] ?? [];
   const value = Number(decimal(row[0]));
   if (!Number.isFinite(value)) {
-    label('暂无有效指标', h / 2, 14, muted);
+    const showRaw = v.kind === 'CARD' || !v.kind || formats[0]?.unit === '%';
+    const text = showRaw
+      ? metricReading(row[0], formats[0], v).text
+      : '暂无有效指标';
+    label(text, h / 2, 14, muted);
     return svg;
   }
   const min = v.min ?? 0,
     max = v.max ?? 100;
   const ratio =
     max > min ? Math.max(0, Math.min(1, (value - min) / (max - min))) : 0;
-  const comparisons = roles(v)
-    .slice(1)
-    .map(
-      (role, i) =>
-        role.slice(0, 2) +
-        ' ' +
-        formatReportNumber(row[i + 1], formats[i + 1]).text,
-    );
+  const comparisons = metricComparisons(v, row, formats).map(
+    ({ name, text }) => `${name} ${text}`,
+  );
   const trend =
     v.trend && rows.length > 1 ? rows.map((r) => Number(decimal(r[0]))) : [];
   const showTrend = trend.length > 1 && trend.every(Number.isFinite);

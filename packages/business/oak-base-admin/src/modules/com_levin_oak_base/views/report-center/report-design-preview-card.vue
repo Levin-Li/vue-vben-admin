@@ -72,6 +72,7 @@ const columns = computed(() => fields.value.map((field) => {
   return field.title || (suffix ? `${title}（${suffix}）` : title);
 }));
 const formats = computed(() => fields.value.map((field) => {
+  if (field.analysis?.mode === 'GROWTH') return { kind: 'PLAIN' as const, unit: '%' };
   const metadata = props.catalog.sources.find((source) => source.id === field.source)?.fields.find((item) => item.id === field.name);
   const name = `${field.name} ${metadata?.title || ''}`;
   let kind: 'MONEY' | 'PLAIN' | 'QUANTITY' = 'PLAIN';

@@ -53,7 +53,10 @@ export function formatReportNumber(
     return { text: '—' };
   // 表格、指标和导出统一使用业务文案，保留原始布尔类型参与查询。
   if (typeof value === 'boolean') return { text: value ? '是' : '否' };
-  if (!format || format.kind === 'PLAIN') return { text: String(value) };
+  if (!format || format.kind === 'PLAIN') {
+    const percent = format?.unit === '%' && decimal(value) !== undefined;
+    return { text: percent ? String(value) + '%' : String(value) };
+  }
   const normalized = decimal(value);
   if (!normalized) return { text: String(value) };
   const unit = format.unit ?? (format.kind === 'MONEY' ? '元' : '');

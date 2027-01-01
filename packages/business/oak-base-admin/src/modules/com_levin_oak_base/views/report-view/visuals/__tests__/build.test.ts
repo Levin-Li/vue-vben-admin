@@ -1,6 +1,6 @@
 import type { VisualKind } from '../options';
 
-import { init, use } from 'echarts/core';
+import { color, init, use } from 'echarts/core';
 import { SVGRenderer } from 'echarts/renderers';
 import { expect, it } from 'vitest';
 
@@ -327,6 +327,121 @@ it('地图底图、热力、飞线和涟漪尊重主辅色，打印保留配色'
       const svg = chart.renderToSVGString();
       expect(svg.toLowerCase(), kind).toContain(override.color);
       expect(svg, kind).not.toMatch(/NaN|Infinity|@keyframes/);
+    }
+  } finally {
+    chart.dispose();
+  }
+});
+
+it.each(['RANK', 'STEP', 'BOX'] as const)(
+  '%s 数值刻度按项目规则四位分组',
+  (kind) => {
+    const rows =
+      kind === 'BOX' ? [['甲', -15, 1000, 1250, 2500, 4500]] : [['甲', 4500]];
+    const option = visualOption({ kind }, rows, true);
+    const axis = kind === 'RANK' ? option.xAxis : option.yAxis;
+    if (
+      !axis ||
+      Array.isArray(axis) ||
+      typeof axis.axisLabel?.formatter !== 'function'
+    )
+      throw Error('缺少刻度格式');
+    expect(axis.axisLabel.formatter(1000, 1)).toBe('1000');
+    expect(axis.axisLabel.formatter(-123456789, 0)).toBe('-1,2345,6789');
+  },
+);
+
+it.each(['MATRIX', 'CALENDAR'] as const)(
+  '%s 色阶两端采用显示单位，数值相同时不虚增上限',
+  (kind) => {
+    const rows =
+      kind === 'MATRIX'
+        ? [
+            ['华东', '金牌', -800],
+            ['华东', '普通', 12345],
+          ]
+        : [
+            ['2026-02-01', -800],
+            ['2026-02-03', 12345],
+          ];
+    const formats = rows[0]!.map(() => ({
+      kind: 'MONEY' as const,
+      unit: '元',
+    }));
+    const option = visualOption(
+      { kind, color: '#5466b1' },
+      rows,
+      true,
+      false,
+      formats,
+    );
+    expect(option.visualMap).toMatchObject({
+      min: -800,
+      max: 12345,
+      text: ['1,2345元', '-800元'],
+    });
+    const scale = option.visualMap;
+    if (!scale || Array.isArray(scale)) throw Error('缺少连续色阶');
+    const stops = scale.inRange?.color;
+    if (!Array.isArray(stops)) throw Error('缺少色阶端点');
+    expect(
+      Math.abs(color.lum(stops[0]!, 0) - color.lum(stops[1]!, 0)),
+    ).toBeGreaterThan(0.3);
+    const chart = init(null, undefined, {
+      renderer: 'svg',
+      ssr: true,
+      width: 340,
+      height: 230,
+    });
+    try {
+      chart.setOption(option);
+      const svg = chart.renderToSVGString();
+      expect(svg).toContain('>1,2345元<');
+      expect(svg).toContain('>-800元<');
+      const single = visualOption(
+        { kind },
+        rows.slice(0, 1),
+        true,
+        false,
+        formats,
+      );
+      expect(single.visualMap).toMatchObject({ min: -800, max: -800 });
+      chart.setOption(single, true);
+      expect(chart.renderToSVGString()).not.toMatch(/NaN|Infinity/);
+    } finally {
+      chart.dispose();
+    }
+  },
+);
+it('网络节点标签朝圆环外侧，缩放时以绘图区中心为基准', () => {
+  const rows = ['华北', '华南', '西南', '华东', '华中'].flatMap((name) => [
+    [name, '金牌', 10],
+    [name, '普通', 20],
+  ]);
+  const chart = init(null, undefined, {
+    renderer: 'svg',
+    ssr: true,
+    width: 558,
+    height: 260,
+  });
+  try {
+    chart.setOption(visualOption({ kind: 'NETWORK' }, rows, true));
+    for (const width of [558, 320]) {
+      chart.resize({ width, height: 260 });
+      const svg = chart.renderToSVGString();
+      const labels = [
+        ...svg.matchAll(
+          /<text [^>]*transform="translate\(([-.\d]+) ([-.\d]+)\)"[^>]*>([^<]+)<\/text>/g,
+        ),
+      ];
+      expect(labels.length).toBe(7);
+      for (const [, x, y] of labels) {
+        expect(
+          Math.hypot(Number(x) - width / 2, Number(y) - 130),
+        ).toBeGreaterThan(100);
+        expect(Number(x)).toBeGreaterThan(24);
+        expect(Number(x)).toBeLessThan(width - 24);
+      }
     }
   } finally {
     chart.dispose();

@@ -8,11 +8,11 @@ import { IconifyIcon } from '@vben/runtime/icons';
 
 import { Tooltip } from 'ant-design-vue';
 
-import { decimal, formatReportNumber } from '../report-number-format';
-import { metricEase, metricReading } from './metric-reading';
+import { decimal } from '../report-number-format';
+import { metricComparisons, metricEase, metricReading } from './metric-reading';
 import { playChartEffect, useChartSwitch } from './motion';
 import { chartPalette } from './theme';
-import { defaultDuration, roles, singlePalette } from './options';
+import { defaultDuration, singlePalette } from './options';
 
 const props = defineProps<{
   display?: SingleDisplay;
@@ -92,12 +92,7 @@ const body = computed(() => {
   ).body;
 });
 const comparison = computed(() =>
-  roles(v.value)
-    .slice(1)
-    .map((name, i) => ({
-      name: name.slice(0, 2),
-      text: formatReportNumber(row.value?.[i + 1], props.formats?.[i + 1]).text,
-    })),
+  metricComparisons(v.value, row.value, props.formats),
 );
 const path = computed(() => {
   if (!v.value.trend || props.rows.length < 2) return '';
@@ -358,7 +353,11 @@ watch(
     </template>
     <span v-else>
       {{ ruleIcon
-      }}{{ display || kind === 'CARD' ? final.text : '暂无有效指标' }}
+      }}{{
+        display || kind === 'CARD' || formats?.[0]?.unit === '%'
+          ? final.text
+          : '暂无有效指标'
+      }}
     </span>
   </div>
 </template>
