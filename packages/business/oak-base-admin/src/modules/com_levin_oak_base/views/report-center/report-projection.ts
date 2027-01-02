@@ -180,9 +180,19 @@ export function projectionError(component: ReportComponent, dataset: ReportDatas
     if (dataset.limit && dataset.fields.some((field) => field.sort && (!field.fieldId || !selected.includes(field.fieldId))))
       return '请将排行排序字段加入默认维度或指标';
   }
-  if (!dimensions.length || !dimensions.every(hasDimension)) return '请选择分类维度';
-  if (component.type==='PIE' && metrics.length!==1) return '饼图只能展示一个指标';
-  if (!metrics.length || !metrics.every(numeric)) return '请至少选择一个数值指标';
+  if (!dimensions.length || !dimensions.every(hasDimension)) {
+    return fields.some(field => field.dimension)
+      ? '请在“设置图表样式 → 展示设置”中选择“分组字段”，例如月份或地区'
+      : '没有可用的分组字段。请在数据集的“输出字段”中添加字段，统计方式选“分组 / 明细”';
+  }
+  if (component.type === 'PIE' && metrics.length > 1) return '饼图只能展示一个指标，请在“展示设置”中只勾选一项';
+  if (!metrics.length || !metrics.every(numeric)) {
+    if (!fields.some(field => field.numeric && !dimensions.includes(field.id)))
+      return '没有可用的数值指标。请在数据集的“输出字段”中添加数值字段，或选择“计数”';
+    return component.type === 'PIE'
+      ? '请在“设置图表样式 → 展示设置”中勾选一个指标'
+      : '请在“设置图表样式 → 展示设置”中至少勾选一个指标，例如人数或金额';
+  }
   return '';
 }
 

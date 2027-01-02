@@ -65,9 +65,9 @@ function remove(index: number) {
 </script>
 <template>
   <section class="bg-card rounded-lg border p-3">
-    <label class="inline-flex items-center gap-2">
+    <label class="inline-flex items-center gap-2" :class="{ 'cursor-pointer': !disabled }">
       <input v-model="tabsEnabled" type="checkbox" :disabled="disabled" />
-      <strong>大屏轮播</strong>
+      <strong :class="{ 'text-muted-foreground': !tabsEnabled }">大屏幕轮播</strong>
     </label>
     <fieldset v-if="tabsEnabled" :disabled="disabled" class="mt-3 min-w-0 space-y-3">
       <div class="flex flex-wrap items-center gap-4">
@@ -132,7 +132,7 @@ function remove(index: number) {
       </div>
     </fieldset>
     <p v-if="warning" role="alert" class="text-destructive">
-      <template v-if="!tabsEnabled">请勾选“大屏轮播”修改设置。</template>{{ warning }}
+      <template v-if="!tabsEnabled">请勾选“大屏幕轮播”修改设置。</template>{{ warning }}
     </p>
   </section>
 </template>

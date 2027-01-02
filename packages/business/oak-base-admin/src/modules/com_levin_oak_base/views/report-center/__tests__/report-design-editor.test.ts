@@ -1080,7 +1080,7 @@ describe('报表可视化设计器', () => {
     design.styleDefaults = { chartColor:'#112233', hideRestrictedCharts:true };
     const wrapper = mount(ReportDesignEditor, { props: { legacyDatasetEditor: true, modelValue: design, catalog }, global: { stubs } });
     try {
-      expect(wrapper.text()).toMatch(/页面样式.*大屏轮播.*报表数据集.*报表内容/s);
+      expect(wrapper.text()).toMatch(/页面样式.*大屏幕轮播.*报表数据集.*报表内容/s);
       expect(wrapper.text()).not.toContain('先选图表和业务数据');
       expect(wrapper.findAll('button').filter(item => item.text() === '添加图表')).toHaveLength(0);
       const rows = wrapper.findAll('.report-background-settings [role="group"]');

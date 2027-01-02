@@ -5,7 +5,7 @@ import { reactive } from 'vue';
 import type { ReportSourceCatalog } from '../../../api/report-definition-management-service';
 import { addComponent, addDataset, newReportDesign } from '../report-design';
 import ReportProjectionEditor from '../report-projection-editor.vue';
-import { projectionOptions, validProjection } from '../report-projection';
+import { projectionError, projectionOptions, validProjection } from '../report-projection';
 
 describe('图表字段选择', () => {
   it('聚合数据集不把数值分组字段当指标，纯明细和旧图表仍兼容', () => {
@@ -82,6 +82,12 @@ describe('图表字段选择', () => {
     const catalog: ReportSourceCatalog = { relations: [], sources: [{ id: 'events', title: '事件', fields: [
       { id: 'name', title: '名称', type: 'STRING' }, { id: 'amount', title: '金额', type: 'DECIMAL' },
     ] }] };
+    expect(projectionError(component, dataset, catalog)).toContain('展示设置”中选择“分组字段');
+    expect(projectionError(component, { ...dataset, fields: dataset.fields.slice(1) }, catalog)).toContain('分组 / 明细');
+    component.selectedFields = ['category'];
+    expect(projectionError(component, dataset, catalog)).toContain('勾选');
+    expect(projectionError(component, { ...dataset, fields: dataset.fields.slice(0, 1) }, catalog)).toContain('输出字段');
+    component.selectedFields = [];
     const wrapper = mount(ReportProjectionEditor, { props: { design, dataset, component, catalog }, global: { stubs: {
       ASelect: { props: ['value', 'options'], emits: ['change'], template: '<select :value="value" @change="$emit(\'change\', $event.target.value)"><option value="">选择</option><option v-for="item in options" :key="item.value" :value="item.value">{{ item.label }}</option></select>' },
     } } });

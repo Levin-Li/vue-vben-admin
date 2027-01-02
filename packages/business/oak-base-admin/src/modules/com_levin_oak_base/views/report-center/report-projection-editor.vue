@@ -134,7 +134,7 @@ defineExpose({ ensure: () => { if (props.dataset) ensureFieldIds(props.design, p
       <label>分组字段 <Select v-bind="selectViewport.select" show-search :filter-option="filterCatalogOption" :value="options.some((item) => item.id === dimension && item.dimension) ? dimension : undefined" :disabled="disabled" aria-label="分组字段" class="projection-select" placeholder="选择分组字段" :options="options.filter((item) => item.dimension).map((item) => ({ label: item.label, value: item.id }))" @change="(value) => updateDimension(String(value))" /></label>
       <div>启用指标</div>
       <div class="projection-options"><Checkbox v-for="field in visibleOptions.filter((item) => item.numeric && item.id !== dimension)" :key="field.id" :checked="selected.slice(1).includes(field.id)" :disabled="disabled" @change="(event) => toggle(field.id, event.target.checked)">{{ field.label }}</Checkbox></div>
-      <span class="projection-note">{{ component.type === 'PIE' ? '多个指标在展示时切换。' : '多个指标可同时展示，并通过图例选择。' }}</span>
+      <span class="projection-note">{{ component.type === 'PIE' ? '饼图只需勾选一个指标。' : '多个指标可同时展示，并通过图例选择。' }}</span>
       </template>
     </template>
     <label v-else-if="component.type === 'METRIC'">统计指标 <Select v-bind="selectViewport.select" show-search :filter-option="filterCatalogOption" :value="options.some((item) => item.id === selected[0] && item.numeric) ? selected[0] : undefined" :disabled="disabled" aria-label="统计指标" class="projection-select" placeholder="选择数值指标" :options="options.filter((item) => item.numeric).map((item) => ({ label: item.label, value: item.id }))" @change="(value) => chooseMetric(String(value))" /></label>

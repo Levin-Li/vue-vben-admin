@@ -49,11 +49,14 @@ describe('大屏展示边界', () => {
     const wrapper = mount(DashboardEditor, { props: { design, disabled: false } });
     try {
       expect(wrapper.find('summary').exists()).toBe(false);
-      expect(wrapper.text()).toBe('大屏轮播');
+      expect(wrapper.text()).toBe('大屏幕轮播');
+      expect(wrapper.get('strong').classes()).toContain('text-muted-foreground');
       const toggle = wrapper.get('input[type="checkbox"]');
       expect(design.dashboard).toBeUndefined();
       expect(wrapper.find('fieldset').exists()).toBe(false);
+      expect(toggle.attributes('disabled')).toBeUndefined();
       await toggle.setValue(true);
+      expect(wrapper.get('strong').classes()).not.toContain('text-muted-foreground');
       expect(wrapper.findAll('input[type="number"]').map(item => (item.element as HTMLInputElement).value)).toEqual(['30','10']);
       const add = () => wrapper.findAll('button').find(item => item.text() === '添加轮播页')!.trigger('click');
       await add();
