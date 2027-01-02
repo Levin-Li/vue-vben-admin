@@ -1,3 +1,4 @@
+import { initialSelection, matchesDisplay } from './report-dimension-selection';
 import type {
   ReportComponent,
   ReportGradient,
@@ -234,9 +235,9 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
     ]),
   )]));
   state.localParameters = defaults();
-  const defaultSelections = () => Object.fromEntries(page.components.filter((component) => component.chartSelection).map((component) => [component.id, {
-    dimensions: [...component.chartSelection!.defaultDimensions], metrics: [...component.chartSelection!.defaultMetrics],
-  }]));
+  const defaultSelections = () => Object.fromEntries(page.components.flatMap(component =>
+    component.chartSelection ? [[component.id, initialSelection(component.chartSelection)]] : [],
+  ));
 
   state.selections=defaultSelections();
   function applyPreset(input?:ReturnType<typeof import('./report-presets').resolvePreset>) {
@@ -496,11 +497,10 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   async function changeSelection(id: string, value: ReportFieldSelection) {
     const component = page.components.find((item) => item.id === id); const config = component?.chartSelection;
     if (disposed || !component || !config || !value.dimensions.length || !value.metrics.length
-      || (config.fixedDisplay && (JSON.stringify(value.dimensions) !== JSON.stringify(config.defaultDimensions)
-        || JSON.stringify(value.metrics) !== JSON.stringify(config.defaultMetrics)))
+      || !matchesDisplay(config, value)
       || ((value.filterField !== undefined || value.filterValue !== undefined) &&
           (!config.fixedDisplay || !value.filterField || !config.filterableDimensions?.includes(value.filterField)
-            || !value.dimensions.includes(value.filterField) || !value.filterValue?.trim() || value.filterValue.length > 256))
+            || !config.defaultDimensions.includes(value.filterField) || !value.filterValue?.trim() || value.filterValue.length > 256))
       || (config.allowMetricSelection===false && JSON.stringify(value.metrics)!==JSON.stringify(config.defaultMetrics))
       || (!config.multiDimension && value.dimensions.length !== 1) || (component.type === 'PIE' && value.metrics.length !== 1)
       || new Set([...value.dimensions, ...value.metrics]).size !== value.dimensions.length + value.metrics.length

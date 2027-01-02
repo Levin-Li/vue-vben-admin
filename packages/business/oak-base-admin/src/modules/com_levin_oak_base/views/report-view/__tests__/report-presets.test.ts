@@ -147,3 +147,22 @@ it('浏览器收藏不包含固定日期，七天相对范围在应用时跨月�
   expect(resolvePreset(p,saved,new Date(2026,1,4)).shared.when).toBe('2026-01-29/2026-02-04');
   runtime.dispose();
 });
+
+it('固定指标收藏能恢复维度子集，不能调换顺序或改指标', async () => {
+  const format = {kind: 'PLAIN' as const};
+  const model: ReportRuntimePage = {title:'趋势',layout:'GRID',background:{},parameters:[],components:[{
+    id:'visits',title:'访问量',columns:['时间','地区','访问量'],type:'LINE',position:{x:0,y:0,width:6,height:4},
+    chartSelection:{
+      multiDimension:true,fixedDisplay:true,allowMetricSelection:false,
+      defaultDimensions:['day','area'],defaultMetrics:['count'],
+      dimensions:[{id:'day',title:'时间',format},{id:'area',title:'地区',format}],metrics:[{id:'count',title:'访问量',format}],
+    },
+  }]};
+  const rt = createReportRuntime(model,async()=>({rows:[],hasMore:false}));
+  await rt.changeSelection('visits',{dimensions:['area'],metrics:['count']});
+  const saved=capturePreset(model,rt.state,{},true);
+  expect(resolvePreset(model,saved).selections.visits?.dimensions).toEqual(['area']);
+  for(const bad of [{dimensions:['area','day'],metrics:['count']},{dimensions:[],metrics:['count']},{dimensions:['area'],metrics:['day']}])
+    expect(()=>resolvePreset(model,{...saved,selections:{visits:bad}})).toThrow();
+  rt.dispose();
+});

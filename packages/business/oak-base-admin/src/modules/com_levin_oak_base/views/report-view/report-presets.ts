@@ -1,3 +1,4 @@
+import { matchesDisplay } from './report-dimension-selection';
 import { dateText, resolvePeriod, type Period } from '@levin/admin-framework/framework-commons/shared/date-range-shortcuts';
 export { periods, rangeShortcuts, resolvePeriod, type Period } from '@levin/admin-framework/framework-commons/shared/date-range-shortcuts';
 import type {
@@ -178,8 +179,7 @@ export function resolvePreset(
       !Array.isArray(sel.dimensions) ||
       !Array.isArray(sel.metrics) ||
       sel.filterField !== undefined || sel.filterValue !== undefined ||
-      (config.fixedDisplay && (JSON.stringify(sel.dimensions) !== JSON.stringify(config.defaultDimensions) ||
-        JSON.stringify(sel.metrics) !== JSON.stringify(config.defaultMetrics))) ||
+      !matchesDisplay(config, sel) ||
       new Set([...sel.dimensions, ...sel.metrics]).size !==
         sel.dimensions.length + sel.metrics.length ||
       (component?.type === 'PIE' && sel.metrics.length !== 1) ||

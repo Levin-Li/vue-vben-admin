@@ -24,6 +24,7 @@ import { reportBackground } from './report-background';
 import type { PivotAxes } from '../../api/report-definition-management-service';
 import ReportPivotTable from './report-pivot-table.vue';
 import ReportChart from './report-chart.vue';
+import ReportDimensionPills from './report-dimension-pills.vue';
 import ReportDimensionSelector from './report-dimension-selector.vue';
 import { reportParameterMinimumWidthRem } from './report-parameter-width';
 import ReportDecoration from './report-decoration.vue';
@@ -164,6 +165,8 @@ function rangeValue(key: string): [string, string] | undefined {
   const values = props.localValues[key]?.split('/');
   return values?.length === 2 && values[0] && values[1] ? [values[0], values[1]] : undefined;
 }
+const dimensionOptions = computed(() => props.component.chartSelection?.dimensions
+  .filter(field => !props.selection?.metrics.includes(field.id)) ?? []);
 function changeDimensions(value: string | string[]) {
   if (!props.selection) return;
   const dimensions = Array.isArray(value) ? value : [value];
@@ -172,7 +175,7 @@ function changeDimensions(value: string | string[]) {
   }
   if (!dimensions.length) { selectionRevision.value += 1; message.warning('请至少选择一个维度'); return; }
   if (dimensions.some((id) => props.selection!.metrics.includes(id))) return;
-  emit('selectionChange', { dimensions, metrics: [...props.selection.metrics] });
+  emit('selectionChange', { ...props.selection, dimensions, metrics: [...props.selection.metrics] });
 }
 function changeMetrics(value: string | string[]) {
   if (!props.selection) return;
@@ -192,6 +195,14 @@ function changeMetrics(value: string | string[]) {
       :seed="component.id" :ink="themedVisual.color || themedVisual.themeColor" />
     <CardHeader v-if="!restricted && component.type !== 'DECORATION'" class="report-card-header" :class="{ 'dataset-header': designPreview && $slots['after-title'] }" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
       <CardTitle class="report-card-title" :style="{color:themeText}">{{ component.title }}</CardTitle>
+      <ReportDimensionPills
+        v-if="!designPreview && component.chartSelection?.multiDimension && selection && dimensionOptions.length > 1"
+        :options="dimensionOptions"
+        :selected="selection.dimensions"
+        :required="component.chartSelection.requiredFields"
+        :fixed-order="component.chartSelection.fixedDisplay"
+        @change="changeDimensions"
+      />
       <slot v-if="designPreview" name="after-title" />
       <div v-if="!designPreview && choices.length" class="report-local-parameters" aria-label="按分类筛选">
         <span>按哪一项筛选？</span>
@@ -203,7 +214,7 @@ function changeMetrics(value: string | string[]) {
         <Button type="link" @click="filterPoint()">清除筛选</Button>
       </div>
       <div v-if="!designPreview && !restricted && component.chartSelection && !component.chartSelection.fixedDisplay && selection" class="report-local-parameters" aria-label="图表维度和指标">
-        <div v-if="component.chartSelection.dimensions.filter(item=>!selection!.metrics.includes(item.id)).length>1" class="dimension-setting"><span>分组维度</span><ReportDimensionSelector :key="`dimension-${selectionRevision}`" :options="component.chartSelection.dimensions.filter((item) => !selection!.metrics.includes(item.id))" :required="component.chartSelection.requiredFields" :selected="selection.dimensions" :multiple="component.chartSelection.multiDimension" :control-id="`report-dimensions-${component.id}`" @change="changeDimensions" /></div>
+        <div v-if="!component.chartSelection.multiDimension && dimensionOptions.length > 1" class="dimension-setting"><span>分组维度</span><ReportDimensionSelector :key="`dimension-${selectionRevision}`" :options="component.chartSelection.dimensions.filter((item) => !selection!.metrics.includes(item.id))" :required="component.chartSelection.requiredFields" :selected="selection.dimensions" :multiple="component.chartSelection.multiDimension" :control-id="`report-dimensions-${component.id}`" @change="changeDimensions" /></div>
         <label v-if="component.chartSelection.allowMetricSelection!==false && component.chartSelection.metrics.length>1"><span>指标</span><Select v-bind="selectViewport.select" :key="`metric-${selectionRevision}`" :mode="component.type === 'PIE' ? undefined : 'multiple'" :value="component.type === 'PIE' ? selection.metrics[0] : selection.metrics" :options="component.chartSelection.metrics.filter((item) => !selection!.dimensions.includes(item.id)).map((item) => ({ value: item.id, label: item.title }))" aria-label="选择指标" @change="(value) => changeMetrics(value as string | string[])" /></label>
         <span v-if="component.chartSelection.requiredFields?.length" class="report-ranking-hint">排行排序字段必须保留</span>
       </div>

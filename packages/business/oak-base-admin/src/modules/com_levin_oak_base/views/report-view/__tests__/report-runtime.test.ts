@@ -122,8 +122,13 @@ describe('报表运行时共享参数', () => {
     const runtime = createReportRuntime(fixed,query);
     await runtime.refresh({}); query.mockClear();
     await runtime.changeSelection('first',{...base,filterField:'amount',filterValue:'20'});
-    await runtime.changeSelection('first',{...base,dimensions:['area']});
+    await runtime.changeSelection('first',{...base,dimensions:[]});
+    await runtime.changeSelection('first',{...base,dimensions:['area','day']});
+    await runtime.changeSelection('first',{...base,dimensions:['area','area']});
+    await runtime.changeSelection('first',{...base,metrics:['day']});
     expect(query).not.toHaveBeenCalled();
+    await runtime.changeSelection('first',{...base,dimensions:['area']});
+    expect(query).toHaveBeenLastCalledWith('first',{},{dimensions:['area'],metrics:['amount']});
     const click = {...base,filterField:'area',filterValue:'广东'};
     await runtime.changeSelection('first',click);
     expect(query).toHaveBeenLastCalledWith('first',{},click);
@@ -145,6 +150,8 @@ describe('报表运行时共享参数', () => {
     ] };
     const query = vi.fn(async () => ({ rows: [], hasMore: false }));
     const runtime = createReportRuntime(interactive, query);
+    expect(runtime.state.selections.first?.dimensions).toEqual(['day','user']);
+    expect(interactive.components[0]!.chartSelection!.defaultDimensions).toEqual(['day']);
     await runtime.refresh({}); query.mockClear();
     await runtime.changeSelection('first', { dimensions: ['day', 'user'], metrics: ['sum', 'count'] });
     expect(query).toHaveBeenCalledTimes(1);

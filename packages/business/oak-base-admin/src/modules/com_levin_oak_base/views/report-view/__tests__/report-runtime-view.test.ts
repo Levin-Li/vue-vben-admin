@@ -319,6 +319,36 @@ describe('报表运行页面', () => {
     expect(wrapper.find('.report-data-details').exists()).toBe(false);
     wrapper.unmount();
   });
+  it('标题后维度标签全选，切换独立刷新并按原顺序恢复，最后一项不能取消', async () => {
+    const format = {kind:'PLAIN' as const};
+    const config = {fixedDisplay:true,multiDimension:true,allowMetricSelection:false,
+      dimensions:[{id:'day',title:'创建时间',format},{id:'region',title:'访问地区',format}],
+      metrics:[{id:'count',title:'访问量',format}],defaultDimensions:['day','region'],defaultMetrics:['count']};
+    const model:ReportRuntimePage={...page,parameters:[],components:[{
+      ...page.components[0]!,type:'LINE',parameterKeys:[],chartSelection:config,
+    },{...page.components[1]!,parameterKeys:[]}]};
+    const original=JSON.stringify(model);
+    const query=vi.fn(async()=>({rows:[],hasMore:false}));
+    const wrapper=mount(ReportRuntimeView,{props:{page:model,query,contextKey:'pills'},global:{stubs}});
+    try {
+      await flushPromises();query.mockClear();
+      const pills=()=>wrapper.findAll('.report-card-header [role="group"][aria-label="统计维度"] [role="checkbox"]');
+      expect(pills().map(p=>p.text())).toEqual(['创建时间','访问地区']);
+      expect(pills().map(p=>p.attributes('aria-checked'))).toEqual(['true','true']);
+      expect(wrapper.find('.report-card-header [aria-label="统计维度"] input').exists()).toBe(false);
+      const toggle=async(i:number)=>{await pills()[i]!.trigger('click');await flushPromises();};
+      await toggle(1);
+      expect(query).toHaveBeenLastCalledWith(model.components[0]!.id,{}, {dimensions:['day'],metrics:['count']});
+      expect(pills()[0]!.attributes('aria-disabled')).toBe('true');
+      await toggle(0);expect(query).toHaveBeenCalledTimes(1);
+      await toggle(1);await toggle(0);
+      expect(query).toHaveBeenLastCalledWith(model.components[0]!.id,{}, {dimensions:['region'],metrics:['count']});
+      await toggle(0);
+      expect(query).toHaveBeenLastCalledWith(model.components[0]!.id,{}, {dimensions:['day','region'],metrics:['count']});
+      expect(query).toHaveBeenCalledTimes(4);
+      expect(JSON.stringify(model)).toBe(original);
+    } finally {wrapper.unmount();}
+  });
   it('多分类数据点只筛选用户点击的一项，清除后不改变字段顺序', async () => {
     const format = {kind:'PLAIN' as const};
     const fields = ['day','region','count'];
