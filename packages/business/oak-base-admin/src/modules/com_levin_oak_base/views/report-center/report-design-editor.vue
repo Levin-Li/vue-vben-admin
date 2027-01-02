@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { datasetLinkKey } from './report-dataset-link';
 import ReportSimulation from './report-simulation.vue';
 import {reportSourceLabel} from './report-source-label';
 import { tenantReportSource } from '../../report-agent-boundary';
@@ -94,7 +95,16 @@ const props = defineProps<{
 }>();
 const queryValidations=new Map<symbol,QueryEditorValidation>();
 provide(reportQueryValidationKey,queryValidations);
-function finishDataset(save:boolean){if(save){for(const validation of queryValidations.values())if(validation.scope===editingDataset.value){const error=validation.validate();if(error){message.warning(error);return;}}}closeDataset(save);}
+function finishDataset(save: boolean) {
+  const current = design.value.datasets.find(item => item.id === editingDataset.value);
+  if (!save || !current || datasetReadOnly(current)) return closeDataset(false);
+  for (const validation of queryValidations.values()) {
+    if (validation.scope !== current.id) continue;
+    const error = validation.validate();
+    if (error) { message.warning(error); return; }
+  }
+  closeDataset(true);
+}
 const emit = defineEmits<{ 'save-preview-dataset': [string, 5 | 10]; 'image-pending': [boolean]; 'external-loading': [boolean]; 'preview-saved-dataset': [string]; 'share-dataset': [string]; 'copy-shared-dataset': []; 'close-shared-dataset': [] }>();
 // 页面草稿只在本地编辑；保存与发布由上层统一调用后端服务。
 const design = defineModel<ReportPageDesign>({ required: true });
@@ -669,11 +679,27 @@ function relationLabel(id: string, outer = false, dataset?: ReportDataset) {
   return `${left?.title || relation.leftSource} / ${leftField || relation.leftField} → ${right?.title || relation.rightSource} / ${rightField || relation.rightField}${cardinality}`;
 }
 
+function datasetReadOnly(dataset: ReportDataset) {
+  return !!props.disabled || !!dataset.sharedDatasetId;
+}
+function datasetSource(dataset: ReportDataset) {
+  return reportSourceLabel(catalogFor(dataset).sources.find(item => item.id === dataset.root)) || dataset.root;
+}
+provide(datasetLinkKey, {
+  readOnly: datasetReadOnly,
+  source: datasetSource,
+  fallback: dataset => datasetName(dataset.id),
+  open(id) {
+    const index = design.value.datasets.findIndex(item => item.id === id);
+    if (index >= 0) openDataset(index);
+  },
+});
+
 function datasetName(id: string) {
   const index = design.value.datasets.findIndex((item) => item.id === id);
   if (index < 0) return '未选择报表数据';
   const dataset = design.value.datasets[index];
-  const source = reportSourceLabel(catalogFor(dataset).sources.find((item) => item.id === dataset?.root)) || dataset?.root || '未选择数据源';
+  const source = (dataset && datasetSource(dataset)) || '未选择数据源';
   return dataset?.title?.trim()
     ? `报表数据 ${index + 1} · ${dataset.title.trim()}（${source}）`
     : `报表数据 ${index + 1} · ${source}`;
@@ -900,7 +926,7 @@ function copyDataset(index: number) {
           <ReportDatabaseIcon :type="databaseTypeFor(dataset)"/>
           <div class="dataset-card-copy"><strong>{{ dataset.title || `报表数据 ${index + 1}` }}</strong><span>{{ dataset.sharedDatasetId ? `引用 · 版本 ${dataset.sharedDatasetVersion}` : (dataset.remark || '暂无备注') }}</span></div>
           <div class="dataset-card-actions">
-            <Tooltip :title="disabled || dataset.sharedDatasetId ? '查看' : '编辑'"><Button size="small" type="text" :aria-label="`${disabled || dataset.sharedDatasetId ? '查看' : '编辑'}数据集 ${index + 1}`" @click="openDataset(index)"><IconifyIcon :icon="disabled || dataset.sharedDatasetId ? 'lucide:eye' : 'lucide:pencil'" aria-hidden="true" /></Button></Tooltip>
+            <Tooltip :title="datasetReadOnly(dataset) ? '查看' : '编辑'"><Button size="small" type="text" :aria-label="`${datasetReadOnly(dataset) ? '查看' : '编辑'}数据集 ${index + 1}`" @click="openDataset(index)"><IconifyIcon :icon="datasetReadOnly(dataset) ? 'lucide:eye' : 'lucide:pencil'" aria-hidden="true" /></Button></Tooltip>
             <Tooltip v-if="dataset.sharedDatasetId" title="复制到本报表"><Button size="small" type="text" :disabled="disabled" :aria-label="`复制到本报表 ${index + 1}`" @click="makeDatasetLocal(dataset)"><IconifyIcon icon="lucide:copy" aria-hidden="true" /></Button></Tooltip>
             <Popconfirm v-if="!datasetOnly" title="删除报表数据及使用它的图表？" @confirm="removeDataset(index)"><Tooltip title="删除"><Button size="small" danger type="text" :disabled="disabled" :aria-label="`删除数据集 ${index + 1}`"><IconifyIcon icon="lucide:trash-2" aria-hidden="true" /></Button></Tooltip></Popconfirm>
           </div>
@@ -911,7 +937,7 @@ function copyDataset(index: number) {
       <Modal v-for="(dataset, index) in design.datasets" :key="dataset.id" :open="editingDataset === dataset.id" :width="designModalWidth('62.5rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="finishDataset(true)" @cancel="finishDataset(false)">
       <template #title>
         <div class="dataset-title-line">
-          <span>{{ dataset.sharedDatasetId ? '查看' : '编辑' }}数据集 · {{ dataset.title || index + 1 }}</span>
+          <span>{{ datasetReadOnly(dataset) ? '查看' : '编辑' }}数据集 · {{ dataset.title || index + 1 }}</span>
           <span class="dataset-source-badge">
             <ReportDatabaseIcon :type="databaseTypeFor(dataset)"/>
             目标数据源：{{ datasetSourceTitle(dataset) }}
@@ -919,10 +945,13 @@ function copyDataset(index: number) {
         </div>
       </template>
       <template #footer>
+        <Button v-if="datasetReadOnly(dataset)" @click="finishDataset(false)">关闭</Button>
+        <template v-else>
         <span v-if="allowSavedDataPreview && !disabled" class="mr-3">预览行数 <Button v-for="size in ([5,10] as const)" :key="size" size="small" :type="previewSize===size?'primary':'default'" @click="previewSize=size">{{ size }}条</Button></span>
         <Button @click="finishDataset(false)">取消</Button>
         <Button v-if="allowSavedDataPreview && !disabled" :disabled="externalPending>0" @click="savePreviewDataset(dataset.id)">保存草稿并预览</Button>
         <Button type="primary" @click="finishDataset(true)">完成</Button>
+        </template>
       </template>
       <ReportQueryDataset @keydown.capture="rememberOpenSelectEscape" @keydown="keepEditorOnOpenSelect" v-if="!legacyDatasetEditor||dataset.permissionModel==='DATASET'" :dataset="dataset" :design="design" :catalog="catalogFor(dataset)" :disabled="disabled||externalPending>0" :allow-external="externalEnabled" :metadata="externalMetadata[dataset.dataSourceId??'']" @select-source="externalPickerDataset=dataset.id" :standalone="datasetOnly" :external="isExternalReportDataSource(dataset.dataSourceId)" @change="cleanBindings(dataset)" @legacy-field="moreDatasetSettings[dataset.id]=true" @change-root="root=>confirmRootChange(dataset,root)" @remove-relation="id=>{removeDatasetBranch(dataset,catalogFor(dataset),id);cleanBindings(dataset)}"/>
       <details v-if="legacyDatasetEditor" :open="moreDatasetSettings[dataset.id]" @toggle="moreDatasetSettings[dataset.id]=($event.target as HTMLDetailsElement).open"><summary>更多设置</summary>
@@ -1561,7 +1590,6 @@ function copyDataset(index: number) {
               :dataset="design.datasets.find(item => item.id === componentsById[componentId]?.dataset)"
               :local-parameters="design.parameters.filter(item => item.owner === componentId)"
               :catalog="catalogFor(design.datasets.find(item => item.id === componentsById[componentId]?.dataset))" />
-            <span v-if="!previewTarget && !design.layoutRows?.length" class="report-design-dataset-label">{{ datasetName(componentsById[componentId]!.dataset) }}</span>
           </div>
         </template>
       </ReportSurface>
@@ -1655,13 +1683,18 @@ function copyDataset(index: number) {
 .legacy-canvas-content { position: relative; }
 .legacy-canvas-chart { position: absolute; overflow: hidden; }
 /* 移出后短暂停留，重新悬停立即取消隐藏。 */
+/* 预留右上角操作区，悬停时编辑按钮不遮住数据集入口。 */
+.design-canvas :deep(.design-chart .dataset-header),
+.design-canvas :deep(.legacy-canvas-chart .dataset-header) {
+  margin-inline-end: min(6.5rem, 45%);
+  overflow-wrap: anywhere;
+}
 .legacy-chart-actions { transition: opacity 0s .7s; position: absolute; top: 0.5rem; right: 0.5rem; display: flex; opacity: 0; }
 .legacy-canvas-chart:hover .legacy-chart-actions, .legacy-canvas-chart:focus-within .legacy-chart-actions { transition-delay: 0s; opacity: 1; }
 @media (hover: none) { .legacy-chart-actions { opacity: 1; } }
 .design-help { display: inline-grid; place-items: center; width: 1.125rem; height: 1.125rem; border: 1px solid #aebbd0; border-radius: 50%; color: #70819a; font-size: 0.75rem; }
 .report-design-controls > section { box-shadow: 0 1px 0.1875rem rgb(15 23 42 / 4%); }
 .report-design-controls h3 { margin-bottom: 0.5rem; font-weight: 600; }
-.report-design-dataset-label { position: absolute; right: 0.5rem; bottom: 0.25rem; left: 0.5rem; overflow: hidden; color: #8190a5; font-size: 0.75rem; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 .report-preview-parameters { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem; }
 .report-preview-parameters.is-scroll { flex-wrap: nowrap; overflow-x: auto; }
 .report-preview-parameters.is-scroll label { flex: none; }

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import {reportSourceLabel} from './report-source-label';
 import ReportDesignLength from './report-design-length.vue';
 import { toDesignRem } from '@levin/admin-framework/framework-commons/shared/design-scale';
 import { layoutPadding } from '../report-center/report-spacing';
@@ -40,20 +39,11 @@ const chart = computed(() => {
 });
 const chartDataset = computed(() => props.datasets.find((item) => item.id === chart.value?.dataset));
 const chartCatalog = computed(() => props.catalogForDataset?.(chartDataset.value) || props.catalog);
-const datasetLabel = computed(() => {
-  if (chart.value?.type === 'DECORATION') return '装饰性图表';
-  const index = props.datasets.findIndex((item) => item.id === chart.value?.dataset);
-  if (index < 0) return '未选择报表数据';
-  const dataset = props.datasets[index]!;
-  const source = reportSourceLabel(chartCatalog.value.sources.find((item) => item.id === dataset.root)) || dataset.root;
-  return dataset.title?.trim() ? `报表数据 ${index + 1} · ${dataset.title.trim()}（${source}）` : `报表数据 ${index + 1} · ${source}`;
-});
 const {bindContainer,rule}=useColumnRule(()=>props.node);
 </script>
 <template>
   <div v-if="node.type === 'CHART'" class="design-chart" :style="cellStyle(node,parent)" :data-report-component="node.componentId">
     <ReportDesignPreviewCard v-if="chart" live :component="chart" :dataset="chartDataset" :local-parameters="parameters.filter((item) => item.owner === chart!.id)" :catalog="chartCatalog" :spacing-defaults="chartDefaults" />
-    <Tooltip :title="datasetLabel" :trigger="['hover','focus']"><span class="design-dataset-label" >{{ datasetLabel }}</span></Tooltip>
     <div class="design-chart-actions">
       <Tooltip title="设置图表样式">
         <Button size="small" :disabled="disabled" :aria-label="`设置${chart?.title || '图表'}样式`" @click="emit('editStyle', node.componentId)"><IconifyIcon icon="lucide:paintbrush" aria-hidden="true"/></Button>
@@ -110,9 +100,7 @@ const {bindContainer,rule}=useColumnRule(()=>props.node);
 .design-chart :deep(.design-preview-card) { min-height: 11.25rem; }
 /* 移出后短暂停留，重新悬停立即取消隐藏。 */
 .design-chart-actions { transition: opacity 0s .7s; position: absolute; top: 0.625rem; right: 0.625rem; display: flex; gap: 0.25rem; opacity: 0; }
-.design-dataset-label { position: absolute; left: 0.75rem; bottom: 0.3125rem; max-width: calc(100% - 1.5rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8190a5; font-size: 0.6875rem; opacity: 0; pointer-events: none; }
 .design-chart:hover .design-chart-actions, .design-chart:focus-within .design-chart-actions { transition-delay: 0s; opacity: 1; }
-.design-chart:hover .design-dataset-label, .design-chart:focus-within .design-dataset-label { opacity: 1; }
 .design-empty { padding: 1.5rem; color: #8d9aac; font-size: 0.8125rem; }
 @media (hover: none) { .design-chart-actions { opacity: 1; } }
 .layout-settings-scroll{max-height:calc(var(--admin-interface-viewport-height,100vh) - 5rem);max-width:calc(var(--admin-interface-viewport-width,100vw) - 3rem);overflow:auto}

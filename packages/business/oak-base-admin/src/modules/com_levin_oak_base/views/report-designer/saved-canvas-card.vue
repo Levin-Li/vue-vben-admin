@@ -26,7 +26,10 @@ const notice = computed(() => {
 
 <template>
   <div v-if="notice" class="design-preview-card rounded-lg border bg-card p-4" role="status">
-    <strong>{{ title }}</strong>
+    <div class="flex flex-wrap items-center gap-2" :class="{ 'dataset-header': $slots['after-title'] }">
+      <strong>{{ title }}</strong>
+      <slot name="after-title" />
+    </div>
     <p class="mt-3 text-muted-foreground">{{ notice }}</p>
   </div>
   <ReportRuntimeCard v-else-if="runtime && card && canvas.page" class="design-preview-card"
@@ -34,5 +37,7 @@ const notice = computed(() => {
     :spacing-defaults="canvas.page.styleDefaults?.chart" :bounded="bounded"
     :selection="runtime.state.selections[id]" :sorting="runtime.state.sorting[id]"
     :local-values="runtime.state.localParameters[id] || {}" :missing-required="false" :export-enabled="false"
-    @sort-change="runtime.changeSort" @turn="runtime.turn" />
+    @sort-change="runtime.changeSort" @turn="runtime.turn">
+    <template v-if="$slots['after-title']" #after-title><slot name="after-title" /></template>
+  </ReportRuntimeCard>
 </template>

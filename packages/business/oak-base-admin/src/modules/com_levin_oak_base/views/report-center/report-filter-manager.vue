@@ -88,7 +88,22 @@ function choiceLabel(choice: DatasetParameterChoice) {
   return choices.value.some(other => other.datasetId === choice.datasetId && other.localKey !== choice.localKey && other.label === choice.label)
     ? choice.label + ' · ' + choice.localKey : choice.label;
 }
-const label = (id: string) => props.design.datasets.find((item) => item.id === id)?.title || id;
+function label(id: string) {
+  const index = props.design.datasets.findIndex(item => item.id === id);
+  return props.design.datasets[index]?.title?.trim() || (index < 0 ? id : '报表数据 ' + (index + 1));
+}
+const addFilterHint = computed(() => {
+  if (atLimit.value) return '已达 32 个筛选条件上限，可修改已有绑定';
+  if (!choices.value.length) return '暂无可用的数据集参数，请先在数据集中配置筛选条件。';
+  return choices.value.some(item => !boundPageParameter(props.design, item))
+    ? '' : '数据集参数已全部绑定。如需调整，请点击已有筛选旁的“绑定”。';
+});
+function canBind(parameter: ReportParameter) {
+  return choices.value.some(item => {
+    const current = boundPageParameter(props.design, item);
+    return current ? current === parameter.key : acceptsParameter(sourceId(item), item.type, parameter.type);
+  });
+}
 function count(parameter: ReportParameter) { return choices.value.filter((item) => boundPageParameter(props.design, item) === parameter.key).length+props.design.datasets.filter(dataset=>expressionParameters(dataset).includes(parameter.key)).length; }
 function createPageVariable(){if(props.disabled||atLimit.value)return;const parameter=addParameter(props.design);parameter.title='页面变量';}
 function changeVariableType(parameter:ReportParameter,type:ReportParameter['type']){if(props.disabled||isBound(parameter))return;parameter.type=type;parameter.required=type==='TIME_GRAIN';delete parameter.defaultValue;delete parameter.defaultContext;}
@@ -98,7 +113,7 @@ function isBound(parameter: ReportParameter) {
 }
 function openBinding(parameter?: ReportParameter) {
   if (props.disabled) return;
-  if (!parameter && atLimit.value) return;
+  if (parameter ? !canBind(parameter) : addFilterHint.value) return;
   useOrganization.value = false;
   selectedKey.value = parameter?.key;
   chosen.value = parameter ? choices.value.filter((item) => boundPageParameter(props.design, item) === parameter.key).map(choiceId) : [];
@@ -115,14 +130,13 @@ function blocked(item: DatasetParameterChoice) {
   const current = boundPageParameter(props.design, item);
   return Boolean((current && current !== selectedKey.value) || !compatible([...selectedOptions.value, item]));
 }
-function saveBinding() {
-  if (props.disabled) return;
-  if (!selectedKey.value && atLimit.value) return void message.warning('筛选条件数量已达上限');
+const bindingHint = computed(() => {
+  if (props.disabled) return '当前仅可查看';
+  if (!selectedKey.value && atLimit.value) return '筛选条件数量已达上限';
   if ((selectedKey.value && !selectedParameter.value) || selectedOptions.value.length !== chosen.value.length)
-    return void message.warning('筛选项已变化，请重新选择');
-  if (!selectedOptions.value.length) { message.warning('请至少选择一个数据集参数'); return; }
-  const type = bindingType(selectedOptions.value);
-  if (!type || !compatible(selectedOptions.value)) return void message.warning('请选择类型和枚举选项一致的参数');
+    return '筛选项已变化，请重新选择';
+  if (!selectedOptions.value.length) return '请勾选要使用这个筛选条件的数据集参数。';
+  if (!compatible(selectedOptions.value)) return '请选择类型和枚举选项一致的参数';
   // 两端必须来自同一数据集，不能把不同数据集各一半的时间条件拼成一组。
   const ranges = new Map<string, Set<string>>();
   for (const option of selectedOptions.value) {
@@ -132,11 +146,15 @@ function saveBinding() {
     ranges.set(option.datasetId, bounds);
   }
   for (const [id, bounds] of ranges) {
-    if (bounds.size !== 2) {
-      message.warning(`请同时选择「${label(id)}」的范围开始和范围结束`);
-      return;
-    }
+    if (bounds.size !== 2) return '请同时勾选“' + label(id) + '”的开始时间和结束时间。';
   }
+  return '';
+});
+function saveBinding() {
+  if (props.disabled) return;
+  if (bindingHint.value) return void message.warning(bindingHint.value);
+  const type = bindingType(selectedOptions.value);
+  if (!type) return;
   const snapshot = JSON.parse(JSON.stringify(props.design)) as ReportPageDesign;
   let parameter = selectedParameter.value;
   if (!parameter) {
@@ -187,15 +205,20 @@ function remove(parameter: ReportParameter) {
       <code class="text-xs" aria-label="页面变量标识">{{parameter.key}}</code><Select :get-popup-container="queryPopupContainer" v-bind="selectViewport.select" :value="parameter.type" :disabled="disabled||isBound(parameter)" aria-label="页面变量类型" :options="Object.entries(typeLabels).map(([value,label])=>({value,label}))" style="width:8rem" @change="value=>changeVariableType(parameter,value as ReportParameter['type'])"/><label class="filter-required"><Switch v-model:checked="parameter.required" :disabled="disabled || parameter.type === 'TIME_GRAIN'" size="small" /> 必填</label><span class="filter-count">引用 {{ count(parameter) }} 项</span>
       <Select :get-popup-container="queryPopupContainer" v-bind="selectViewport.select" v-if="defaultOptions(parameter.type).length" :value="parameter.defaultContext || ''" :disabled="disabled" size="small" aria-label="筛选条件默认值" :options="defaultOptions(parameter.type)" @change="(value) => setDefault(parameter, String(value))" />
       <DatePicker :get-popup-container="queryPopupContainer" v-if="parameter.type==='DATE'||parameter.type==='DATETIME'" :value="parameter.defaultValue" :show-time="parameter.type==='DATETIME'" :value-format="parameter.type==='DATE'?'YYYY-MM-DD':'YYYY-MM-DDTHH:mm:ss'" :disabled="disabled" placeholder="默认时间（可选）" aria-label="页面变量默认时间" @change="value=>setDateDefault(parameter,value)"/>
-      <div class="filter-actions"><Button size="small" :disabled="disabled" @click="openBinding(parameter)">绑定</Button>
+      <div class="filter-actions"><Tooltip :title="canBind(parameter) ? undefined : '暂无可绑定的同类型参数'">
+        <span><Button size="small" :disabled="disabled || !canBind(parameter)" @click="openBinding(parameter)">绑定</Button></span>
+      </Tooltip>
       <Popconfirm title="删除后将解除组件绑定，确定删除？" :disabled="disabled || !isBound(parameter)" @confirm="remove(parameter)"><Tooltip title="删除"><Button danger type="text" size="small" :disabled="disabled" :aria-label="`删除${parameter.title || '筛选条件'}`" @click="!isBound(parameter) && remove(parameter)"><IconifyIcon icon="lucide:trash-2" aria-hidden="true" /></Button></Tooltip></Popconfirm></div>
     </div>
     <div v-if="!pageParameters.length" class="filter-empty">尚未添加筛选条件</div>
-    <Button :disabled="disabled||atLimit" @click="createPageVariable">＋ 添加页面变量</Button>
-    <Button :disabled="disabled || atLimit || !choices.length" @click="openBinding()">＋ 添加筛选</Button>
-    <span v-if="atLimit" class="filter-empty">已达 32 个筛选条件上限，可修改已有绑定</span>
-    <span v-else-if="!choices.length" class="filter-empty">请先在数据集中配置可筛选参数</span>
-    <Modal width="32.5rem" v-model:open="selecting" title="选择数据集参数" :get-container="false" ok-text="完成" cancel-text="取消" @ok="saveBinding">
+    <div class="filter-add-actions">
+      <Button :disabled="disabled || atLimit" @click="createPageVariable">＋ 添加页面变量</Button>
+      <Button :disabled="disabled || !!addFilterHint" @click="openBinding()">＋ 添加筛选</Button>
+    </div>
+    <span v-if="addFilterHint" class="filter-empty">{{ addFilterHint }}</span>
+    <Modal width="32.5rem" v-model:open="selecting" title="选择数据集参数" :get-container="false"
+      :ok-button-props="{ disabled: !!bindingHint }" ok-text="完成" cancel-text="取消" @ok="saveBinding">
+      <p v-if="bindingHint" class="filter-empty" role="status">{{ bindingHint }}</p>
       <Checkbox v-if="canChooseOrganization" v-model:checked="useOrganization" :disabled="disabled">使用组织选择器（外部字段须存储组织 ID）</Checkbox>
       <p v-if="selectedOptions.some(item => item.type === 'ENUM')" class="filter-empty">枚举联动要求选项值和名称一致，顺序不限。</p>
       <p v-if="bindingType(selectedOptions) === 'ORGANIZATION' && selectedOptions.some(externalText)" class="filter-empty">将按组织 ID 筛选外部文本字段。</p>
@@ -211,16 +234,21 @@ function remove(parameter: ReportParameter) {
   </div>
 </template>
 <style scoped>
+.filter-add-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; }
+.filter-add-actions :deep(.ant-btn) { min-width: 0; padding-inline: 0.25rem; }
+@media (max-width: 24rem) {
+  .filter-add-actions :deep(.ant-btn) { height: auto; white-space: normal; }
+}
 .filter-manager { display: flex; flex-direction: column; gap: 0.625rem; }
-.filter-item { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.625rem; border: 1px solid hsl(var(--border)); border-radius: 0.5rem; }
+.filter-item { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.625rem; box-shadow: inset 0 0 0 0.0625rem hsl(var(--border)); border-radius: 0.5rem; }
 .filter-item > :first-child { flex: 1 1 6.875rem; }
 .filter-item > :nth-child(5) { min-width: 7.375rem; }
 .filter-actions { display: flex; align-items: center; gap: 0.125rem; white-space: nowrap; }
 .filter-required { display: flex; align-items: center; gap: 0.3125rem; white-space: nowrap; }
 .filter-count { white-space: nowrap; }
-.filter-item > span, .filter-empty { color: #8190a5; font-size: 0.75rem; }
-@media (max-width: 680px) { .filter-item { grid-template-columns: minmax(6.875rem, 1fr) auto auto; } .filter-count { grid-column: 1 / 3; } .filter-actions { justify-self: end; } }
-.filter-dataset { padding: 0.625rem; margin-bottom: 0.5rem; border: 1px solid #e2e8f2; border-radius: 0.5rem; }
+.filter-item > span, .filter-empty { color: hsl(var(--muted-foreground)); font-size: 0.75rem; }
+@media (max-width: 42.5rem) { .filter-item { grid-template-columns: minmax(6.875rem, 1fr) auto auto; } .filter-count { grid-column: 1 / 3; } .filter-actions { justify-self: end; } }
+.filter-dataset { padding: 0.625rem; margin-bottom: 0.5rem; box-shadow: inset 0 0 0 0.0625rem hsl(var(--border)); border-radius: 0.5rem; }
 .filter-choice { display: flex; justify-content: space-between; gap: 0.5rem; padding-top: 0.5rem; }
 .filter-choice > span { color: #8190a5; font-size: 0.75rem; }
 </style>

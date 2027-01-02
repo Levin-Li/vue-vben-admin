@@ -91,6 +91,6 @@ it.each(['LINE', 'BAR', 'PIE', 'TABLE', 'METRIC'] as const)('未关联的 %s 仅
     expect(JSON.stringify(component)).toBe(before);
     await wrapper.setProps({ component: { ...component, dataset: 'bound' } });
     expect(wrapper.find('.design-sample-mask').exists()).toBe(false);
-    expect(wrapper.text()).toContain('请选择报表数据和展示字段');
+    expect(wrapper.text()).toContain('请选择要展示的字段');
   } finally { wrapper.unmount(); }
 });

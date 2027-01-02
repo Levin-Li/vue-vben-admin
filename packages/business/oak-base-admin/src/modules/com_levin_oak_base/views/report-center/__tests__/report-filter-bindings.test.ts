@@ -218,6 +218,33 @@ describe('页面筛选与数据集参数绑定', () => {
     expect(design.datasets[1]?.parameterBindings).toBeUndefined();
     wrapper.unmount();
   });
+  it('日期范围已被占用时置灰添加筛选，可从原绑定调整，缺一端时不能完成', async () => {
+    const design = reactive(newReportDesign('筛选'));
+    const dataset = addDataset(design, 'users');
+    dataset.filters.push({source:'users',name:'created',operator:'GE',parameter:'from',boundary:'START'},
+      {source:'users',name:'created',operator:'LE',parameter:'to',boundary:'END'});
+    const {wrapper, manager} = managerFor(design, catalog);
+    try {
+      const add = wrapper.get('.filter-add-actions button:last-child');
+      expect(add.attributes('disabled')).toBeUndefined();
+      await add.trigger('click');
+      await wrapper.vm.$nextTick();
+      const modal = wrapper.getComponent({name:'AModal'});
+      expect(modal.props('okButtonProps').disabled).toBe(true);
+      manager.chosen = [dataset.id + ':from'];
+      await wrapper.vm.$nextTick();
+      expect(modal.props('okButtonProps').disabled).toBe(true);
+      manager.chosen.push(dataset.id + ':to');
+      await wrapper.vm.$nextTick();
+      expect(modal.props('okButtonProps').disabled).toBe(false);
+      manager.saveBinding();
+      await wrapper.vm.$nextTick();
+      expect(add.attributes('disabled')).toBeDefined();
+      expect(wrapper.text()).toContain('已全部绑定');
+      expect(wrapper.get('.filter-actions button').attributes('disabled')).toBeUndefined();
+    } finally { wrapper.unmount(); }
+  });
+
   it('日期范围识别并拒绝不兼容的页面条件', () => {
     const design = newReportDesign('筛选'); const dataset = addDataset(design, 'users');
     dataset.filters.push({ source: 'users', name: 'created', operator: 'GE', parameter: 'range1', boundary: 'START' });

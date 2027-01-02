@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReportDatasetLink from './report-dataset-link.vue';
 import MetricCorner from '../report-view/visuals/metric-corner.vue';
 import { chartInk } from '../report-view/visuals/official-themes';
 import { useVisualTheme, useChartBackground } from '../report-view/visuals/theme-context';
@@ -40,6 +41,8 @@ const props = defineProps<{
 
 // 样式和字段编辑弹窗始终使用示例；只有画布与模拟视口可读取草稿结果。
 const canvasResults = inject(canvasKey, undefined);
+const linkedDataset = computed(() => props.live && !props.full && props.component.type !== 'DECORATION'
+  && props.component.dataset === props.dataset?.id ? props.dataset : undefined);
 const chartBackground = useChartBackground(() => props.component);
 const themedVisual = useVisualTheme(() => props.component.visual, () => chartBackground.value?.color);
 const themeText = computed(() => themedVisual.value.chartTheme && chartInk(themedVisual.value.chartTheme, themedVisual.value.surfaceColor));
@@ -165,11 +168,17 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
 <template>
   <!-- 复用运行页面板和图表；示例值只用于说明样式。 -->
   <SavedCanvasCard v-if="live && component.dataset && canvasResults && canvasResults.mode !== 'sample' && component.type !== 'DECORATION'"
-    :id="component.id" :title="component.title || '未命名报表'" :bounded="bounded" />
+    :id="component.id" :title="component.title || '未命名报表'" :bounded="bounded">
+    <template v-if="linkedDataset" #after-title>
+      <ReportDatasetLink :dataset="linkedDataset" />
+    </template>
+  </SavedCanvasCard>
   <Card v-else class="design-preview-card" :class="[`design-tone-${(component.tone || 'NEUTRAL').toLowerCase()}`, { 'report-fit-card': !!(size.height || size.maxHeight || size.minHeight), 'report-card-auto': full && !size.height && !size.maxHeight, 'design-compact': !full }]" :style="{ height: component.heightMode==='PERCENT' && size.height ? `var(--report-assigned-height, ${size.height})` : size.height, minHeight:size.minHeight, maxHeight:size.maxHeight, ...reportBackground(chartBackground, true), color: themeText, ...reportSpacing(effectiveSpacing(spacingDefaults, component.spacing)), '--report-title-size': reportFontSize(component.titleFontScale) }">
     <MetricCorner v-if=" !missingChartOutput && !component.visual?.trend && (component.type==='METRIC' || component.plotMode==='GAUGE' || component.visual?.kind==='CARD' || component.visual?.kind==='DIAL')"
       :seed="component.id" :ink="themedVisual.color || themedVisual.themeColor" />
-    <CardHeader v-if="component.type !== 'DECORATION'" class="design-preview-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined"><CardTitle class="design-preview-title" :style="{color:themeText}">{{ component.title || '未命名报表' }}</CardTitle><div v-if="localParameters?.length" class="design-local-filters"><label v-for="item in localParameters" :key="item.key">{{ item.title || item.key }} <input disabled placeholder="保存后可使用" /></label></div></CardHeader>
+    <CardHeader v-if="component.type !== 'DECORATION'" class="design-preview-header" :class="{ 'dataset-header': linkedDataset }" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined"><CardTitle class="design-preview-title" :style="{color:themeText}">{{ component.title || '未命名报表' }}</CardTitle>
+      <ReportDatasetLink v-if="linkedDataset" :dataset="linkedDataset" />
+      <div v-if="localParameters?.length" class="design-local-filters"><label v-for="item in localParameters" :key="item.key">{{ item.title || item.key }} <input disabled placeholder="保存后可使用" /></label></div></CardHeader>
     <CardContent class="report-content" :class="{ 'design-sample': unbound }" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
     <div v-else-if="missingChartOutput" class="design-preview-empty">无权查看此图表所需的字段</div>
@@ -181,7 +190,7 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
     <div v-else-if="unbound && component.type === 'METRIC'" class="design-preview-metric">
       <MetricReading :rows="[[1280], [1560], [2340]]" :visual="themedVisual" />
     </div>
-    <div v-else-if="!unbound && !fields.length" class="design-preview-empty">请选择报表数据和展示字段</div>
+    <div v-else-if="!unbound && !fields.length" class="design-preview-empty">{{ component.dataset ? '请选择要展示的字段' : '请选择报表数据和展示字段' }}</div>
     <div v-else-if="component.type === 'METRIC'" class="design-preview-metric" :style="css(paints[0]?.[0])"><MetricReading :rows="rows" :formats="formats" :visual="themedVisual" /></div>
     <ReportChart :visual="themedVisual" :paints="paints" :cells="cells" :reference-line="component.referenceLine" :plot-mode="component.plotMode" :pie-style="component.pieStyle" v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" :dimension-count="visibleDimensionCount" :aspect-ratio="!size.height && (!component.heightMode || component.heightMode==='AUTO') ? component.aspectRatio : undefined" :height="size.plot" />
     <div v-else-if="component.type !== 'TABLE'" class="design-preview-empty">请配置图表分类和数值字段</div>

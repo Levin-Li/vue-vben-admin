@@ -1,7 +1,9 @@
 import { effectScope, ref } from 'vue';
-import { flushPromises } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
-import { useSavedCanvas, type CanvasSource } from '../saved-canvas';
+import { datasetLinkKey } from '../../report-center/report-dataset-link';
+import PreviewCard from '../../report-center/report-design-preview-card.vue';
+import { canvasKey, useSavedCanvas, type CanvasSource } from '../saved-canvas';
 
 function setup() {
   const page = { snapshotId:'7', layout:'GRID' as const, title:'经营', parameters:[], background:{},
@@ -69,4 +71,29 @@ it('目录无版本时仍用已保存版本校验每一片，不显示过期行'
     expect(result?.versionMismatch).toBe(true);
     expect(result?.result).toBeNull();
   } finally { scope.stop(); }
+});
+
+it('画布读取草稿时标题可以打开数据集，整张预览不带编辑按钮', async () => {
+  const {config, state, canvas, scope} = setup();
+  const open = vi.fn();
+  state.value = config;
+  await flushPromises();
+  const wrapper = mount(PreviewCard, {
+    props: {
+      live: true,
+      component: {id:'orders', title:'订单', type:'TABLE', position:{x:0,y:0,width:1,height:1}, bindings:{}, dataset:'orders-data'},
+      dataset: {id:'orders-data',title:'订单明细',root:'orders',fields:[],filters:[],relations:[]},
+      catalog: {sources:[],relations:[]},
+    },
+    global: {provide: {
+      [canvasKey]: canvas,
+      [datasetLinkKey]: {open, readOnly:()=>false, source:()=> '订单', fallback:()=> '订单明细'},
+    }},
+  });
+  try {
+    await wrapper.get('.report-card-header button.dataset-link').trigger('click');
+    expect(open).toHaveBeenCalledWith('orders-data');
+    await wrapper.setProps({full:true});
+    expect(wrapper.find('button.dataset-link').exists()).toBe(false);
+  } finally { wrapper.unmount(); scope.stop(); }
 });
