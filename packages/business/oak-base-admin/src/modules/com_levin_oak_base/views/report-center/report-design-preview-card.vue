@@ -10,6 +10,7 @@ import { css, evaluateFormats } from './report-formats';
 import { cardSize } from './report-size';
 import '../report-view/report-card-size.css';
 import { reportFontSize } from '../report-center/report-font';
+import { projectionError } from './report-projection';
 import { reducedLabel } from './report-join-rules';
 import type { ReportComponent, ReportDataset, ReportParameter, ReportSourceCatalog } from '../../api/report-definition-management-service';
 
@@ -72,6 +73,8 @@ const missingChartOutput = computed(() => {
   if (!selectedFields.value[0] || !fields.value.includes(selectedFields.value[0])) return true;
   return props.component.type !== 'METRIC' && fields.value.length < 2;
 });
+const displayIssue = computed(() => props.component.chartSelection?.displayMode && props.dataset
+  ? projectionError(props.component, props.dataset, props.catalog) : '');
 const columns = computed(() => fields.value.map((field) => {
   const source = props.catalog.sources.find((item) => item.id === field.source);
   const title = source?.fields.find((item) => item.id === field.name)?.title || field.name || '字段';
@@ -182,6 +185,7 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
     <CardContent class="report-content" :class="{ 'design-sample': unbound }" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
     <div v-else-if="missingChartOutput" class="design-preview-empty">无权查看此图表所需的字段</div>
+    <div v-else-if="displayIssue" class="design-preview-empty" role="status">{{ displayIssue }}</div>
     <ReportVisual :columns="columns" v-else-if="component.visual?.kind" :height="unbound ? size.plot : undefined" :visual="themedVisual" :formats="formats" :rows="rows" sample />
     <ReportChart v-else-if="(unbound || themeSample) && chartType && !chartReady"
       :height="unbound ? size.plot : undefined"

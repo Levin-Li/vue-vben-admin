@@ -87,7 +87,9 @@ export function capturePreset(
     dynamic: clone(dynamic),
   };
   if (layout) {
-    snapshot.selections = clone(state.selections);
+    // 点击筛选是当前查看上下文，不能随布局收藏持久化。
+    snapshot.selections = clone(Object.fromEntries(Object.entries(state.selections)
+      .map(([id, value]) => [id, {dimensions:value.dimensions, metrics:value.metrics}])));
     snapshot.pivots = clone(state.pivots);
   }
   resolvePreset(page, omitFixedDates ? withDateDefaults(page, snapshot) : snapshot);
@@ -175,6 +177,9 @@ export function resolvePreset(
       !config ||
       !Array.isArray(sel.dimensions) ||
       !Array.isArray(sel.metrics) ||
+      sel.filterField !== undefined || sel.filterValue !== undefined ||
+      (config.fixedDisplay && (JSON.stringify(sel.dimensions) !== JSON.stringify(config.defaultDimensions) ||
+        JSON.stringify(sel.metrics) !== JSON.stringify(config.defaultMetrics))) ||
       new Set([...sel.dimensions, ...sel.metrics]).size !==
         sel.dimensions.length + sel.metrics.length ||
       (component?.type === 'PIE' && sel.metrics.length !== 1) ||

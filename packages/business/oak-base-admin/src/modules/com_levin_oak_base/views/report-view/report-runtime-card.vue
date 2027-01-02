@@ -70,8 +70,36 @@ const styles=computed(()=>result.value?.rows.map(row=>evaluateFormats(props.comp
 const actions=computed(()=>props.designPreview ? [] : props.component.interactions??[]);
 const actionLabel=computed(()=>actions.value.some(a=>a.mode==='DRILL')?'查看明细':'联动筛选');
 const indexes=computed(()=>actions.value.map(a=>result.value?.outputFieldIds?.indexOf(a.fieldId)??-1));
+type PointChoice = { id: string; label: string; value: string };
+const choices = ref<PointChoice[]>([]);
+watch([result, () => props.selection], () => { choices.value = []; });
+const activeFilter = computed(() => props.component.chartSelection?.dimensions.find(item =>
+  item.id === props.selection?.filterField));
+function filterPoint(choice?: PointChoice) {
+  const selection = props.selection;
+  if (!selection || props.designPreview || restricted.value) return;
+  choices.value = [];
+  emit('selectionChange', {dimensions:[...selection.dimensions], metrics:[...selection.metrics],
+    ...(choice ? {filterField:choice.id, filterValue:choice.value} : {})});
+}
 function pick(row:unknown[]) {
-  if(actions.value.length && result.value && !props.componentState?.loading)emit('interact',props.component.id,row);
+  if (props.designPreview || !result.value || props.componentState?.loading || restricted.value) return;
+  if (actions.value.length) return emit('interact',props.component.id,row);
+  const config = props.component.chartSelection;
+  const ids = result.value.outputFieldIds;
+  if (!config?.fixedDisplay || !ids || !props.selection) return;
+  const options = props.selection.dimensions.flatMap(id => {
+    const raw = row[ids.indexOf(id)];
+    if (!config.filterableDimensions?.includes(id) || !['string','number','boolean'].includes(typeof raw)
+        || typeof raw === 'number' && !Number.isFinite(raw)) return [];
+    const value = String(raw);
+    if (!value.trim() || value.length > 256) return [];
+    const field = config.dimensions.find(item => item.id === id);
+    return field ? [{id, label:field.title, value}] : [];
+  });
+  if (options.length === 1) filterPoint(options[0]);
+  else if (options.length) choices.value = options;
+  else message.info('这个数据点没有可直接筛选的分类值，请使用页面筛选。');
 }
 watch(() => props.componentState?.sortFailed, failed => {
   if (failed) message.error('排序失败，已保留原结果，请重试。');
@@ -165,7 +193,16 @@ function changeMetrics(value: string | string[]) {
     <CardHeader v-if="!restricted && component.type !== 'DECORATION'" class="report-card-header" :class="{ 'dataset-header': designPreview && $slots['after-title'] }" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
       <CardTitle class="report-card-title" :style="{color:themeText}">{{ component.title }}</CardTitle>
       <slot v-if="designPreview" name="after-title" />
-      <div v-if="!designPreview && !restricted && component.chartSelection && selection" class="report-local-parameters" aria-label="图表维度和指标">
+      <div v-if="!designPreview && choices.length" class="report-local-parameters" aria-label="按分类筛选">
+        <span>按哪一项筛选？</span>
+        <Button v-for="item in choices" :key="item.id" @click="filterPoint(item)">{{ item.label }} · {{ item.value }}</Button>
+        <Button type="text" @click="choices = []">取消</Button>
+      </div>
+      <div v-else-if="!designPreview && activeFilter" class="report-local-parameters" role="status">
+        <span>{{ activeFilter.title }} · {{ selection?.filterValue }}</span>
+        <Button type="link" @click="filterPoint()">清除筛选</Button>
+      </div>
+      <div v-if="!designPreview && !restricted && component.chartSelection && !component.chartSelection.fixedDisplay && selection" class="report-local-parameters" aria-label="图表维度和指标">
         <div v-if="component.chartSelection.dimensions.filter(item=>!selection!.metrics.includes(item.id)).length>1" class="dimension-setting"><span>分组维度</span><ReportDimensionSelector :key="`dimension-${selectionRevision}`" :options="component.chartSelection.dimensions.filter((item) => !selection!.metrics.includes(item.id))" :required="component.chartSelection.requiredFields" :selected="selection.dimensions" :multiple="component.chartSelection.multiDimension" :control-id="`report-dimensions-${component.id}`" @change="changeDimensions" /></div>
         <label v-if="component.chartSelection.allowMetricSelection!==false && component.chartSelection.metrics.length>1"><span>指标</span><Select v-bind="selectViewport.select" :key="`metric-${selectionRevision}`" :mode="component.type === 'PIE' ? undefined : 'multiple'" :value="component.type === 'PIE' ? selection.metrics[0] : selection.metrics" :options="component.chartSelection.metrics.filter((item) => !selection!.dimensions.includes(item.id)).map((item) => ({ value: item.id, label: item.title }))" aria-label="选择指标" @change="(value) => changeMetrics(value as string | string[])" /></label>
         <span v-if="component.chartSelection.requiredFields?.length" class="report-ranking-hint">排行排序字段必须保留</span>

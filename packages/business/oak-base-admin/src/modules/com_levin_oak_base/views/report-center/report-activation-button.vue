@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Modal, Tooltip, message } from 'ant-design-vue';
+import { Badge, Button, Modal, Tooltip, message } from 'ant-design-vue';
 import type { ConditionNode, ConditionRow } from './report-condition-tree';
 import {
   conditionExpressionFromRows,
@@ -29,6 +29,7 @@ const open = ref(false),
 const sample = ref<Record<string, string>>({});
 const draft = computed(() => conditionExpressionFromRows(rows.value));
 const active = computed(() => props.node.enabledWhen);
+const count = computed(() => ruleSize(active.value));
 const summary = (row: ConditionRow) =>
   ruleSummary((row as ExpressionCondition).condition, props.variables);
 const categories = computed(() =>
@@ -201,17 +202,20 @@ function apply() {
     :title="active ? ruleSummary(active, variables) : '生效条件 · 无条件'"
     :trigger="['hover', 'focus']"
   >
-    <button
-      type="button"
+    <Badge class="activation-count" :count="count" :overflow-count="Number.MAX_SAFE_INTEGER" show-zero
+      :color="count ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))'">
+    <Button
+      type="text"
       class="activation"
       :class="{ configured: active }"
       :disabled="disabled"
-      :aria-label="label + '的生效条件'"
+      :aria-label="label + '的生效条件'" :aria-description="count + ' 条规则'"
       @click="show"
     >
       <svg
-        width="16"
-        height="16"
+        aria-hidden="true"
+        width="1rem"
+        height="1rem"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -222,8 +226,9 @@ function apply() {
         <circle cx="8" cy="12" r="2" />
         <circle cx="15" cy="19" r="2" />
       </svg>
-      <span v-if="active">{{ ruleSize(active) }}</span>
-    </button></Tooltip
+      生效条件
+    </Button>
+    </Badge></Tooltip
   >
   <Modal
     v-if="open"
@@ -368,6 +373,8 @@ function apply() {
 ) {
   flex: 1;
 }
+.activation-count { flex: none; margin: 0.375rem 0.75rem 0 0; }
+.activation-count :deep(.ant-badge-count) { pointer-events: none; }
 .activation {
   display: inline-flex;
   gap: 0.25rem;

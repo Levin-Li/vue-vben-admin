@@ -92,8 +92,8 @@ describe('图表字段选择', () => {
       ASelect: { props: ['value', 'options'], emits: ['change'], template: '<select :value="value" @change="$emit(\'change\', $event.target.value)"><option value="">选择</option><option v-for="item in options" :key="item.value" :value="item.value">{{ item.label }}</option></select>' },
     } } });
     await wrapper.findAll('input[type="checkbox"]').at(-1)!.setValue(true);
-    expect(component.selectedFields).toEqual(['', 'metric']);
-    await wrapper.get('select').setValue('category');
+    expect(component.chartSelection?.defaultMetrics).toEqual(['metric']);
+    await wrapper.get('[aria-label="分组字段"] input[type="checkbox"]').setValue(true);
     expect(component.selectedFields).toEqual(['category', 'metric']);
     wrapper.unmount();
   });

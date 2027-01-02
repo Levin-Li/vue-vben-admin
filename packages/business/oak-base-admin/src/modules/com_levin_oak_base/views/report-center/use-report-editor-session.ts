@@ -10,7 +10,7 @@ import { addComponent, addDataset, addParameter, duplicateComponent } from './re
 import { backgroundImage } from '../report-view/report-background';
 import { bindStarts, buildQuickDataset, emptyQuickChart } from './report-quick-chart';
 import { appendLayoutItem } from './report-layout';
-import { defaultProjection, ensureFieldIds, projectionError, projectionOptions, singleMetricIds, syncSingleProjection, visualProjection } from './report-projection';
+import { adaptChartFields, defaultProjection, ensureFieldIds, projectionError, projectionOptions, singleMetricIds, syncSingleProjection, visualProjection } from './report-projection';
 import { syncScopeConditions } from './report-scope-conditions';
 import { resultErrors } from './report-result-rules';
 import { hasInvalidLocalExternalRelations, isExternalReportDataSource } from './report-source-kind';
@@ -100,11 +100,13 @@ export function useReportEditorSession(
         } else setComponentDataset(chart, dataset.id);
       }
     }
-    // 同一个数据集可被多张组合图引用，完成编辑时统一对齐，取消时沿用原快照。
+    // 编辑完成后只同步跟随数据集的图表，手动选择和已有交互保持不变。
     if (save && dataset) {
       for (const chart of design.value.components) {
-        if (chart.dataset === dataset.id && chart.visual?.kind === 'SINGLE')
-          syncSingleProjection(chart, dataset, catalogFor(dataset));
+        if (chart.dataset !== dataset.id) continue;
+        if (chart.visual?.kind === 'SINGLE' || chart.chartSelection?.displayMode === 'AUTO' ||
+            (!chart.chartSelection && chart.selectedFields?.length === 0))
+          adaptChartFields(chart, dataset, catalogFor(dataset));
       }
     }
     if (save && chartSnapshot.value) {
@@ -135,7 +137,8 @@ export function useReportEditorSession(
     const dataset = design.value.datasets.find((item) => item.id === chart.dataset);
     if (dataset) {
       ensureFieldIds(design.value, dataset);
-      if (!props.disabled) syncSingleProjection(chart, dataset, catalogFor(dataset));
+      if (!props.disabled && (chart.visual?.kind === 'SINGLE' || (!chart.chartSelection && chart.selectedFields?.length === 0)))
+        adaptChartFields(chart, dataset, catalogFor(dataset));
     }
   }
   function beginAddChart(parentId?: string) {
@@ -147,7 +150,7 @@ export function useReportEditorSession(
     chartSnapshot.value = copyDesign(); chartParent.value = parentId; chartIsNew.value = true;
     awaitingChartType.value = true;
     const chart = addComponent(design.value, design.value.datasets[0]?.id || '');
-    // 新图表必须由设计者明确选择字段；旧图表未保存选择时仍沿用历史默认投影。
+    // 等图表类型确定后再按数据集的输出字段适配。
     chart.selectedFields = [];
     chart.bindings = { ...design.value.datasets[0]?.parameterBindings };
     if (design.value.datasets[0]) ensureFieldIds(design.value, design.value.datasets[0]);
@@ -245,6 +248,10 @@ export function useReportEditorSession(
       return;
     }
     if (['LINE', 'BAR'].includes(previous) && ['LINE', 'BAR'].includes(type)) return;
+    if (chart.chartSelection?.displayMode && ['LINE','BAR','PIE'].includes(type)) {
+      chart.chartSelection.multiDimension = type !== 'PIE' && chart.chartSelection.defaultDimensions.length > 1;
+      return;
+    }
     const dataset = design.value.datasets.find((item) => item.id === chart.dataset);
     const config = chart.chartSelection;
     delete chart.chartSelection;
@@ -370,8 +377,8 @@ export function useReportEditorSession(
         ensureFieldIds(design.value, selected);
         if (component.visual?.kind === 'SINGLE') {
           syncSingleProjection(component, selected, catalogFor(selected));
-        } else if (!bindMultipleMetrics(component, selected) && (component.visual?.kind || component.type === 'METRIC')) {
-          component.selectedFields = defaultProjection(component, selected, catalogFor(selected));
+        } else if (!bindMultipleMetrics(component, selected)) {
+          adaptChartFields(component, selected, catalogFor(selected));
         }
       }
     };

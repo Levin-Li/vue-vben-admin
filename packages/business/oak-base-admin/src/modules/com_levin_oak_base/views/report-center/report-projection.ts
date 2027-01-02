@@ -1,6 +1,7 @@
 import { kinds, roles, singleDisplays, singleStyle, type SingleDisplay, type VisualStyle } from '../report-view/visuals/options';
 import { reducedLabel } from './report-join-rules';
 import type { ReportComponent, ReportDataset, ReportDatasetField, ReportPageDesign, ReportSourceCatalog } from '../../api/report-definition-management-service';
+import { extendedPlots, isExtendedPlot } from './report-plot-modes';
 import { analysisTitle } from './report-analysis';
 import { matchesPinyinFuzzySearch } from '@levin/admin-framework';
 
@@ -77,29 +78,73 @@ export function visualProjection(style: VisualStyle, fields: ReturnType<typeof p
   const ordered = [...new Set([...selected, ...byId.keys()])].flatMap(id => byId.get(id) ?? []);
   const result = names.map(() => '');
   const values = names.length - firstValue;
-  let availableNumbers = ordered.filter(field => field.numeric).length;
+  let availableNumbers = ordered.filter(field => field.metric).length;
 
   // 编号也可能是数值。仅在剩余数值不足时，优先把数值列留给统计角色。
   for (let i = 0; i < firstValue; i++) {
-    const index = ordered.findIndex(field => !field.numeric || availableNumbers > values);
+    const index = ordered.findIndex(field => field.dimension && (!field.metric || availableNumbers > values));
     if (index < 0) break;
     const [field] = ordered.splice(index, 1);
-    if (field!.numeric) availableNumbers--;
+    if (field!.metric) availableNumbers--;
     result[i] = field!.id;
   }
   for (let i = firstValue; i < names.length; i++) {
-    const index = ordered.findIndex(field => field.numeric);
+    const index = ordered.findIndex(field => field.metric);
     if (index < 0) break;
     result[i] = ordered.splice(index, 1)[0]!.id;
   }
   return result;
 }
 
+// 固定展示和查看者交互共用字段标识与排序，固定展示不开放运行时换列。
+export function setDisplayFields(chart: ReportComponent, dimensions: string[], metrics: string[],
+  displayMode: 'AUTO' | 'MANUAL' = 'MANUAL') {
+  chart.chartSelection = {
+    displayMode, multiDimension: dimensions.length > 1 && chart.type !== 'PIE', allowMetricSelection: false,
+    dimensionCandidates: [...dimensions], metricCandidates: [...metrics],
+    defaultDimensions: [...dimensions], defaultMetrics: [...metrics],
+  };
+  chart.selectedFields = [...dimensions, ...metrics];
+}
+
+export function adaptChartFields(chart: ReportComponent, dataset: ReportDataset, catalog: ReportSourceCatalog) {
+  if (chart.queryOnly || chart.combine || chart.type === 'DECORATION' || chart.sheet || chart.pivot || chart.treeFields) return;
+  const config = chart.chartSelection;
+  if (config && config.displayMode !== 'AUTO') return;
+  const fields = projectionOptions(dataset, catalog);
+  // 目录尚未加载或包含不可见列时不能拿相邻列替代。
+  if (fields.length !== dataset.fields.length) return;
+  if (chart.visual?.kind === 'SINGLE') return syncSingleProjection(chart, dataset, catalog);
+  if (chart.visual?.kind || chart.type === 'TABLE' || chart.type === 'METRIC') {
+    chart.selectedFields = defaultProjection(chart, dataset, catalog);
+    return;
+  }
+  setDisplayFields(chart, fields.filter(f => f.dimension && !f.metric).map(f => f.id),
+    fields.filter(f => f.metric).map(f => f.id), 'AUTO');
+}
+
+function fixedDisplayError(component: ReportComponent, dimensions: string[], metrics: string[], detail: boolean) {
+  if (!dimensions.length && !detail) return '数据集没有分组字段。请添加“分组 / 明细”字段，或改用指标卡片';
+  if (!dimensions.length) return '没有分类字段，请在“展示设置”中选择日期、地区等字段，也可将数字编号改为分类';
+  if (!metrics.length) return '没有数值指标，请在“展示设置”中选择数值字段，或检查数据集的输出字段';
+  if (component.type === 'PIE' && (dimensions.length !== 1 || metrics.length !== 1))
+    return '饼图需要一个分类和一个指标，请取消多余勾选或改用柱状图';
+  const mode = component.plotMode;
+  if ((mode === 'COMBO' || mode === 'DUAL') && metrics.length < 2) return '柱线组合至少需要两个指标';
+  if (isExtendedPlot(mode)) {
+    const count = mode === 'BUBBLE' ? 3 : ['SCATTER', 'MAP'].includes(mode) ? 2 : 1;
+    if (dimensions.length > (mode === 'HEATMAP' ? 2 : 1) ||
+        (mode === 'RADAR' ? metrics.length < 3 : metrics.length !== count))
+      return extendedPlots[mode][0] + '需要' + extendedPlots[mode][1] + '，请调整展示字段';
+  }
+  return '';
+}
+
 export function defaultProjection(component: ReportComponent, dataset: ReportDataset, catalog: ReportSourceCatalog): string[] {
   const fields = projectionOptions(dataset, catalog);
   if (component.visual?.kind) return visualProjection(component.visual, fields);
   if (component.type === 'TABLE') return fields.map((item) => item.id);
-  if (component.type === 'METRIC') return fields.filter((item) => item.numeric).slice(0, 1).map((item) => item.id);
+  if (component.type === 'METRIC') return fields.filter((item) => item.metric).slice(0, 1).map((item) => item.id);
   const dimension = fields.find((item) => item.dimension);
   return [...(dimension ? [dimension.id] : []), ...fields.filter((item) => item.numeric && item.id !== dimension?.id).map((item) => item.id)];
 }
@@ -170,9 +215,13 @@ export function projectionError(component: ReportComponent, dataset: ReportDatas
   }
   if (!config && component.type === 'TABLE') return selected.length && !selected.includes('') ? '' : '请至少选择一个表格展示字段';
   if (!config && component.type === 'METRIC') return selected.length === 1 && numeric(selected[0]!) ? '' : '请选择一个数值指标';
+  if (config?.displayMode) {
+    const issue = fixedDisplayError(component, dimensions, metrics, dataset.fields.every(field => field.aggregation === 'NONE'));
+    if (issue) return issue;
+  }
   if (config) {
     if (!['LINE', 'BAR', 'PIE'].includes(component.type) || (component.type === 'PIE' && config.multiDimension)) return '请重新设置图表交互方式';
-    if (!config.dimensionCandidates.length || duplicate(config.dimensionCandidates) || !config.dimensionCandidates.every(hasDimension)) return '请重新选择可选维度';
+    if (!config.dimensionCandidates.length || duplicate(config.dimensionCandidates) || !config.dimensionCandidates.every(hasDimension)) return '请重新选择分组字段';
     if (!config.metricCandidates.length || duplicate(config.metricCandidates) || !config.metricCandidates.every((id) => fields.some((field) => field.id === id && field.metric))) return '请重新选择可选指标';
     if (!dimensions.length || (!config.multiDimension && dimensions.length !== 1) || !dimensions.every((id) => config.dimensionCandidates.includes(id))) return '请选择一个有效的默认维度';
     if (!metrics.length || (component.type === 'PIE' && metrics.length !== 1) || !metrics.every((id) => config.metricCandidates.includes(id))) return '请重新选择默认指标';

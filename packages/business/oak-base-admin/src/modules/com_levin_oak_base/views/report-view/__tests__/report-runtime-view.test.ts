@@ -319,6 +319,31 @@ describe('报表运行页面', () => {
     expect(wrapper.find('.report-data-details').exists()).toBe(false);
     wrapper.unmount();
   });
+  it('多分类数据点只筛选用户点击的一项，清除后不改变字段顺序', async () => {
+    const format = {kind:'PLAIN' as const};
+    const fields = ['day','region','count'];
+    const chartPage: ReportRuntimePage = {...page,parameters:[],components:[{
+      ...page.components[0]!,type:'LINE',columns:['日期','地区','数量'],showTable:false,outputFieldIds:fields,
+      chartSelection:{multiDimension:true,fixedDisplay:true,allowMetricSelection:false,filterableDimensions:['day','region'],
+        dimensions:[{id:'day',title:'日期',format},{id:'region',title:'地区',format}],
+        metrics:[{id:'count',title:'数量',format}],defaultDimensions:['day','region'],defaultMetrics:['count']},
+    }]};
+    const query=vi.fn(async()=>({rows:[['周一','广东','12']],hasMore:false,outputFieldIds:fields}));
+    const wrapper=mount(ReportRuntimeView,{props:{page:chartPage,contextKey:'click',query},
+      global:{stubs:{...stubs,ReportChart:{props:['rows'],emits:['pick'],template:`<button data-point @click="$emit('pick',rows[0])">测试数据点</button>`}}}});
+    try {
+      await flushPromises();
+      await wrapper.get('[data-point]').trigger('click');
+      expect(query).toHaveBeenCalledTimes(1);
+      await wrapper.findAll('button').find(item=>item.text().includes('地区 · 广东'))!.trigger('click');
+      await flushPromises();
+      const base={dimensions:['day','region'],metrics:['count']};
+      expect(query).toHaveBeenLastCalledWith(chartPage.components[0]!.id,{}, {...base,filterField:'region',filterValue:'广东'});
+      await wrapper.findAll('button').find(item=>item.text()==='清除筛选')!.trigger('click');
+      await flushPromises();
+      expect(query).toHaveBeenLastCalledWith(chartPage.components[0]!.id,{},base);
+    } finally { wrapper.unmount(); }
+  });
   it('可见的多维组合重复时自动展示各组数据，切换到唯一组合后恢复图表', async () => {
     const format = { kind: 'PLAIN' as const };
     const chartPage: ReportRuntimePage = { ...page, parameters: [], components: [{

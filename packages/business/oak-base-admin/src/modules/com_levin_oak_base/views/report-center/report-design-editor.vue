@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { adaptChartFields } from './report-projection';
 import { datasetLinkKey } from './report-dataset-link';
 import ReportSimulation from './report-simulation.vue';
 import {reportSourceLabel} from './report-source-label';
@@ -594,7 +595,11 @@ const componentTypes = [
 function chooseVisual(component: ReportComponent, key: string, gallery = false, example?:string) {
   if(props.disabled)return;
   const theme=component.visual?.chartTheme;
+  const matchFields = awaitingChartType.value || ['TABLE', 'METRIC'].includes(component.type);
   setVisualType(component,key,gallery);
+  const dataset = design.value.datasets.find(item => item.id === component.dataset);
+  if (dataset && matchFields && (awaitingChartType.value || ['LINE','BAR','PIE'].includes(component.type)))
+    adaptChartFields(component, dataset, catalogFor(dataset));
   awaitingChartType.value = false;
   if(theme&&component.type!=='DECORATION')(component.visual??={}).chartTheme=theme;
   if(component.visual)delete component.visual.lineVariant;

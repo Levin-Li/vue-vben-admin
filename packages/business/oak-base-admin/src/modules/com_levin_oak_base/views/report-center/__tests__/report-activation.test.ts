@@ -1,3 +1,6 @@
+import { mount } from '@vue/test-utils';
+import { Badge } from 'ant-design-vue';
+import ActivationButton from '../report-activation-button.vue';
 import { expect, it } from 'vitest';
 import type { ReportFormula } from '../../../api/report-definition-management-service';
 import {
@@ -154,4 +157,16 @@ it('时间范围按所选端点比较，整日与具体时刻的精度不同',()
   expect(evaluateRule({op:'GE',args:[start,day]},variables,{'PARAM:t':''})).toBe(false);
   expect(()=>evaluateRule({op:'GE',args:[{...start,value:'DATETIME_RANGE'},day]},variables,samples)).toThrow();
   expect(()=>evaluateRule({op:'BETWEEN',args:[end,time,day]},variables,samples)).toThrow();
+});
+
+it('生效条件显示文字与叶子条数，零条仍显示，禁用时不可点击', async () => {
+  const wrapper = mount(ActivationButton,{props:{node:{},label:'条件组',variables}});
+  try {
+    expect(wrapper.get('button').text()).toContain('生效条件');
+    expect(wrapper.getComponent(Badge).props('showZero')).toBe(true);
+    expect(wrapper.getComponent(Badge).props('count')).toBe(0);
+    await wrapper.setProps({node:{enabledWhen:rule as ReportFormula},disabled:true});
+    expect(wrapper.getComponent(Badge).props('count')).toBe(3);
+    expect(wrapper.get('button').attributes('disabled')).toBeDefined();
+  } finally {wrapper.unmount();}
 });

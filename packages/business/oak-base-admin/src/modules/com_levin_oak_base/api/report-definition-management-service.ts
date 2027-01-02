@@ -255,7 +255,7 @@ export interface ReportComponent extends ReportHeight {
   bindings: Record<string, string>;
   dataset: string;
   selectedFields?: string[];
-  chartSelection?: { allowMetricSelection?: boolean; multiDimension: boolean; dimensionCandidates: string[]; metricCandidates: string[]; defaultDimensions: string[]; defaultMetrics: string[] };
+  chartSelection?: { displayMode?: 'AUTO' | 'MANUAL'; allowMetricSelection?: boolean; multiDimension: boolean; dimensionCandidates: string[]; metricCandidates: string[]; defaultDimensions: string[]; defaultMetrics: string[] };
   id: string;
   position: { height: number; width: number; x: number; y: number };
   title: string;

@@ -31,7 +31,7 @@ export interface ReportRuntimePage {
       formats?: Array<{ kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string }>;
       parameterKeys?: string[];
       localParameters?: ReportParameter[];
-      chartSelection?: { allowMetricSelection?:boolean; multiDimension: boolean; dimensions: Array<{ id: string; title: string; format: { kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string } }>; metrics: Array<{ id: string; title: string; format: { kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string } }>; defaultDimensions: string[]; defaultMetrics: string[]; requiredFields?: string[] };
+      chartSelection?: { fixedDisplay?: boolean; filterableDimensions?: string[]; allowMetricSelection?:boolean; multiDimension: boolean; dimensions: Array<{ id: string; title: string; format: { kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string } }>; metrics: Array<{ id: string; title: string; format: { kind: 'MONEY' | 'PLAIN' | 'QUANTITY'; unit?: null | string } }>; defaultDimensions: string[]; defaultMetrics: string[]; requiredFields?: string[] };
     }
   >;
   layout: 'CANVAS' | 'GRID';
@@ -106,7 +106,7 @@ export type ReportRuntimeQuery = (
   selection?: ReportFieldSelection,
 ) => Promise<ReportRuntimeResult>;
 
-export interface ReportFieldSelection { dimensions: string[]; metrics: string[]; sortBy?: string; sortDirection?: 'ASC' | 'DESC' }
+export interface ReportFieldSelection { filterField?: string; filterValue?: string; dimensions: string[]; metrics: string[]; sortBy?: string; sortDirection?: 'ASC' | 'DESC' }
 export interface ReportSort { sortBy: string; sortDirection: 'ASC' | 'DESC' }
 
 export interface ReportComponentState {
@@ -165,7 +165,7 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   // 撤权和可见列变化均立即清掉旧结果，取消的请求不能恢复过期数据。
   const permissionKey=(component:ReportRuntimePage['components'][number])=>JSON.stringify([
     !!component.outputRestricted,component.outputFieldIds,
-    component.chartSelection?.dimensions.map(field=>field.id),component.chartSelection?.metrics.map(field=>field.id),
+    component.chartSelection?.filterableDimensions, component.chartSelection?.dimensions.map(field=>field.id),component.chartSelection?.metrics.map(field=>field.id),
   ]);
   let permissionKeys=new Map(page.components.map(component=>[component.id,permissionKey(component)]));
   const stopPermissionWatch = watch(() => page.components.map(component=>component.id+permissionKey(component)).join('|'), () => {
@@ -480,7 +480,11 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   // 排序状态按组件保存，传输时合并到既有选择协议，导出复用同一快照。
   function requestSelection(id: string, attempt?: SortAttempt): ReportFieldSelection | undefined {
     const selected = state.selections[id], sorting = attempt ? attempt.sort : state.sorting[id];
-    return selected || sorting ? { dimensions: [...(selected?.dimensions ?? [])], metrics: [...(selected?.metrics ?? [])], ...sorting } : undefined;
+    return selected || sorting ? {
+      dimensions: [...(selected?.dimensions ?? [])], metrics: [...(selected?.metrics ?? [])],
+      ...(selected?.filterField ? {filterField: selected.filterField, filterValue: selected.filterValue} : {}),
+      ...sorting,
+    } : undefined;
   }
   async function changeSort(id: string, sorting?: ReportSort) {
     const component = page.components.find((item) => item.id === id);
@@ -492,6 +496,11 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
   async function changeSelection(id: string, value: ReportFieldSelection) {
     const component = page.components.find((item) => item.id === id); const config = component?.chartSelection;
     if (disposed || !component || !config || !value.dimensions.length || !value.metrics.length
+      || (config.fixedDisplay && (JSON.stringify(value.dimensions) !== JSON.stringify(config.defaultDimensions)
+        || JSON.stringify(value.metrics) !== JSON.stringify(config.defaultMetrics)))
+      || ((value.filterField !== undefined || value.filterValue !== undefined) &&
+          (!config.fixedDisplay || !value.filterField || !config.filterableDimensions?.includes(value.filterField)
+            || !value.dimensions.includes(value.filterField) || !value.filterValue?.trim() || value.filterValue.length > 256))
       || (config.allowMetricSelection===false && JSON.stringify(value.metrics)!==JSON.stringify(config.defaultMetrics))
       || (!config.multiDimension && value.dimensions.length !== 1) || (component.type === 'PIE' && value.metrics.length !== 1)
       || new Set([...value.dimensions, ...value.metrics]).size !== value.dimensions.length + value.metrics.length
@@ -499,7 +508,10 @@ export function createReportRuntime(page: ReportRuntimePage, query: ReportRuntim
       || value.dimensions.some((id) => !config.dimensions.some((field) => field.id === id))
       || value.metrics.some((id) => !config.metrics.some((field) => field.id === id))) return;
     if([state.linked,...state.history].some(link=>link?.source===id))void clearLinks();
-    state.selections[id] = { dimensions: [...value.dimensions], metrics: [...value.metrics] };
+    state.selections[id] = {
+      dimensions: [...value.dimensions], metrics: [...value.metrics],
+      ...(value.filterField ? {filterField:value.filterField,filterValue:value.filterValue} : {}),
+    };
     const sorted = state.sorting[id];
     if (sorted && ![...value.dimensions, ...value.metrics].includes(sorted.sortBy)) delete state.sorting[id];
     if (!state.missingRequired) await replace(component, state.parameters);

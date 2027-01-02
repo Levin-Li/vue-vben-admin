@@ -108,6 +108,30 @@ describe('报表运行时共享参数', () => {
     finish({rows:[['不应展示']],hasMore:false,outputFieldIds:['field-1']});await pending;
     expect(runtime.state.components.first?.result).toBeNull();runtime.dispose();
   });
+  it('点击只传分类原值，不增减展示字段；清除后查询与导出恢复原选择', async () => {
+    const format = {kind:'PLAIN' as const};
+    const base = {dimensions:['day','area'],metrics:['amount']};
+    const fixed: ReportRuntimePage = {...page, parameters:[],components:[{
+      ...page.components[0]!,type:'LINE',parameterKeys:[],chartSelection:{
+        fixedDisplay:true,filterableDimensions:['area'],multiDimension:true,allowMetricSelection:false,
+        dimensions:base.dimensions.map(id=>({id,title:id,format})), metrics:[{id:'amount',title:'访问量',format}],
+        defaultDimensions:base.dimensions,defaultMetrics:base.metrics,
+      },
+    }]};
+    const query = vi.fn(async()=>({rows:[],hasMore:false,outputFieldIds:['day','area','amount']}));
+    const runtime = createReportRuntime(fixed,query);
+    await runtime.refresh({}); query.mockClear();
+    await runtime.changeSelection('first',{...base,filterField:'amount',filterValue:'20'});
+    await runtime.changeSelection('first',{...base,dimensions:['area']});
+    expect(query).not.toHaveBeenCalled();
+    const click = {...base,filterField:'area',filterValue:'广东'};
+    await runtime.changeSelection('first',click);
+    expect(query).toHaveBeenLastCalledWith('first',{},click);
+    expect(runtime.requestSelection('first')).toEqual(click);
+    await runtime.changeSelection('first',base);
+    expect(query).toHaveBeenLastCalledWith('first',{},base);
+    runtime.dispose();
+  });
   it('切换维度和指标仅重新查询所属图表，并拒绝无效选择', async () => {
     const format = { kind: 'PLAIN' as const };
     const interactive: ReportRuntimePage = { ...page, parameters: [], components: [
