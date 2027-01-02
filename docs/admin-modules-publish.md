@@ -1,5 +1,7 @@
 # 后台前端模块发布说明
 
+[2027-01-02 报表设计与维度切换发布](releases/20270102-report-dimensions.md)
+
 [2027-01-02 管理端公共控件与报表数据集发布](releases/20270102-report-range-draft.md)
 
 [2027-01-02 报表图表主题与设置发布](releases/20270102-report-themes.md)

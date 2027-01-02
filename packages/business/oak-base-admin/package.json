@@ -1,6 +1,6 @@
 {
   "name": "@levin/oak-base-admin",
-  "version": "6.1.31",
+  "version": "6.1.32",
   "description": "Levin Oak base admin frontend module.",
   "license": "MIT",
   "type": "module",
