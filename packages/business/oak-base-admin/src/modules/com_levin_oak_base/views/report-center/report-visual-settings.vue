@@ -29,6 +29,7 @@ const props = defineProps<{
   dataset?: ReportDataset;
   disabled?: boolean;
   itemIndex?: number;
+  awaitingType?: boolean;
 }>();
 const emit = defineEmits<{ choose: [key: string, example?:string]; replay: [] }>();
 const chart = computed(() => props.component);
@@ -282,8 +283,8 @@ function textChange(key: keyof VisualStyle, input: HTMLInputElement) {
 <template>
   <fieldset class="visual" :disabled="disabled">
     <template v-if="itemIndex === undefined">
-      <ReportChartGallery :mode="mode" :disabled="disabled" @choose="(key,example) => emit('choose', key,example)" />
-      <slot />
+      <ReportChartGallery :mode="awaitingType ? '' : mode" :disabled="disabled" @choose="(key,example) => emit('choose', key,example)" />
+      <slot v-if="!awaitingType" />
     </template>
 
     <!-- 组合图复用同一次查询，展示方式跟随位置，隐藏不删除字段。 -->

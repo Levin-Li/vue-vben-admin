@@ -6,7 +6,7 @@ import type {
 import { computed } from 'vue';
 import { dashboardError } from '../report-view/report-dashboard';
 const props = defineProps<{ design: ReportPageDesign; disabled?: boolean }>();
-// 展开面板仅展示默认值；首次编辑时才创建配置。
+// 读取默认值不写入报表，勾选时才创建配置。
 function defaults(): ReportDashboard {
   return {
     theme: 'DEFAULT',
@@ -53,12 +53,10 @@ const warning = computed(
 function append() {
   if (props.disabled || board.value.tabs.length >= 12) return;
   const current = (props.design.dashboard ??= defaults());
-  if (!current.tabs.length && current.tabsEnabled === undefined)
-    current.tabsEnabled = false;
   const tabs = current.tabs;
   let i = tabs.length + 1;
-  while (tabs.some((t) => t.title === '页签 ' + i)) i++;
-  tabs.push({ title: '页签 ' + i, componentIds: [] });
+  while (tabs.some((t) => t.title === '轮播页 ' + i)) i++;
+  tabs.push({ title: '轮播页 ' + i, componentIds: [] });
 }
 function remove(index: number) {
   if (!board.value || props.disabled) return;
@@ -66,9 +64,12 @@ function remove(index: number) {
 }
 </script>
 <template>
-  <details class="mb-3 rounded border p-3">
-    <summary class="cursor-pointer">大屏轮播设置</summary>
-    <fieldset :disabled="disabled" class="mt-3 space-y-3">
+  <section class="bg-card rounded-lg border p-3">
+    <label class="inline-flex items-center gap-2">
+      <input v-model="tabsEnabled" type="checkbox" :disabled="disabled" />
+      <strong>大屏轮播</strong>
+    </label>
+    <fieldset v-if="tabsEnabled" :disabled="disabled" class="mt-3 min-w-0 space-y-3">
       <div class="flex flex-wrap items-center gap-4">
         <label
           >主题
@@ -82,18 +83,15 @@ function remove(index: number) {
           >刷新间隔（秒）
           <input v-model.number="refresh" type="number" min="0" max="3600"
         /></label>
-        <label class="inline-flex items-center gap-2">
-          <input v-model="tabsEnabled" type="checkbox" />启用大屏轮播
-        </label>
         <label
           >轮播间隔（秒）
           <input v-model.number="rotate" type="number" min="0" max="3600"
         /></label>
       </div>
       <p class="text-muted-foreground text-xs">
-        开启后，默认每个可见图表一屏。添加页签后按自定义分组展示，未分配的图表在所有页签显示。
-        关闭时所有图表同页展示，保留页签和间隔设置。至少两屏时才会轮播，间隔至少 5 秒，填 0 可手动切换。
-        自动刷新独立生效，间隔至少 30 秒，填 0 关闭。
+        <template v-if="!board.tabs.length">默认每张图表占一页。想把多张图表放在一起，可添加轮播页。</template>
+        <template v-else>勾选每页要显示的图表。未勾选到任何一页的图表会在每页显示。</template>
+        <br />至少两页才会自动切换。轮播间隔最短 5 秒，填 0 改为手动切换。数据刷新独立生效，最短 30 秒，填 0 关闭。
       </p>
       <div
         v-for="(tab, i) in board.tabs"
@@ -103,7 +101,7 @@ function remove(index: number) {
         <input
           v-model="tab.title"
           maxlength="30"
-          :aria-label="'页签名称 ' + (i + 1)"
+          :aria-label="'轮播页名称 ' + (i + 1)"
         />
         <label
           v-for="item in design.components.filter((c) => !c.queryOnly)"
@@ -112,7 +110,7 @@ function remove(index: number) {
           {{ item.title || item.id }}</label
         >
         <button type="button" class="text-primary" @click="remove(i)">
-          移除页签
+          移除此页
         </button>
       </div>
       <div class="flex flex-wrap items-center gap-3">
@@ -122,7 +120,7 @@ function remove(index: number) {
           :disabled="board.tabs.length >= 12"
           @click="append"
         >
-          添加页签
+          添加轮播页
         </button>
         <button
           v-if="design.dashboard"
@@ -132,11 +130,11 @@ function remove(index: number) {
           清除大屏设置
         </button>
       </div>
-      <p v-if="warning" role="alert" class="text-destructive">
-        {{ warning }}
-      </p>
     </fieldset>
-  </details>
+    <p v-if="warning" role="alert" class="text-destructive">
+      <template v-if="!tabsEnabled">请勾选“大屏轮播”修改设置。</template>{{ warning }}
+    </p>
+  </section>
 </template>
 <style scoped>
 select,

@@ -32,6 +32,8 @@ export function useReportEditorSession(
   const datasetSnapshot = ref<ReportPageDesign>();
   const chartSnapshot = ref<ReportPageDesign>();
   const chartIsNew = ref(false);
+  // 新建草稿的内部 TABLE 初始值不代表用户已经选中明细表格。
+  const awaitingChartType = ref(false);
   const quickChart = ref(false);
   const choice = ref(emptyQuickChart());
   const chartParent = ref<string>();
@@ -143,6 +145,7 @@ export function useReportEditorSession(
     quickChart.value = false;
     choice.value = emptyQuickChart();
     chartSnapshot.value = copyDesign(); chartParent.value = parentId; chartIsNew.value = true;
+    awaitingChartType.value = true;
     const chart = addComponent(design.value, design.value.datasets[0]?.id || '');
     // 新图表必须由设计者明确选择字段；旧图表未保存选择时仍沿用历史默认投影。
     chart.selectedFields = [];
@@ -273,7 +276,7 @@ export function useReportEditorSession(
   }
 
   function closeChart(save: boolean) {
-    if (save && props.disabled) return;
+    if (save && (props.disabled || awaitingChartType.value)) return;
     const chart = design.value.components.find((item) => item.id === editingChart.value);
     if (save && chart && !validHeight(chart)) { message.warning('请输入大于 0 的卡片总高度（rem）'); return; }
     if (save && chart && !chart.title.trim()) { message.warning('请填写图表名称'); return; }
@@ -322,6 +325,7 @@ export function useReportEditorSession(
       }
       design.value.components.push(chart);
     }
+    awaitingChartType.value = false;
     chartCycle.close(save);
     quickChart.value = false;
     editingChart.value = ''; chartSnapshot.value = undefined; chartIsNew.value = false; chartParent.value = undefined;
@@ -390,6 +394,7 @@ export function useReportEditorSession(
     editingFilter,
     datasetSnapshot,
     chartIsNew,
+    awaitingChartType,
     quickChart,
     choice,
     openDataset,

@@ -69,7 +69,7 @@ export function dashboardError(value: ReportDashboard, ids: Set<string>) {
         !Array.isArray(tab.componentIds),
     )
   )
-    return '请检查大屏主题及页签格式';
+    return '请检查大屏主题和轮播页设置';
   const links = value.links ?? [];
   if (
     !Array.isArray(links) ||
@@ -92,7 +92,7 @@ export function dashboardError(value: ReportDashboard, ids: Set<string>) {
     tabs.some((tab) => !tab.title?.trim() || tab.title.length > 30) ||
     new Set(tabs.map((tab) => tab.title.trim())).size !== tabs.length
   )
-    return '最多 12 个页签，请填写不重复的页签名称';
+    return '最多添加 12 个轮播页，页面名称不能为空或重复';
   if (
     tabs.some(
       (tab) =>
@@ -101,6 +101,6 @@ export function dashboardError(value: ReportDashboard, ids: Set<string>) {
         new Set(tab.componentIds).size !== tab.componentIds.length,
     )
   )
-    return '每个页签至少选择一个有效组件，不能重复';
+    return '每个轮播页请至少选择一张图表，同一页内不能重复选择';
   return '';
 }

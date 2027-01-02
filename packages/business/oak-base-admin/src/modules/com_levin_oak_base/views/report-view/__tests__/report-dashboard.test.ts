@@ -44,27 +44,43 @@ describe('大屏展示边界', () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
-  it('页签默认关闭，可先配置，切换不清空名称和间隔', async () => {
+  it('轮播勾选展开，默认关闭，切换不清空名称和间隔', async () => {
     const design = reactive(newReportDesign('看板'));
     const wrapper = mount(DashboardEditor, { props: { design, disabled: false } });
     try {
-      expect(wrapper.get('summary').text()).toBe('大屏轮播设置');
-      expect(wrapper.findAll('input[type="number"]').map(item => (item.element as HTMLInputElement).value)).toEqual(['30','10']);
+      expect(wrapper.find('summary').exists()).toBe(false);
+      expect(wrapper.text()).toBe('大屏轮播');
       const toggle = wrapper.get('input[type="checkbox"]');
-      expect((toggle.element as HTMLInputElement).checked).toBe(false);
       expect(design.dashboard).toBeUndefined();
-      const add = () => wrapper.findAll('button').find(item => item.text() === '添加页签')!.trigger('click');
-      await add();
-      await add();
-      await wrapper.get('[aria-label="页签名称 1"]').setValue('总览');
-      await wrapper.findAll('input[type="number"]')[1]!.setValue('10');
-      expect(design.dashboard?.tabsEnabled).toBe(false);
+      expect(wrapper.find('fieldset').exists()).toBe(false);
       await toggle.setValue(true);
+      expect(wrapper.findAll('input[type="number"]').map(item => (item.element as HTMLInputElement).value)).toEqual(['30','10']);
+      const add = () => wrapper.findAll('button').find(item => item.text() === '添加轮播页')!.trigger('click');
+      await add();
+      await add();
+      await wrapper.get('[aria-label="轮播页名称 1"]').setValue('总览');
+      await wrapper.findAll('input[type="number"]')[1]!.setValue('15');
       expect(design.dashboard?.tabsEnabled).toBe(true);
       await toggle.setValue(false);
       expect(design.dashboard?.tabs[0]?.title).toBe('总览');
-      expect(design.dashboard?.rotateSeconds).toBe(10);
+      expect(wrapper.find('fieldset').exists()).toBe(false);
+      await toggle.setValue(true);
+      expect((wrapper.get('[aria-label="轮播页名称 1"]').element as HTMLInputElement).value).toBe('总览');
+      expect(design.dashboard?.rotateSeconds).toBe(15);
+      await toggle.setValue(false);
       expect(design.dashboard?.tabsEnabled).toBe(false);
+    } finally { wrapper.unmount(); }
+  });
+  it('旧报表已有页签时自动展开，查看时不回写开关', () => {
+    const design = newReportDesign('旧看板');
+    design.dashboard = { ...board, links: [] };
+    const wrapper = mount(DashboardEditor, { props: { design, disabled: true } });
+    try {
+      const toggle = wrapper.get('input[type="checkbox"]').element as HTMLInputElement;
+      expect(toggle.checked).toBe(true);
+      expect(toggle.disabled).toBe(true);
+      expect(wrapper.get('fieldset').attributes('disabled')).toBeDefined();
+      expect(design.dashboard.tabsEnabled).toBeUndefined();
     } finally { wrapper.unmount(); }
   });
   it('明确开启后每个授权图表一屏，排除查询来源、装饰与两类无权组件', () => {
@@ -110,7 +126,7 @@ describe('大屏展示边界', () => {
 
   it('配置区只保留主题、间隔和页签，编辑时不清空原有链接', async () => {
     const design = newReportDesign('销售');
-    design.dashboard = { ...board, tabs: [], links: ['/clob/V1/Customer'] };
+    design.dashboard = { ...board, tabsEnabled: true, tabs: [], links: ['/clob/V1/Customer'] };
     const wrapper = mount(DashboardEditor, { props: { design, disabled: false } });
     try {
       expect(wrapper.text()).not.toContain('关联报表和业务页面');

@@ -31,8 +31,8 @@ export const glyphs: Record<string, string> = {
   WATERFALL: 'M3 20V10h5v10zM8 10h3v-6h5v6zM16 4h3v7h5V4zM24 11h5v9h-5z',
 };
 const primary = [
-  ['BAR', '柱状图', 'Bar', 'bar'],
   ['LINE', '折线图', 'Line', 'line'],
+  ['BAR', '柱状图', 'Bar', 'bar'],
   ['PIE', '饼图', 'Pie', 'pie'],
   ['SCATTER', '散点图', 'Scatter', 'scatter'],
   ['RADAR', '雷达图', 'Radar', 'radar'],

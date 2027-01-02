@@ -61,6 +61,7 @@ describe('报表可视化设计器', () => {
       AModal:{props:['open','title'],emits:['cancel'],template:'<section v-if="open"><h2><slot name="title">{{title}}</slot></h2><slot/><slot name="footer"/></section>'}}}});
     try{
       await wrapper.get('[aria-label="添加数据集"]').trigger('click');await flushPromises();
+      expect(wrapper.get('.source-menu').element.firstElementChild?.textContent).toBe('请选择数据源');
       expect(provider.list).toHaveBeenCalledOnce();
       await wrapper.findAll('button').find(button=>button.text()==='测试外部库')!.trigger('click');await flushPromises();
       expect(design.datasets[0]?.dataSourceId).toBe('external');
@@ -741,6 +742,11 @@ describe('报表可视化设计器', () => {
     try {
       editor.beginAddChart(); await flushPromises();
       expect(tab('基本样式').attributes('aria-pressed')).toBe('true');
+      expect(wrapper.find('.style-live-preview').exists()).toBe(false);
+      expect(wrapper.findAll('[data-visual-kind]')[0]?.attributes('data-visual-kind')).toBe('LINE');
+      expect(wrapper.find('[data-visual-kind][aria-pressed="true"]').exists()).toBe(false);
+      await wrapper.get('[data-visual-kind="TABLE"]').trigger('click');
+      expect(wrapper.get('[data-visual-kind="TABLE"]').attributes('aria-pressed')).toBe('true');
       expect(wrapper.findAll('.style-live-preview')).toHaveLength(1);
       for (const label of ['展示设置', '交互设置']) {
         await tab(label).trigger('click');
@@ -1016,7 +1022,13 @@ describe('报表可视化设计器', () => {
     try {
       editor.beginAddChart(); await flushPromises(); editor.closeChart(false);
       expect(design.components).toHaveLength(0); expect(design.datasets).toHaveLength(0);
-      editor.beginAddChart(); await flushPromises(); editor.closeChart(true); await flushPromises();
+      editor.beginAddChart(); await flushPromises();
+      editor.closeChart(true); await flushPromises();
+      expect(wrapper.find('[data-visual-kind][aria-pressed="true"]').exists()).toBe(false);
+      await wrapper.get('[data-visual-kind="LINE"]').trigger('click');
+      await wrapper.get('[data-example="line-smooth"]').trigger('click');
+      editor.closeChart(true); await flushPromises();
+      expect(design.components[0]?.type).toBe('LINE');
       expect(design.components).toHaveLength(1); expect(design.datasets).toHaveLength(0);
       expect(design.components[0]?.dataset).toBe('');
       expect(wrapper.findAll('button').some(button=>button.attributes('aria-label')?.startsWith('关联'))).toBe(true);
@@ -1068,6 +1080,9 @@ describe('报表可视化设计器', () => {
     design.styleDefaults = { chartColor:'#112233', hideRestrictedCharts:true };
     const wrapper = mount(ReportDesignEditor, { props: { legacyDatasetEditor: true, modelValue: design, catalog }, global: { stubs } });
     try {
+      expect(wrapper.text()).toMatch(/页面样式.*大屏轮播.*报表数据集.*报表内容/s);
+      expect(wrapper.text()).not.toContain('先选图表和业务数据');
+      expect(wrapper.findAll('button').filter(item => item.text() === '添加图表')).toHaveLength(0);
       const rows = wrapper.findAll('.report-background-settings [role="group"]');
       expect(rows.map(row=>row.attributes('aria-label'))).toEqual(['报表背景色模式','布局背景色模式','图表背景色模式']);
       expect(wrapper.find('.report-background-settings select').exists()).toBe(false);
@@ -2065,6 +2080,7 @@ describe('报表可视化设计器', () => {
     await wrapper.findAll('[data-report-dataset] button').find(item=>item.text()==='添加筛选')!.trigger('click');
     (wrapper.vm as any).closeDataset(true);await flushPromises();
     (wrapper.vm as any).beginAddChart();await flushPromises();
+    await wrapper.get('[data-visual-kind="TABLE"]').trigger('click');
     design.components[0]!.selectedFields=[design.datasets[0]!.fields[0]!.fieldId!];
     (wrapper.vm as any).closeChart(true);await flushPromises();
     const choice=datasetParameterChoices(design.datasets[0]!,catalog)[0]!;const parameter=addParameter(design);parameter.title='姓名';

@@ -130,10 +130,16 @@ const cells = computed(() => {
 });
 const paints = computed(()=>rows.value.map(row=>evaluateFormats(props.component.formatRules,fields.value.map(f=>f.fieldId??''),row)));
 
-// 未绑定字段时也能比较主题；虚构数据只存在于样式弹窗，不写入数据集或实际画布。
+// 仅设计画布中未关联的图表复用本地样例，真实查询失败或无数据时不回退到样例。
+const unbound = computed(() => props.live && !props.component.dataset && props.component.type !== 'DECORATION');
 const example = computed(() => {
   const type = props.component.type;
   const mode = props.component.plotMode;
+  if(mode==='PERCENT')return {
+    columns:['季度','华东','华南'],
+    rows:[['第一季度',36,64],['第二季度',60,40],['第三季度',48,52]],
+    cells:[{percent1:'36',percent2:'64'},{percent1:'60',percent2:'40'},{percent1:'48',percent2:'52'}],
+  };
   if(type==='LINE')return {columns:['月份','华东','华南','华北'],rows:[
     ['1月',48,26,12],['2月',67,38,18],['3月',56,29,16],['4月',79,52,33],['5月',68,45,25],['6月',91,64,38],
   ]};
@@ -149,6 +155,8 @@ const example = computed(() => {
   const counts = mode === 'SCATTER' || mode==='DUAL' || mode==='COMBO' ? 2 : 3;
   return {columns:['季度','华东','华南','西南'].slice(0,counts+1),rows:[[46,34,28],[72,51,37],[65,44,51],[93,68,58]].map((v,i)=>['第'+(i+1)+'季度',...v.slice(0,counts)])};
 });
+const tableColumns = computed(() => unbound.value ? example.value.columns : columns.value);
+const tableRows = computed(() => unbound.value ? example.value.rows : rows.value);
 const chartReady = computed(() => columns.value.length >= 2);
 const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component.type)
   ? props.component.type as 'BAR' | 'LINE' | 'PIE' : undefined);
@@ -162,31 +170,51 @@ const chartType = computed(() => ['BAR', 'LINE', 'PIE'].includes(props.component
     <MetricCorner v-if=" !missingChartOutput && !component.visual?.trend && (component.type==='METRIC' || component.plotMode==='GAUGE' || component.visual?.kind==='CARD' || component.visual?.kind==='DIAL')"
       :seed="component.id" :ink="themedVisual.color || themedVisual.themeColor" />
     <CardHeader v-if="component.type !== 'DECORATION'" class="design-preview-header" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined"><CardTitle class="design-preview-title" :style="{color:themeText}">{{ component.title || '未命名报表' }}</CardTitle><div v-if="localParameters?.length" class="design-local-filters"><label v-for="item in localParameters" :key="item.key">{{ item.title || item.key }} <input disabled placeholder="保存后可使用" /></label></div></CardHeader>
-    <CardContent class="report-content" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
+    <CardContent class="report-content" :class="{ 'design-sample': unbound }" :style="effectiveSpacing(spacingDefaults, component.spacing)?.padding ? { padding: 0 } : undefined">
     <ReportDecoration v-if="component.type === 'DECORATION'" :decoration="component.decoration" />
-    <div v-else-if="live && !component.dataset" class="design-preview-empty">未关联数据集</div>
     <div v-else-if="missingChartOutput" class="design-preview-empty">无权查看此图表所需的字段</div>
-    <ReportVisual :columns="columns" v-else-if="component.visual?.kind" :visual="themedVisual" :formats="formats" :rows="rows" sample />
-    <ReportChart v-else-if="themeSample && chartType && !chartReady && component.plotMode!=='PERCENT'"
+    <ReportVisual :columns="columns" v-else-if="component.visual?.kind" :height="unbound ? size.plot : undefined" :visual="themedVisual" :formats="formats" :rows="rows" sample />
+    <ReportChart v-else-if="(unbound || themeSample) && chartType && !chartReady"
+      :height="unbound ? size.plot : undefined"
       :type="chartType" :columns="example.columns" :rows="example.rows" :cells="example.cells"
       :plot-mode="component.plotMode" :visual="themedVisual" :pie-style="component.pieStyle" />
-    <div v-else-if="!fields.length" class="design-preview-empty">请选择报表数据和展示字段</div>
+    <div v-else-if="unbound && component.type === 'METRIC'" class="design-preview-metric">
+      <MetricReading :rows="[[1280], [1560], [2340]]" :visual="themedVisual" />
+    </div>
+    <div v-else-if="!unbound && !fields.length" class="design-preview-empty">请选择报表数据和展示字段</div>
     <div v-else-if="component.type === 'METRIC'" class="design-preview-metric" :style="css(paints[0]?.[0])"><MetricReading :rows="rows" :formats="formats" :visual="themedVisual" /></div>
     <ReportChart :visual="themedVisual" :paints="paints" :cells="cells" :reference-line="component.referenceLine" :plot-mode="component.plotMode" :pie-style="component.pieStyle" v-else-if="component.type !== 'TABLE' && chartReady && chartType" :type="chartType" :columns="columns" :rows="rows" :formats="formats" :dimension-count="visibleDimensionCount" :aspect-ratio="!size.height && (!component.heightMode || component.heightMode==='AUTO') ? component.aspectRatio : undefined" :height="size.plot" />
     <div v-else-if="component.type !== 'TABLE'" class="design-preview-empty">请配置图表分类和数值字段</div>
-    <ReportSheetView v-if="component.sheet" :sheet="component.sheet" :fields="fields.map(f=>f.fieldId??'')" :rows="rows.slice(0,1)"/>
-    <div v-else-if="!component.visual?.kind && fields.length && (component.type === 'TABLE' || (chartReady && component.showTable))" class="design-preview-table-wrap">
+    <ReportSheetView v-if="component.sheet && !unbound" :sheet="component.sheet" :fields="fields.map(f=>f.fieldId??'')" :rows="rows.slice(0,1)"/>
+    <div v-else-if="!component.visual?.kind && tableRows.length && tableColumns.length && (component.type === 'TABLE' || (chartReady && component.showTable))" class="design-preview-table-wrap">
       <table class="design-preview-table">
-        <thead><tr><th v-for="(column, index) in columns" :key="index">{{ column }}</th></tr></thead>
-        <tbody><tr v-for="(row, rowIndex) in rows" :key="rowIndex"><td v-for="(value, index) in row" :key="index" :style="css(paints[rowIndex]?.[index])">{{ paints[rowIndex]?.[index]?.icon }}{{ formatReportNumber(value, formats[index]).text }}</td></tr></tbody>
+        <thead><tr><th v-for="(column, index) in tableColumns" :key="index">{{ column }}</th></tr></thead>
+        <tbody><tr v-for="(row, rowIndex) in tableRows" :key="rowIndex"><td v-for="(value, index) in row" :key="index" :style="css(paints[rowIndex]?.[index])">{{ paints[rowIndex]?.[index]?.icon }}{{ formatReportNumber(value, formats[index]).text }}</td></tr></tbody>
       </table>
     </div>
+    <div v-if="unbound" class="design-sample-mask" role="status"><span>未关联数据</span></div>
     </CardContent>
   </Card>
 </template>
 
 <style scoped>
 .design-preview-card {position:relative;isolation:isolate;}
+.design-sample { position: relative; isolation: isolate; }
+.design-sample-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  background: hsl(var(--card) / 55%);
+}
+.design-sample-mask span {
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.375rem;
+  background: hsl(var(--card) / 94%);
+  color: hsl(var(--card-foreground));
+  font-weight: 500;
+}
 /* 与运行页保持一致的卡片配色。 */
 .design-preview-card { min-width: 0; }
 .design-compact { height: 100%; overflow: hidden; }

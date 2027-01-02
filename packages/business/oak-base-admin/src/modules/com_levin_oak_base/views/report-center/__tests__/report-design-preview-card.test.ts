@@ -77,3 +77,20 @@ it('饼图和百分比堆叠使用固定示例占比，不请求业务数据', (
     percent2: '60',
   });
 });
+
+it.each(['LINE', 'BAR', 'PIE', 'TABLE', 'METRIC'] as const)('未关联的 %s 仅在设计画布展示带蒙版的样本', async type => {
+  const component = { ...addComponent(newReportDesign('示意'), ''), type };
+  const before = JSON.stringify(component);
+  const wrapper = mount(Card, {
+    props: { component, live: true, catalog: { sources: [], relations: [] } },
+    global: { stubs: { ReportChart: true, MetricReading: true } },
+  });
+  try {
+    expect(wrapper.get('.design-sample-mask').text()).toBe('未关联数据');
+    expect(wrapper.find(type === 'TABLE' ? 'tbody tr' : type === 'METRIC' ? 'metric-reading-stub' : 'report-chart-stub').exists()).toBe(true);
+    expect(JSON.stringify(component)).toBe(before);
+    await wrapper.setProps({ component: { ...component, dataset: 'bound' } });
+    expect(wrapper.find('.design-sample-mask').exists()).toBe(false);
+    expect(wrapper.text()).toContain('请选择报表数据和展示字段');
+  } finally { wrapper.unmount(); }
+});

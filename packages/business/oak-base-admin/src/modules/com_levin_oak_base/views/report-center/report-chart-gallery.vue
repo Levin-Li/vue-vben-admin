@@ -80,7 +80,7 @@ function hint(id: string) {
 <template>
   <section aria-label="图表库" class="chart-gallery">
     <div class="gallery-header">
-      <strong>图表类型</strong>
+      <strong>{{ mode ? '图表类型' : '请选择图表类型' }}</strong>
       <input
         v-model="query"
         type="search"
@@ -121,7 +121,7 @@ function hint(id: string) {
     </div>
     <div v-if="family || suggestions.length" class="variants">
       <div class="gallery-header">
-        <strong>{{ family ? family.zh + ' · 更多样式' : '匹配的示例' }}</strong>
+        <strong>{{ family ? family.zh + ' · 请选择样式' : '匹配的示例' }}</strong>
         <button
           type="button"
           @click="

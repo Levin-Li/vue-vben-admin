@@ -278,6 +278,7 @@ const {
   editingFilter,
   datasetSnapshot,
   chartIsNew,
+  awaitingChartType,
   quickChart,
   openDataset,
   openFilters,
@@ -584,6 +585,7 @@ function chooseVisual(component: ReportComponent, key: string, gallery = false, 
   if(props.disabled)return;
   const theme=component.visual?.chartTheme;
   setVisualType(component,key,gallery);
+  awaitingChartType.value = false;
   if(theme&&component.type!=='DECORATION')(component.visual??={}).chartTheme=theme;
   if(component.visual)delete component.visual.lineVariant;
   if(example&&component.type==='LINE'){
@@ -834,28 +836,22 @@ function copyDataset(index: number) {
   <div class="report-design-workspace" :class="{'has-panels':!datasetOnly}" data-testid="report-design-editor">
     <!-- 各宽度下按文档顺序展开页面样式与打印、数据集和画布。 -->
     <div class="report-design-controls space-y-3">
-    <!-- 页面名称由报表管理维护；这里仅配置页面背景。 -->
     <section v-if="!datasetOnly" class="design-properties bg-card rounded-lg border p-3">
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="report-background-settings">
         <strong>页面样式</strong>
         <ReportThemeDefaults :design="design" :disabled="disabled" @editing="value => editingTheme=value"/>
         <ReportPrintEditor :design="design" :catalog-for="catalogFor" :disabled="disabled" />
-      </div>
-      <!-- 依次设置整页和下层默认值，旧设计在实际编辑前保持原样。 -->
-      <div class="report-background-settings">
         <ReportBackgroundControl label="报表背景色" :value="design.background" :disabled="disabled" @change="setReportBackground" />
         <ReportBackgroundControl label="布局背景色" default-transparent :value="design.styleDefaults?.layoutBackground"
           :disabled="disabled" @change="value => setDefaultBackground('layoutBackground', value)" />
         <ReportBackgroundControl label="图表背景色" default-transparent :value="design.styleDefaults?.chartBackground"
           :disabled="disabled" @change="value => setDefaultBackground('chartBackground', value)" />
-      </div>
-      <div class="flex flex-wrap items-center gap-3">
         <label class="inline-flex items-center gap-2">
           <Switch :checked="!!design.styleDefaults?.hideRestrictedCharts" :disabled="disabled" size="small"
             aria-label="隐藏无权查看的图表" @change="checked=>{design.styleDefaults??={};design.styleDefaults.hideRestrictedCharts=!!checked}"/>
           隐藏无权查看的图表
         </label>
-        <span>内边距</span><ReportDesignLength :value="design.background.padding ?? 12" :max="999" :disabled="disabled" aria-label="页面内边距" style="width: 4.5rem" @change="(value) => { if (typeof value === 'number') design.background.padding = value; }" />
+        <span class="inline-flex items-center gap-1">内边距<ReportDesignLength :value="design.background.padding ?? 12" :max="999" :disabled="disabled" aria-label="页面内边距" style="width: 4.5rem" @change="(value) => { if (typeof value === 'number') design.background.padding = value; }" /></span>
         <Popover v-for="kind in [{ key: 'layout', label: '布局' }, { key: 'chart', label: '图表' }]" :key="kind.key" trigger="click" placement="bottomLeft">
           <template #content><div class="chart-spacing-settings"><strong class="col-span-2">{{ kind.label }}默认内边距与圆角</strong><label v-for="side in [{ key: 'top', label: '上' }, { key: 'right', label: '右' }, { key: 'bottom', label: '下' }, { key: 'left', label: '左' }]" :key="side.key">{{ side.label }} <ReportDesignLength :value="design.styleDefaults?.[kind.key as 'layout' | 'chart']?.padding?.[side.key as 'top' | 'right' | 'bottom' | 'left'] ?? (kind.key === 'chart' ? (side.key === 'top' ? 20 : 24) : 0)" :disabled="disabled" :aria-label="`${kind.label}默认${side.label}内边距`" @change="(value) => setDefaultSpacing(kind.key as 'layout' | 'chart', side.key as 'top' | 'right' | 'bottom' | 'left', value)" /></label><label>圆角 <ReportDesignLength :value="design.styleDefaults?.[kind.key as 'layout' | 'chart']?.radius ?? (kind.key === 'chart' ? 12 : 0)" :disabled="disabled" :aria-label="`${kind.label}默认圆角`" @change="(value) => setDefaultSpacing(kind.key as 'layout' | 'chart', 'radius', value)" /></label></div></template>
           <Tooltip :title="`${kind.label}默认内边距设置`">
@@ -882,12 +878,15 @@ function copyDataset(index: number) {
       <ReportFilterManager :design="design" :catalog="catalog" :catalog-for-dataset="catalogFor" :disabled="disabled" />
     </Modal>
 
+    <ReportDashboardEditor v-if="!datasetOnly" :design="design" :disabled="disabled" />
+
     <!-- 数据集按受信目录逐步选择主来源、关联数据、字段和筛选项。 -->
     <section class="design-sources bg-card rounded-lg border p-3">
       <div class="dataset-strip">
         <strong>{{ datasetOnly ? '数据集' : '报表数据集' }}</strong>
         <Popover v-if="!datasetOnly" :open="sourceMenuOpen&&sourceMenuTarget==='REPORT'" trigger="hover" placement="bottomLeft" @open-change="open=>{sourceMenuTarget='REPORT';showSourceMenu(open)}">
           <template #content><div class="source-menu grid gap-1 min-w-52" aria-label="选择数据源">
+            <strong class="source-menu-title">请选择数据源</strong>
             <Button v-if="sources.length" type="text" @click="createForSource()" class="inline-flex items-center justify-start gap-2"><ReportDatabaseIcon :type="catalog.systemDatabaseType"/><span>系统数据源</span></Button>
             <Button v-for="source in sourceChoices" :key="source.id" type="text" @click="createForSource(source.id)" class="inline-flex items-center justify-start gap-2"><ReportDatabaseIcon :type="source.databaseType"/><span>{{ source.name }}</span></Button>
             <span v-if="sourceMenuLoading" class="text-muted-foreground">正在读取数据源…</span>
@@ -1338,11 +1337,6 @@ function copyDataset(index: number) {
         :current-root="pickerTarget?.root" :allow-create="!!allowCreateDataSource" :context-key="externalContextKey || ''" :supported-types="externalDatabaseTypes || []" :provider="externalSourceProvider" :queue-metadata="queueMetadata" @cancel="externalPickerDataset = ''" @select="applyExternalSource" />
     </section>
 
-    <section v-if="!datasetOnly && !visibleCharts.length && design.layout === 'GRID'" class="bg-card flex flex-wrap items-center gap-3 rounded-lg border p-3">
-      <Button type="primary" :disabled="disabled" v-local-editor="chartCycle" @click="beginAddChart()">添加图表</Button>
-      <span class="text-muted-foreground">先选图表和业务数据，再设置分组与统计。已有数据可以直接使用。</span>
-    </section>
-
     <Modal :open="creationOpen" title="创建报表数据集" width="34rem" :get-container="false" ok-text="继续" cancel-text="取消" @ok="createDataset" @cancel="creationOpen=false">
       <div class="grid gap-3"><label><input v-model="creationMode" type="radio" value="NEW"/> 新建定义</label><label v-if="allowSharedDatasets"><input v-model="creationMode" type="radio" value="PUBLIC"/> 使用公共数据集 <span class="text-muted-foreground text-xs">下一步选择引用或复制</span></label></div>
     </Modal>
@@ -1351,6 +1345,7 @@ function copyDataset(index: number) {
         <label>报表数据集<Select v-bind="selectViewport.select" v-model:value="associatedDataset" show-search :filter-option="filterCatalogOption" :disabled="disabled" placeholder="选择本报表数据集" aria-label="关联报表数据集" :options="design.datasets.map(item => ({value:item.id,label:datasetName(item.id)}))" /></label>
         <Popover :open="sourceMenuOpen&&sourceMenuTarget==='ASSOCIATION'" trigger="hover" placement="bottomLeft" @open-change="open=>{sourceMenuTarget='ASSOCIATION';showSourceMenu(open)}">
           <template #content><div class="source-menu grid gap-1 min-w-52" aria-label="选择新数据集来源">
+            <strong class="source-menu-title">请选择数据源</strong>
             <Button v-if="sources.length" type="text" @click="associationCreating=true;createForSource()" class="inline-flex items-center justify-start gap-2"><ReportDatabaseIcon :type="catalog.systemDatabaseType"/><span>系统数据源</span></Button>
             <Button v-for="source in sourceChoices" :key="source.id" type="text" @click="associationCreating=true;createForSource(source.id)" class="inline-flex items-center justify-start gap-2"><ReportDatabaseIcon :type="source.databaseType"/><span>{{source.name}}</span></Button>
             <span v-if="sourceMenuLoading" class="text-muted-foreground">正在读取数据源…</span>
@@ -1363,11 +1358,11 @@ function copyDataset(index: number) {
 
     <!-- 每个组件明确选择数据集并绑定页面共享参数。 -->
     <div>
-      <Modal v-for="(component, index) in design.components" :key="component.id" :open="editingChart === component.id && !editingDataset" :title="chartIsNew ? '添加图表 · 样式设置' : '设置图表样式'" :width="designModalWidth('72rem')" :get-container="false" ok-text="完成" cancel-text="取消" @ok="closeChart(true)" @cancel="closeChart(false)">
+      <Modal v-for="(component, index) in design.components" :key="component.id" :open="editingChart === component.id && !editingDataset" :title="chartIsNew ? '添加图表 · 样式设置' : '设置图表样式'" :width="designModalWidth('72rem')" :get-container="false" :ok-button-props="{ disabled: awaitingChartType }" ok-text="完成" cancel-text="取消" @ok="closeChart(true)" @cancel="closeChart(false)">
       <div :data-report-component-editor="component.id" class="chart-settings space-y-3 p-1" @keydown.capture="rememberOpenSelectEscape" @keydown="keepEditorOnOpenSelect">
         <nav v-if="component.type!=='DECORATION'" class="chart-style-tabs" aria-label="图表设置">
           <button v-for="label in ['基本样式','展示设置','交互设置']" :key="label" type="button"
-            :aria-pressed="styleTab===label" @click="styleTab=label">{{label}}</button>
+            :disabled="awaitingChartType && label !== '基本样式'" :aria-pressed="styleTab===label" @click="styleTab=label">{{label}}</button>
         </nav>
         <section class="space-y-3" v-show="styleTab==='基本样式'||component.type==='DECORATION'">
         <div class="flex flex-wrap items-center gap-2">
@@ -1397,7 +1392,7 @@ function copyDataset(index: number) {
           <Button v-if="!chartIsNew" size="small" :disabled="disabled" :aria-label="`复制报表 ${index + 1}`" @click="copyChart(index)">复制图表</Button>
         </div>
         <!-- 分类缩略图、角色与动画只在现有样式弹层内编辑。 -->
-        <ReportVisualSettings v-if="editingChart===component.id" :component="component"
+        <ReportVisualSettings v-if="editingChart===component.id" :awaiting-type="awaitingChartType" :component="component"
           :dataset="design.datasets.find(item => item.id === component.dataset)"
           :catalog="catalogFor(design.datasets.find(item => item.id === component.dataset))"
           :disabled="disabled" @choose="(key,example)=>chooseVisual(component,key,true,example)" @replay="replayVisual">
@@ -1428,7 +1423,7 @@ function copyDataset(index: number) {
             </details>
           </template>
         </ReportVisualSettings>
-        <section class="chart-style-dimensions">
+        <section v-if="!awaitingChartType" class="chart-style-dimensions">
           <strong>尺寸与边距</strong>
           <ReportDimensions v-if="chartLayoutNode" :node="chartLayoutNode" :disabled="disabled" />
           <label v-else-if="design.layout === 'CANVAS'">宽度 <InputNumber v-model:value="component.position.width" :min="1" :disabled="disabled" aria-label="图表画布宽度" /></label>
@@ -1510,7 +1505,6 @@ function copyDataset(index: number) {
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap items-center gap-2"><strong>报表内容</strong>
         <span v-if="canvasResults && visibleCharts.length" class="text-xs text-muted-foreground" role="status">{{ canvasResults.label }}</span>
       </div><Button size="small" @click="openFilters">筛选条件设置</Button></div>
-      <ReportDashboardEditor :design="design" :disabled="disabled" />
       <div v-if="pageParameters.length" class="report-preview-parameters" :class="{ 'is-scroll': design.filterLayout?.flow === 'SCROLL' }" aria-label="页面筛选条件预览"><label v-for="parameter in pageParameters" :key="parameter.key" :class="{ 'is-horizontal': design.filterLayout?.direction === 'HORIZONTAL' && design.filterLayout?.label !== 'PLACEHOLDER' }"><span v-if="design.filterLayout?.label !== 'PLACEHOLDER' || parameter.type === 'TIME_GRAIN'">{{ parameter.title || '未命名条件' }}{{ parameter.required ? '（必填）' : '' }}</span><input disabled :aria-label="parameter.title || parameter.key" :placeholder="design.filterLayout?.label === 'PLACEHOLDER' && parameter.type !== 'TIME_GRAIN' ? (parameter.title || parameter.key) : '保存后可使用'" /></label></div>
       <div v-if="design.layout === 'CANVAS'">
         <div class="legacy-layout-note"><span>此报表使用旧自由画布，转换后可按行编辑。</span><Button size="small" :disabled="disabled" @click="selectLayout('GRID')">转换为按行布局</Button></div>
@@ -1621,6 +1615,13 @@ function copyDataset(index: number) {
 .report-design-workspace { display: grid; gap: 1rem; align-items: start; }
 .report-design-controls, .report-design-preview { min-width: 0; }
 /* 保留原有系统和外部数据源，窄屏允许整个来源菜单滚动。 */
+.source-menu-title {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: hsl(var(--popover));
+  padding: 0.25rem 0.625rem;
+}
 .source-menu { max-height: min(30rem, 65vh); overflow-y: auto; max-width: calc(100vw - 3rem); }
 .dataset-strip { display: flex; align-items: center; min-width: 0; gap: 0.5rem; }
 .dataset-strip > strong { flex: none; }
@@ -1632,13 +1633,12 @@ function copyDataset(index: number) {
 .dataset-card-copy span { color: #8190a5; font-size: 0.75rem; }
 .dataset-add-button { display: inline-flex; align-items: center; justify-content: center; width: 3.125rem; height: 3.125rem; padding: 0; font-size: 1.375rem; }
 .dataset-scroll-arrow { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 1.75rem; padding: 0; font-size: 1.125rem; }
-/* 背景选项按可用宽度自动分列，取色按钮不挤压相邻设置。 */
+/* 每项整体参与换行，避免控件与标签分离。 */
 .report-background-settings {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .375rem 1rem;
-  padding-block: .375rem;
+  gap: 0.2rem;
 }
 .report-background-settings > * { flex: 0 0 auto; max-width: 100%; }
 .report-background-settings :deep(.background-row) { justify-content: flex-start; min-height: 2rem; }
